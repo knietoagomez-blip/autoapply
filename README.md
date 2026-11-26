@@ -1,64 +1,77 @@
-# Summer '27 auto-apply
+# AutoApply: Summer 2027 finance internships
 
-Finds Summer 2027 postings on firm career sites, then runs Workday applications in a visible browser:
-makes or signs into the account, uploads the resume, fills contact info and the standard yes/no questions,
-and pauses for CAPTCHAs, email codes, and anything it can't answer.
+Finds Summer 2027 paid front-office and middle-office finance internships (IB, S&T, PE, corp dev, AM, credit, risk...) and fills out the applications in a visible browser. It makes or signs into accounts, uploads the resume and transcript, answers the standard questions from your profile, and pauses for CAPTCHAs, email codes, review pages and anything it can't answer. It never submits unless you pass `--auto-submit`.
 
-## Several people
-Each applicant gets a folder in `profiles/` (`python new_profile.py NAME`), and every command takes `--profile NAME`.
-Personal passwords (EMAIL_APP_PASSWORD, WORKDAY_PASSWORD) then go in `profiles/NAME/secrets.env`; exported ones are ignored
-so they can't leak between people. See START_HERE.md section 2.
+Full user guide: [START_HERE.md](START_HERE.md). Notes for Claude Code: [CLAUDE.md](CLAUDE.md).
+
+**Mac only for now.** `apply.py` checks for keypresses with `select.select` on stdin, which crashes on Windows. On Windows, use WSL or a Mac until that is fixed.
 
 ## Setup (once)
 ```
+cd ~/Desktop/autoapply
+python3 -m venv venv && source venv/bin/activate
 pip install -r requirements.txt
 playwright install chromium
-cp profile.example.yaml profile.yaml     # fill it in
+python new_profile.py NAME      # makes profiles/NAME/ and prints a checklist
 ```
-Put her resume in this folder as `resume.pdf`.
+Then, following the checklist:
+1. Fill in `profiles/NAME/profile.yaml` (start from the copy of `profile.example.yaml` it made).
+2. Put the resume and transcript PDFs in `profiles/NAME/`.
+3. Put that person's passwords in `profiles/NAME/secrets.env`: `WORKDAY_PASSWORD` (one strong password for all their Workday accounts) and, optionally, `EMAIL_APP_PASSWORD` for reading verification codes.
+4. Put the shared keys in the root `secrets.env`:
+   - `APIFY_TOKEN` (apify.com > Settings > API & Integrations). Searches LinkedIn logged out, so nobody's account is touched. About $0.40 per 1,000 jobs.
+   - `FIRECRAWL_API_KEY` (optional, firecrawl.dev). Only needed for `careers_page` firms in firms.yaml.
 
-Set one strong password for all her Workday accounts (8+ chars, upper, lower, number, symbol):
-- Mac: `export WORKDAY_PASSWORD='...'`
-- Windows: `setx WORKDAY_PASSWORD "..."` then reopen the terminal
+Already had the old single-person layout (profile.yaml, tracker.csv etc. in the root)? Run `python new_profile.py kenny --from-root` once to move them into `profiles/kenny/`.
 
-Keys (set them the same way as the password):
-- `APIFY_TOKEN` (apify.com > Settings > API & Integrations). Searches LinkedIn logged out, so her account is never touched.
-  Costs about $0.40 per 1,000 jobs, so the free monthly credit covers daily runs.
-- `FIRECRAWL_API_KEY` (optional, firecrawl.dev). Only needed for `careers_page` firms in firms.yaml.
+## Several people
+Each applicant has their own folder in `profiles/` with their profile, secrets, tracker, Workday accounts, browser logins, resume and logs. Add `--profile NAME` to any command. With only one folder you can leave it out.
 
-LinkedIn postings: `apply.py` opens the posting, clicks Apply, and follows it to the firm's own site.
-Workday sites get auto-filled. Easy Apply and other sites open for her to do by hand.
-
-Optional: add specific firms to `firms.yaml` to check their career sites directly every run (Workday, Greenhouse, Lever, or any careers page via Firecrawl).
-
-Role filter lives in `classify.py`: front office (IB, S&T, research, PE, VC, HF, credit, AM, corp dev, corporate banking)
-and middle office (risk, treasury, product control, valuation, FP&A, compliance, strategy). Ops, tech, audit,
-accounting etc. and anything marked unpaid get dropped.
+Personal keys (`EMAIL_*`, `WORKDAY_PASSWORD`) are only read from the person's own `secrets.env`, never from the root file or the shell, so they can't leak between people. Two different people can run at the same time; the same person can't run twice at once (their browser profile would be in use).
 
 ## Use
+**Easiest: the web app.**
 ```
-python find_jobs.py            # adds new postings to tracker.csv
-python apply.py                # works through every "new" row
-python apply.py --yes --auto-submit   # fully hands-off except CAPTCHAs
-python apply.py <job url>      # one posting
+python web.py                   # opens http://127.0.0.1:8765
 ```
-`tracker.csv` opens in Excel/Sheets and has a `desk` column (front/middle). Status: new, skipped, reviewed, submitted, check, stuck, error, manual.
-Set a row back to `new` to retry it.
+It has a person switcher, the jobs table, a live view of each run, and the profile editor with a rule tester. When a run needs you (CAPTCHA, code, review page) it shows a "Needs you" card: do the step in the browser, then press its button. It only listens on your own computer and never auto-submits.
 
-## Notes
-- The first run at each bank is the slowest. Workday forms vary by bank, so if it keeps stopping on the same question,
-  add a rule to `answers` in profile.yaml.
-- Banks not on Workday (GS, JPM, etc. use other systems) open in the browser for her to do by hand.
-- The browser keeps its logins in `browser-profile/`, and `accounts.json` tracks which banks already have an account.
+**From Terminal:**
+```
+python find_jobs.py [--profile NAME|all]   # new postings -> tracker.csv (all = one search, every tracker)
+python apply.py --yes                      # works through every "new" row (--limit N)
+python apply.py --yes --retry              # retries rows marked retry_later
+python apply.py --yes "JOB_URL"            # one posting (LinkedIn or company link); several URLs ok
+```
+LinkedIn postings: `apply.py` clicks Apply and follows it to the firm's own site. Workday sites go through the Workday flow; Phenom, Oracle, iCIMS and other sites go through the generic form filler. Easy Apply jobs are marked `manual` for doing by hand.
+
+Optional: list specific firms in `firms.yaml` to check their career sites directly each run (Workday, Greenhouse, Lever, or any careers page via Firecrawl). A person's folder can have its own `firms.yaml`.
+
+Role filter lives in `classify.py`: front office (IB, S&T, research, PE, VC, HF, credit, AM, corp dev, corporate banking) and middle office (risk, treasury, product control, valuation, FP&A, compliance, strategy). Ops, tech, audit, accounting, Associate/MBA, full-time and unpaid postings get dropped.
+
+## The tracker
+`profiles/NAME/tracker.csv` opens in Excel or Numbers. Columns: firm, desk (front/middle), title, location, posted, url, status, notes, found. Close it before a run, or the script can't save it.
+
+| Status | Meaning |
+|---|---|
+| new | Not tried yet. `apply.py` picks these up |
+| reviewed | Got to the review page. You decide whether to submit |
+| submitted? | Workday: the review page was gone after the pause, so you probably clicked Submit. Check the firm's site |
+| submitted | The script clicked Submit (only with `--auto-submit`). Workday also waits for a "thank you" page |
+| check | Workday: clicked Submit but saw no confirmation (only with `--auto-submit`). Check the firm's site |
+| manual | LinkedIn Easy Apply. Do it by hand |
+| retry_later | Site blocked it for now (e.g. too many code attempts). Run `--retry` later |
+| stuck | Ran out of steps before reaching a review page |
+| skipped / error | Skipped, or something broke. The notes column says why |
+
+Set a row back to `new` to retry it. The web app's status menu only offers new, reviewed, submitted, manual, skipped, error and retry_later.
 
 ## Auto verification codes (optional)
-When a site emails a code ("Confirm your identity"), the script can read it from the inbox and type it in.
-Read-only: it never sends, deletes, or marks mail as read, and only looks at emails from the last few minutes.
+When a site emails a code, the script can read it from the inbox and type it in. Read-only: it never sends, deletes or marks mail as read, and only looks at emails from the last few minutes.
 
-Gmail: turn on 2-Step Verification, then create an App Password at myaccount.google.com/apppasswords.
-```
-export EMAIL_APP_PASSWORD='abcd efgh ijkl mnop'
-```
-Other providers: also set `EMAIL_IMAP_HOST` (Outlook/Hotmail: outlook.office365.com, Yahoo: imap.mail.yahoo.com).
-If the inbox email differs from profile.yaml's email, set `EMAIL_ADDRESS` too.
-Without these set, it just pauses and asks you to type the code.
+Gmail: turn on 2-Step Verification, create an App Password at myaccount.google.com/apppasswords, and put it in `profiles/NAME/secrets.env` as `EMAIL_APP_PASSWORD`. Other providers: also set `EMAIL_IMAP_HOST` (Outlook/Hotmail: outlook.office365.com, Yahoo: imap.mail.yahoo.com). If the inbox differs from profile.yaml's email, set `EMAIL_ADDRESS`. Without these, it pauses and asks you to type the code.
+
+## Notes
+- The first run at each firm is the slowest. If it keeps stopping on the same question, add a rule to `answers` in profile.yaml (first match wins, so order matters).
+- The browser keeps its logins in `profiles/NAME/browser-profile/`, and `accounts.json` tracks which Workday sites already have an account.
+- Never commit personal files. profiles/, secrets.env, profile.yaml, PDFs, trackers and browser-profile/ are in .gitignore; check `git status` before every commit.

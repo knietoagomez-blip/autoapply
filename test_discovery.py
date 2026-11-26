@@ -437,7 +437,9 @@ def discover(code, workdir, search, profile="first_name: T\n"):
                        capture_output=True, text=True, timeout=120)
     if r.returncode:
         raise AssertionError(r.stderr[-3000:])
-    return r.stdout.replace(str(box), "BOX"), (person / "tracker.csv").read_bytes()
+    # the search summary (cost and coverage, added in Phase 3) comes last; compare what came before it
+    out = r.stdout.split("\n--- search summary ---")[0]
+    return out.replace(str(box), "BOX"), (person / "tracker.csv").read_bytes()
 
 
 class DiscoveryComparisonTests(unittest.TestCase):

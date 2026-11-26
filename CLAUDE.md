@@ -17,6 +17,7 @@ A Python + Playwright system that finds **Summer 2027 paid front-office / middle
 cd ~/Desktop/autoapply && source venv/bin/activate
 python new_profile.py NAME              # new person (or: kenny --from-root to migrate old root files)
 python find_jobs.py [--profile NAME|all] # LinkedIn search via Apify -> new rows in that person's tracker.csv
+python find_jobs.py --estimate           # show the searches and the most they can cost, call nothing
 python apply.py --yes                   # apply to 'new' rows (--limit N, --retry for retry_later rows)
 python apply.py --yes "JOB_URL"         # one job (LinkedIn or company link); several URLs ok
 python web.py                           # local web app at http://127.0.0.1:8765 (wraps the commands above)

@@ -60,6 +60,48 @@ class SourceTests(unittest.TestCase):
             self.assertEqual(f.lever_jobs("co")[0]["desc"], "Hi\nYou\nJunior")
 
 
+class CostTests(unittest.TestCase):
+    CFG = {"search": {"search_queries": ["a", "b", "c"], "max_per_query": 100, "date_posted": "month"},
+           "firms": [{"name": "W", "workday": "https://w.wd1.myworkdayjobs.com/X"}, {"name": "G", "greenhouse": "g"}]}
+
+    def printed(self, fn, *a):
+        with patch("builtins.print") as pr:
+            fn(*a)
+        return "\n".join(" ".join(map(str, c.args)) for c in pr.call_args_list)
+
+    def test_estimate_calls_nothing_and_shows_the_most_it_can_cost(self):
+        with patch.object(f.requests, "post") as post, patch.object(f.requests, "get") as get:
+            out = self.printed(f.estimate, self.CFG)
+        post.assert_not_called(), get.assert_not_called()
+        self.assertIn("at most 300 results, about $0.12", out)
+        self.assertIn("1 Workday, 1 Greenhouse, 0 Lever", out)
+        capped = {**self.CFG, "search": {**self.CFG["search"], "max_linkedin_results": 150}}
+        self.assertIn("at most 150 results, about $0.06", self.printed(f.estimate, capped))
+
+    def test_linkedin_budget_stops_queries(self):
+        import os
+        s = {"search_queries": ["a", "b", "c"], "max_per_query": 100, "max_linkedin_results": 150, "queries": []}
+        asked = []
+
+        def fake(q, s, limit=None):
+            asked.append((q, limit))
+            return [{"url": f"https://linkedin.com/jobs/view/{q}{i}"} for i in range(limit)]
+        with patch.dict(os.environ, {"APIFY_TOKEN": "x"}), patch.object(f, "linkedin_jobs", fake), \
+                patch("builtins.print"):
+            f.fetch_all({"search": s})
+        self.assertEqual(asked, [("a", 100), ("b", 50)])
+
+    def test_summary_counts_repeats_and_unique_finds(self):
+        a = [{"url": "https://www.linkedin.com/jobs/view/1000001?trk=x"}, {"url": "https://linkedin.com/jobs/view/1000002"}]
+        b = [{"url": "https://linkedin.com/jobs/view/1000001"}]
+        out = self.printed(f.search_summary, self.CFG, [("LinkedIn 'a'", a, ""), ("LinkedIn 'b'", b, ""),
+                                                        ("W", [{}] * 4, "W")])
+        self.assertIn("3 results, 2 unique, 1 repeats", out)
+        self.assertIn("LinkedIn 'a': 2 results, 1 found by no other query", out)
+        self.assertIn("LinkedIn 'b': 1 results, 0 found by no other query", out)
+        self.assertIn("W: 4 postings", out)
+
+
 class YearFromDescriptionTests(unittest.TestCase):
     def test_a_lever_or_greenhouse_description_now_counts_for_the_year(self):
         s = {"year": "2027", "title_any_of": "summer|intern"}

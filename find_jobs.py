@@ -4,6 +4,7 @@ Run daily:  python find_jobs.py                  # the one profile (or --profile
             python find_jobs.py --profile all    # search once, add new rows to everyone's tracker
 """
 import html
+import sys
 import re
 from datetime import date
 from urllib.parse import urlparse
@@ -103,14 +104,14 @@ def lever_jobs(company):
              "posted": "", "url": j["hostedUrl"], "desc": desc(j)} for j in r.json()]
 
 
-def linkedin_jobs(query, s):
+def linkedin_jobs(query, s, limit=None):
     """LinkedIn search via Apify (logged out, never touches her account). Needs APIFY_TOKEN."""
     from apify_client import ApifyClient
     client = ApifyClient(os.environ["APIFY_TOKEN"])
     window = {"day": "r86400", "week": "r604800", "month": "r2592000"}[s.get("date_posted", "week")]
     run = client.actor("valig/linkedin-jobs-scraper").call(run_input={
         "keywords": query, "location": s.get("linkedin_location", "United States"),
-        "datePosted": window, "limit": s.get("max_per_query", 100),
+        "datePosted": window, "limit": limit or s.get("max_per_query", 100),
     })
     out = []
     ds = run["defaultDatasetId"] if isinstance(run, dict) else (
@@ -183,9 +184,19 @@ def fetch_all(cfg):
     s = cfg["search"]
     batches = []
     if os.environ.get("APIFY_TOKEN"):
+        left = s.get("max_linkedin_results")  # optional cap on paid LinkedIn results for the whole run
         for q in s.get("search_queries", []):
+            limit = int(s.get("max_per_query", 100))
+            if left is not None:
+                if left <= 0:
+                    print(f"  LinkedIn '{q}': not run (max_linkedin_results reached)")
+                    continue
+                limit = min(limit, int(left))
             try:
-                batches.append((f"LinkedIn '{q}'", linkedin_jobs(q, s), ""))
+                found = linkedin_jobs(q, s, limit)
+                if left is not None:
+                    left -= len(found)
+                batches.append((f"LinkedIn '{q}'", found, ""))
             except Exception as e:
                 print(f"  LinkedIn '{q}': failed ({e})")
     else:
@@ -288,6 +299,48 @@ def add_to_tracker(person, batches, s):
     print(f"{new} new postings added to {person.tracker.relative_to(paths.ROOT)}")
 
 
+PRICE_PER_1000 = 0.40  # valig/linkedin-jobs-scraper list price, Nov 2026 ("$0.4/1K jobs"; from $0.28 on paid plans)
+
+
+def estimate(cfg):
+    """What a run would search and the most it could cost. Calls nothing."""
+    s = cfg["search"]
+    price = float(s.get("apify_price_per_1000", PRICE_PER_1000))
+    queries = s.get("search_queries", [])
+    per = int(s.get("max_per_query", 100))
+    most = len(queries) * per
+    if s.get("max_linkedin_results") is not None:
+        most = min(most, int(s["max_linkedin_results"]))
+    firms = cfg.get("firms") or []
+    kinds = {k: sum(1 for f in firms if k in f) for k in ("workday", "greenhouse", "lever", "careers_page")}
+    print(f"  LinkedIn: {len(queries)} queries x up to {per} results, window '{s.get('date_posted', 'week')}'"
+          f" = at most {most} results, about ${most * price / 1000:.2f} at ${price}/1000")
+    print(f"  Firm sites (free): {kinds['workday']} Workday, {kinds['greenhouse']} Greenhouse, {kinds['lever']} Lever;"
+          f" {kinds['careers_page']} careers pages via Firecrawl (paid per page)")
+
+
+def search_summary(cfg, batches):
+    """After a search: how many results each source gave, and how many no other LinkedIn query found."""
+    s = cfg["search"]
+    price = float(s.get("apify_price_per_1000", PRICE_PER_1000))
+    linked = [(label, jobs) for label, jobs, firm in batches if label.startswith("LinkedIn")]
+    owners = {}
+    for label, jobs in linked:
+        for j in jobs:
+            owners.setdefault(dedupe.canonical_url(j.get("url")), set()).add(label)
+    total = sum(len(jobs) for _, jobs in linked)
+    print("\n--- search summary ---")
+    if linked:
+        print(f"  LinkedIn: {total} results, {len(owners)} unique, {total - len(owners)} repeats, "
+              f"about ${total * price / 1000:.2f}")
+        for label, jobs in linked:
+            only = sum(1 for j in {dedupe.canonical_url(x.get('url')) for x in jobs} if owners.get(j) == {label})
+            print(f"    {label}: {len(jobs)} results, {only} found by no other query")
+    for label, jobs, firm in batches:
+        if firm:
+            print(f"  {label}: {len(jobs)} postings")
+
+
 def main():
     # People who share a firms.yaml share one search (one Apify bill), each gets their own tracker rows.
     groups = {}
@@ -295,13 +348,18 @@ def main():
         groups.setdefault(person.firms, []).append(person)
     if not groups:
         print("No profiles yet. Create one with: python new_profile.py NAME")
+    plan_only = "--estimate" in sys.argv
     for firms_file, people in groups.items():
         cfg = yaml.safe_load(open(firms_file, encoding="utf-8"))
         print(f"Searching with {firms_file.relative_to(paths.ROOT)} for: {', '.join(p.label() for p in people)}")
+        if plan_only:
+            estimate(cfg)
+            continue
         batches = fetch_all(cfg)
         for person in people:
             print(f"\n[{person.label()}]")
             add_to_tracker(person, batches, cfg["search"])
+        search_summary(cfg, batches)
 
 
 if __name__ == "__main__":

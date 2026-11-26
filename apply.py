@@ -30,6 +30,10 @@ paths.ACTIVE.load_secrets()
 print(f"Profile: {paths.ACTIVE.label()}")
 from playwright.sync_api import sync_playwright
 
+import answers
+import approval
+import dedupe
+from csvstore import TrackerError
 from tracker import load_rows, save_rows
 from generic import apply_generic, handle_cookie_banner
 from workday import apply_workday, ask_human
@@ -42,12 +46,11 @@ def is_linkedin(u):
     return host == "linkedin.com" or host.endswith(".linkedin.com")
 
 
-STATUSES = ("new", "reviewed", "submitted", "manual", "skipped", "error", "retry_later")
-# flow results that aren't tracker statuses. "submitted?" (she pressed Submit herself on the review page)
-# and "check" (Submit clicked, no confirmation seen) go to manual, never error, so no run picks them up again
-MAPPED_RESULTS = {"submitted?": "manual:probably submitted by hand, check the email",
-                  "check": "manual:Submit clicked but no confirmation seen, check if it was sent",
-                  "stuck": "error:stuck after 15 steps"}
+STATUSES = ("new", "reviewed", "submitted", "submitted?", "check", "manual", "skipped", "error", "retry_later",
+            "review", "ineligible")
+# "submitted?" = she pressed Submit herself on the review page, "check" = Submit clicked but no confirmation
+# seen. Both are possibly sent: no run picks them up again (batch takes new, --retry takes retry_later).
+MAPPED_RESULTS = {"stuck": "error:stuck after 15 steps"}
 
 
 def set_result(job, result):
@@ -68,6 +71,15 @@ def same_posting(rows, job):
         return None
     return next((r for r in rows if r is not job and r["status"] in ("reviewed", "submitted")
                  and (r["firm"].strip().lower(), r["title"].strip().lower()) == key), None)
+
+
+def dedupe_on(gated):
+    """search: dedupe: true in this person's firms.yaml. If it can't be read, on only when approval is on."""
+    try:
+        cfg = yaml.safe_load(paths.ACTIVE.firms.read_text(encoding="utf-8")) if paths.ACTIVE.firms.exists() else {}
+        return bool(((cfg or {}).get("search") or {}).get("dedupe"))
+    except (OSError, yaml.YAMLError, AttributeError):
+        return gated
 
 
 def is_workday(u):
@@ -233,8 +245,22 @@ def main():
                          "Pass full links that start with https://. (Leave out notes like '# retries ...'.)")
     paths.ACTIVE.lock()
     profile = paths.ACTIVE.load_profile()
+    try:
+        gated = approval.required(profile)
+        answers.enabled(profile)
+    except ValueError as e:
+        raise SystemExit(str(e))
+    if gated and a.auto_submit:
+        raise SystemExit("require_approval is on for this profile, so --auto-submit is not allowed.")
     rows = load_rows()
-    if a.url:
+    mode = "url" if a.url else "retry" if a.retry else "batch"
+    if gated:  # --yes only skips the y/s/q question; it never counts as approval
+        jobs, refused = approval.select(rows, mode, a.url or None)
+        for u, why in refused:
+            print(f"Not applying ({why}): {u}")
+        if not a.url:
+            jobs = jobs[: a.limit]
+    elif a.url:
         jobs = []
         for u in a.url:
             job = next((r for r in rows if r["url"] == u), None)
@@ -247,8 +273,22 @@ def main():
         want = "retry_later" if a.retry else "new"
         jobs = [r for r in rows if r["status"] == want][: a.limit]
     if not jobs:
-        print("Nothing to apply to. Run find_jobs.py first.")
+        print("Nothing approved to apply to. Approve jobs in the web app (python web.py)." if gated
+              else "Nothing to apply to. Run find_jobs.py first.")
         return
+
+    dedupe_mode = dedupe_on(gated)
+
+    def save(job, also=()):
+        if not gated:
+            save_rows(rows)
+            return
+        disk = load_rows()  # write only this job's result, so other edits made during the run survive
+        target = next((r for r in disk if r["url"] == job["url"]), None)
+        if target is not None:
+            for k in ("status", "notes", *also):
+                target[k] = job.get(k, "")
+            save_rows(disk)
 
     with sync_playwright() as p:
         ctx = p.chromium.launch_persistent_context(
@@ -267,13 +307,39 @@ def main():
         for pg in ctx.pages:
             pg.on("dialog", _on_dialog)
         for job in jobs:
+            if gated:  # check again right before each job, against the file as it is now
+                why = approval.refusal(load_rows(), job["url"], mode)
+                if why:
+                    print(f"Not applying ({why}): {job['url']}")
+                    continue
             print(f"\n== {job['firm']} | {job['title']} | {job['location']}\n   {job['url']}")
-            twin = same_posting(rows, job)
+            if dedupe_mode:
+                kind, twin = dedupe.already_handled(job, rows)
+                if kind == "same":
+                    print(f"  this job is already '{twin['status']}' at {twin['url']}, skipping")
+                    job["status"] = "skipped"
+                    job["notes"] = (job["notes"] + f" | same job as {twin['url']}").strip(" |")
+                    save(job)
+                    print("  ->", job["status"])
+                    continue
+                if kind == "possible":
+                    print(f"  same firm and title already '{twin['status']}' for {twin['location']} ({twin['url']})")
+                    note = f"possible duplicate of {twin['url']}"
+                    job["possible_duplicate_of"] = twin["url"]
+                    job["notes"] = (job["notes"] + " | " + note).strip(" |")
+                    if gated:  # a person decides: back to review, approval taken back
+                        job["status"], job["approved_at"] = "review", ""
+                    else:
+                        job["status"] = "skipped"
+                    save(job, also=("approved_at", "possible_duplicate_of"))
+                    print("  ->", job["status"])
+                    continue
+            twin = None if dedupe_mode else same_posting(rows, job)
             if twin and not a.url:
                 print(f"  same posting already at '{twin['status']}' for {twin['location']}, skipping this location")
                 job["status"] = "skipped"
                 job["notes"] = (job["notes"] + f" | duplicate of {twin['location']} ({twin['url']})").strip(" |")
-                save_rows(rows)
+                save(job)
                 print("  ->", job["status"])
                 continue
             if not a.yes:
@@ -282,7 +348,7 @@ def main():
                     break
                 if c != "y":
                     job["status"] = "skipped"
-                    save_rows(rows)
+                    save(job)
                     continue
             try:
                 url, work = job["url"], page
@@ -290,7 +356,7 @@ def main():
                     page.goto(url)
                     input("LinkedIn Easy Apply. Do it in the browser if she wants it, then press Enter... ")
                     job["status"] = "manual"
-                    save_rows(rows)
+                    save(job)
                     continue
                 profile["_job_text"] = ""
                 if is_linkedin(url):
@@ -299,7 +365,7 @@ def main():
                     if work is None:
                         job["status"] = "skipped"
                         job["notes"] = "posting closed on LinkedIn" if url == "closed" else "skipped at LinkedIn step"
-                        save_rows(rows)
+                        save(job)
                         continue
                     job["notes"] = (job["notes"] + " " + url).strip()
                 if not is_workday(url):
@@ -319,7 +385,7 @@ def main():
                 print("  error:", e)
                 job["status"], job["notes"] = "error", str(e)[:200]
             print("  ->", job["status"])
-            save_rows(rows)
+            save(job)
             for extra in ctx.pages[1:]:
                 extra.close()
             page = ctx.pages[0]
@@ -327,4 +393,8 @@ def main():
 
 
 if __name__ == "__main__":
-    main()
+    try:
+        main()
+    except TrackerError as e:
+        print(f"\nTracker problem: {e}")  # printed, not raised, so it also lands in run.log and the web log
+        sys.exit(1)

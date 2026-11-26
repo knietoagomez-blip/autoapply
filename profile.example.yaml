@@ -19,6 +19,14 @@ resume_path: "resume.pdf"
 # true = script ticks the "I certify / I agree" boxes. She's the one certifying, so she decides.
 accept_terms: true
 
+# Optional. true = only jobs you press Approve on (web app) can be applied to; new finds wait in "review";
+# --auto-submit is refused; full-time and rotational jobs stay manual.
+# require_approval: true
+
+# Optional. true = these answers beat the built-in ones (except working without sponsorship and consenting
+# to background/drug/credit checks), and previously-applied / referral questions pause unless a rule here is about them.
+# profile_answers_first: true
+
 # Standard questions. First regex match wins; answer = text inside the option to pick.
 # Order matters: keep sponsorship above authorized.
 # LinkedIn "Share your profile with the job poster?" popup: true = share (On), false = don't share (Off)

@@ -24,36 +24,28 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, urlparse
 
-import csv
-
 import yaml
+
+import answers
+import approval
+import csvstore
+from csvstore import load_rows, save_rows
 
 ROOT = Path(__file__).resolve().parent
 PROFILES = ROOT / "profiles"
 PAGE = ROOT / "webapp" / "index.html"
 ROOT_NAME = "_root"  # stands for the old single-person layout (files in the repo root)
-STATUSES = ["new", "reviewed", "submitted", "manual", "skipped", "error", "retry_later"]
+STATUSES = ["new", "reviewed", "submitted", "submitted?", "check", "manual", "skipped", "error", "retry_later"]
+GATED_STATUSES = ["review", "ineligible"]  # only used when require_approval is on
+
+
+def offered(gated):
+    """Statuses a row may be set to / counted under for this person."""
+    return STATUSES + (GATED_STATUSES if gated else [])
 SECRET_KEYS = ["EMAIL_APP_PASSWORD", "EMAIL_ADDRESS", "EMAIL_IMAP_HOST", "WORKDAY_PASSWORD",
                "APIFY_TOKEN", "FIRECRAWL_API_KEY"]
 TOKEN = secrets.token_urlsafe(24)  # the page gets it; other websites can't, so they can't drive the app
-COLS = ["firm", "desk", "title", "location", "posted", "url", "status", "notes", "found"]  # same as tracker.py
-
-
-def load_rows(f):
-    # Not imported from tracker.py: importing paths.py there would pick one person for the whole server.
-    if not f.exists():
-        return []
-    with f.open(newline="", encoding="utf-8") as fh:
-        return [{c: r.get(c, "") or "" for c in COLS} for r in csv.DictReader(fh)]
-
-
-def save_rows(rows, f):
-    tmp = f.with_name(f.name + ".tmp")
-    with tmp.open("w", newline="", encoding="utf-8") as fh:
-        w = csv.DictWriter(fh, fieldnames=COLS)
-        w.writeheader()
-        w.writerows(rows)
-    os.replace(tmp, f)
+COLS = csvstore.COLS  # tracker.py isn't imported here: its paths.py would pick one person for the whole server
 
 
 # ---------- people and their files ----------
@@ -116,6 +108,13 @@ def resolve_file(name, p):
     return folder(name) / p
 
 
+def profile_first(prof):
+    try:
+        return answers.enabled(prof if isinstance(prof, dict) else {})
+    except ValueError:
+        return False
+
+
 def profile_info(name):
     f = folder(name) / "profile.yaml"
     raw = f.read_text(encoding="utf-8") if f.exists() else ""
@@ -132,7 +131,7 @@ def profile_info(name):
                                             "degree", "grad_year", "gpa", "state", "linkedin_url", "accept_terms")}
     return {"raw": raw, "error": err, "basics": basics, "files": files,
             "answers": prof.get("answers") or [], "text_answers": prof.get("text_answers") or [],
-            "secrets": read_secret_names(name)}
+            "secrets": read_secret_names(name), **({"profileFirst": True} if profile_first(prof) else {})}
 
 
 def save_profile(name, raw):
@@ -142,6 +141,11 @@ def save_profile(name, raw):
         raise ValueError(f"Not saved. The YAML has a mistake: {e}")
     if not isinstance(data, dict):
         raise ValueError("Not saved. profile.yaml must be a list of key: value lines.")
+    try:
+        approval.required(data)
+        answers.enabled(data)
+    except ValueError as e:
+        raise ValueError(f"Not saved. {e}")
     for key in ("answers", "text_answers", "checkbox_answers"):
         for i, r in enumerate(data.get(key) or []):
             if not isinstance(r, dict) or "match" not in r or "answer" not in r:
@@ -159,9 +163,15 @@ def save_profile(name, raw):
 def test_question(name, question):
     """Ask the real rules (built-in + profile.yaml) which answer a question gets, in a child process
     so paths.py picks the right person."""
-    code = ("import json,re,sys,paths;from workday import rules_for;"
+    code = ("import json,re,sys,paths,answers;from workday import rules_for;"
             "p=paths.ACTIVE.load_profile();rs=rules_for(p);n=len(rs)-len(p.get('answers') or []);"
             "q=sys.stdin.read();out=None\n"
+            "if isinstance(rs,answers.ProfileFirst):\n"
+            " r=answers.find(q,rs);own=[x for x in rs if x['source']=='profile']\n"
+            " if r: out={'answer':str(r['answer']),'match':r['match'],'builtin':r['source']!='profile',"
+            "'source':r['source'],'index':own.index(r) if r['source']=='profile' else -1}\n"
+            " elif answers.needs_person(q,rs): out={'pauses':True}\n"
+            " print(json.dumps(out));sys.exit()\n"
             "for i,r in enumerate(rs):\n"
             " if re.search(r['match'],q,re.I|re.M):\n"
             "  out={'answer':str(r['answer']),'match':r['match'],'builtin':i<n,'index':i-n if i>=n else i};break\n"
@@ -229,7 +239,7 @@ class Run:
             self.job = m.group(1)
             self._clear_pause()
             self.emit("job", {"job": self.job})
-        m = re.match(r"-> (\w+)", s)
+        m = re.match(r"-> ([\w?]+)", s)
         if m:
             self.results.append({"job": self.job, "status": m.group(1)})
             self.emit("result", {"job": self.job, "status": m.group(1)})
@@ -341,24 +351,65 @@ def tracker_file(name):
     return folder(name) / "tracker.csv"
 
 
+def needs_approval(name):
+    """Is require_approval on for this person? An unreadable profile counts as on."""
+    f = folder(name) / "profile.yaml"
+    try:
+        return approval.required(yaml.safe_load(f.read_text(encoding="utf-8")) if f.exists() else {})
+    except (yaml.YAMLError, ValueError, AttributeError):
+        return True
+
+
 def tracker(name):
     rows = load_rows(tracker_file(name))
-    counts = {s: 0 for s in STATUSES}
+    gated = needs_approval(name)
+    counts = {s: 0 for s in offered(gated)}
     for r in rows:
-        counts[r["status"]] = counts.get(r["status"], 0) + 1
-    return {"rows": rows, "counts": counts}
+        status = r["status"]
+        if gated:
+            # what the page may offer; apply.py checks the same rule again before doing anything
+            r["can_apply"] = approval.refusal(rows, r["url"], "url") is None
+            if status == "new" and not (r.get("approved_at") or "").strip():
+                status = "review"  # shown and counted as waiting for approval; the file isn't changed
+        counts[status] = counts.get(status, 0) + 1
+    return {"rows": rows, "counts": counts, **({"approval": True} if gated else {})}
+
+
+def check_idle(name):
+    if active(name):
+        raise ValueError("A run is going for this person. Change statuses after it ends (the run saves the tracker too).")
+
+
+def change_many(name, urls, action):
+    """Approve, or mark review / ineligible / skipped, one or many rows."""
+    if not needs_approval(name):
+        raise ValueError("Approval isn't turned on for this profile.")
+    if not isinstance(urls, list) or not urls or not all(isinstance(u, str) for u in urls):
+        raise ValueError("No jobs were picked.")
+    with LOCK:  # a run can't start between the check and the save
+        check_idle(name)
+        rows = load_rows(tracker_file(name))
+        done, refused = (approval.approve(rows, urls) if action == "approve"
+                         else approval.mark(rows, urls, action))
+        if done:
+            save_rows(rows, tracker_file(name))
+    return {**tracker(name), "done": len(done), "refused": [{"url": u, "why": w} for u, w in refused]}
 
 
 def set_status(name, url, status, note=None):
-    if status not in STATUSES:
+    gated = needs_approval(name)
+    if status not in offered(gated):
         raise ValueError("Unknown status")
-    if active(name):
-        raise ValueError("A run is going for this person. Change statuses after it ends (the run saves the tracker too).")
+    if gated and status == "new":
+        raise ValueError("This profile requires approval. Use Approve to put a job in To apply.")
+    check_idle(name)
     rows = load_rows(tracker_file(name))
     hit = next((r for r in rows if r["url"] == url), None)
     if not hit:
         raise ValueError("That job isn't in the tracker.")
     hit["status"] = status
+    if gated:
+        hit["approved_at"] = ""  # any manual status change takes the approval back
     if note is not None:
         hit["notes"] = note
     save_rows(rows, tracker_file(name))
@@ -403,10 +454,13 @@ class Handler(BaseHTTPRequestHandler):
             if u.path == "/api/people":
                 out = []
                 for n in people():
-                    t = tracker(n)["counts"]
+                    try:
+                        t, problem = tracker(n)["counts"], {}
+                    except csvstore.TrackerError as e:  # one damaged tracker mustn't hide everyone
+                        t, problem = {}, {"tracker_error": str(e)}
                     r = RUNS.get(n)
                     out.append({"name": n, "label": "Me (root folder)" if n == ROOT_NAME else n,
-                                "counts": t, "run": r.state() if r else None})
+                                "counts": t, "run": r.state() if r else None, **problem})
                 return self._send(200, {"people": out})
             if u.path == "/api/tracker":
                 return self._send(200, tracker(name))
@@ -419,6 +473,8 @@ class Handler(BaseHTTPRequestHandler):
                 return self._events(name, int((q.get("since") or ["0"])[0]))
         except KeyError as e:
             return self._send(404, {"error": str(e.args[0] if e.args else e)})
+        except csvstore.TrackerError as e:
+            return self._send(400, {"error": str(e)})
         return self._send(404, {"error": "not found"})
 
     def _events(self, name, since):
@@ -473,6 +529,12 @@ class Handler(BaseHTTPRequestHandler):
             if u.path == "/api/status":
                 set_status(name, body["url"], body["status"], body.get("notes"))
                 return self._send(200, tracker(name))
+            if u.path == "/api/approve":
+                return self._send(200, change_many(name, body.get("urls"), "approve"))
+            if u.path == "/api/mark":
+                if body.get("status") not in approval.MARKS:
+                    raise ValueError("Unknown status")
+                return self._send(200, change_many(name, body.get("urls"), body["status"]))
             if u.path == "/api/profile":
                 save_profile(name, body.get("raw", ""))
                 return self._send(200, profile_info(name))

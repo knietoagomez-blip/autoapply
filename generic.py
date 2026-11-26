@@ -4,7 +4,8 @@ import re
 from pathlib import Path
 import paths
 
-from workday import ask_human, answer_for, rules_for, fill_radios, best_option
+import answers
+from workday import ask_human, answer_for, rules_for, fill_radios, best_option, signature as step_heading
 
 LABEL_JS = """el => {
   const t = x => (x || '').trim();
@@ -99,17 +100,54 @@ def ordered_inputs(page):
     return sorted(els, key=rank)
 
 
+# LABEL_JS skips a label wrapped around its box, so the guard also reads the box's own wording
+OWN_WORDS_JS = r"""el => [...[...(el.labels || [])].map(l => {
+    const c = l.cloneNode(true); c.querySelectorAll('select, textarea').forEach(x => x.remove()); return c.textContent; }),
+  el.getAttribute('aria-label'), el.getAttribute('placeholder')].filter(Boolean)"""
+
+
+def guarded_question(el, label):
+    """Everything this box says, if it asks about previous applications or referrals; else None."""
+    parts = [" ".join(x.split()) for x in [label, *el.evaluate(OWN_WORDS_JS)]]
+    text = " ".join(dict.fromkeys(x for x in parts if x))
+    return text if answers.guarded(text) else None
+
+
+def asks_the_person(el, rules):
+    return isinstance(rules, answers.ProfileFirst) and bool(guarded_question(el, el.evaluate(LABEL_JS)))
+
+
+def guarded_answer(label, rules):
+    """For a previously-applied / referral box: the answer from a profile rule about it, else None."""
+    if not isinstance(rules, answers.ProfileFirst):
+        rules = answers.build([], rules)  # text_answers
+    rule = answers.find(label, rules)
+    return str(rule["answer"]) if rule is not None and rule["source"] == "profile" else None
+
+
 def fill_text(page, profile):
     rules = rules_for(profile)
     for el in ordered_inputs(page):
         try:
             if not el.is_visible() or el.input_value():
                 continue
-            if not (el.get_attribute("id") or el.get_attribute("name")):
+            if not (el.get_attribute("id") or el.get_attribute("name")) and not asks_the_person(el, rules):
                 continue  # helper box inside a dropdown, not a real field
             if re.search(r"honey|trap|\bbot\b", (el.get_attribute("id") or "") + (el.get_attribute("name") or ""), re.I):
                 continue  # anti-bot trap field: real people never fill it
             label = el.evaluate(LABEL_JS)
+            asked = guarded_question(el, label) if isinstance(rules, answers.ProfileFirst) else None
+            if asked:
+                choose = is_typeahead(el)
+                value = guarded_answer(asked, rules if choose else profile.get("text_answers", []))
+                if value:
+                    el.click()
+                    el.fill(value)
+                    if choose:
+                        pick_suggestion(page, value, el)
+                else:
+                    answers.hold(asked)
+                continue
             value = None
             for pat, key in TEXT_FIELDS:
                 if re.search(pat, label, re.I) and profile.get(key):
@@ -131,13 +169,23 @@ def fill_text(page, profile):
 
 def fill_textareas(page, profile):
     rules = profile.get("text_answers", [])
+    profile_first = answers.enabled(profile)
     for el in page.locator("textarea").all():
         try:
             if not el.is_visible() or el.input_value():
                 continue
-            if not (el.get_attribute("id") or el.get_attribute("name")):
+            if not (el.get_attribute("id") or el.get_attribute("name")) and not (
+                    profile_first and guarded_question(el, el.evaluate(LABEL_JS))):
                 continue
             label = el.evaluate(LABEL_JS)
+            asked = guarded_question(el, label) if profile_first else None
+            if asked:
+                ans = guarded_answer(asked, rules)
+                if ans:
+                    el.fill(ans)
+                else:
+                    answers.hold(asked)
+                continue
             ans = answer_for(label, rules)
             if not ans and re.search(r"hours (you are |you're )?available|indicate (the )?hours|available hours|hours of availability|hours.{0,30}available to work", label, re.I):
                 ans = job_hours(profile.get("_job_text", ""))
@@ -263,8 +311,13 @@ def fill_selects(page, rules):
             current = sel.evaluate("s => s.options[s.selectedIndex] ? s.options[s.selectedIndex].text : ''")
             if not PLACEHOLDER.match(current):
                 continue
-            ans = answer_for(sel.evaluate(LABEL_JS), rules)
+            label = sel.evaluate(LABEL_JS)
+            if isinstance(rules, answers.ProfileFirst):
+                label = guarded_question(sel, label) or label
+            ans = answer_for(label, rules)
             if not ans:
+                if answers.needs_person(label, rules):
+                    answers.hold(label)
                 continue
             opts = sel.evaluate("s => [...s.options].map(o => [o.value, o.text])")
             choice = pick_option(opts, ans)
@@ -685,6 +738,8 @@ def fill_choice_buttons(page, rules):
     for g in groups:
         ans = answer_for(g["q"], rules)
         if not ans:
+            if answers.needs_person(g["q"], rules):
+                answers.hold(g["q"])
             continue
         idx = pick_option([(None, "")] + [(i, t) for i, t in enumerate(g["opts"])], ans)
         if idx is None:
@@ -712,6 +767,8 @@ def fill_all(page, profile, rules, done):
     check_current_roles(page)
     fill_missing_start_dates(page)
     click_agree_popups(page, profile)
+    # nothing is held unless profile_answers_first is on
+    answers.ask_held(page, pause, lambda: (page.url, step_heading(page)))
 
 
 CODE_PAGE = re.compile(r"verification code|confirm your identity|enter the code|one.?time (pass)?(code|password)|\botp\b|passcode|security code|we sent (you )?a code", re.I)
@@ -882,6 +939,7 @@ OUTCOME_STATUS = {"confirmed": "submitted", "already": "skipped:already applied"
 
 
 def apply_generic(page, profile, auto_submit=False):
+    answers.reset()
     rules = rules_for(profile)
     if not profile.get("full_name"):
         profile["full_name"] = f"{profile.get('first_name', '')} {profile.get('last_name', '')}".strip()

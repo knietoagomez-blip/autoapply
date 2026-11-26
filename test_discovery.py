@@ -187,10 +187,10 @@ class EligibilityTests(unittest.TestCase):
                 ("Students graduating in May 2028 are eligible for our Summer 2027 internship.", [True]),
                 ("Join our internship in Summer 2027 if you are graduating in 2028.", [True]),
                 # job names are not graduation dates
-                ("Summer 2027 Risk Analyst Undergraduate Intern", []),
+                ("Summer 2027 Treasury Analyst Undergraduate Intern", []),
                 ("Summer 2027 Graduate Internship", []),
-                ("Finance Intern - Graduate Internship - Summer 2027", []),
-                ("Underwriting Graduate Intern (Summer 2027)", []),
+                ("Operations Intern - Graduate Internship - Summer 2027", []),
+                ("Pricing Graduate Intern (Summer 2027)", []),
                 ("2028 Graduate Analyst Program", [])]:
             with self.subTest(text=text):
                 self.assertEqual(eligibility.graduation_verdicts(text, grad), want)

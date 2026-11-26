@@ -331,7 +331,7 @@ const pill=s=>`<span class="pill p-${esc(s)}">${esc(stAll()[s]||s)}</span>`;
 const MON=["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
 function fmtDate(s){const m=/^(\d{4})-(\d{2})-(\d{2})/.exec(s||"");return m?`${MON[+m[2]-1]} ${+m[3]}, ${m[1]}`:(s||"")}
 function daysAgo(s){const m=/^(\d{4})-(\d{2})-(\d{2})/.exec(s||"");if(!m)return 1e9;return (Date.now()-new Date(+m[1],+m[2]-1,+m[3]))/864e5}
-const deskRank=d=>({front:0,middle:1}[(d||"").toLowerCase()]??2);
+const deskRank=d=>({front:0,middle:1,unclear:3,low:4}[(d||"").toLowerCase()]??2);
 /* Best new jobs first: front office, then most recently found. */
 const bestNew=()=>S.rows.filter(r=>r.status==="new"&&canApply(r)).sort((a,b)=>deskRank(a.desk)-deskRank(b.desk)||(b.found||"").localeCompare(a.found||""));
 
@@ -568,7 +568,7 @@ function upNext(){
   const nx=bestNew()[0];
   if(!nx)return `<div class="panel upnext"><div class="row1"><span class="eyebrow">Up next</span></div><h2>Nothing queued.</h2>
      <p class="sub">No new jobs in the tracker. Run a search to find more.</p><button class="bar" data-s="discover">Discover jobs ${ic("arrow")}</button></div>`;
-  return `<div class="panel upnext"><div class="row1"><span class="eyebrow">Up next</span>${nx.desk?`<span class="chip">${esc(cap(nx.desk))} office</span>`:""}</div>
+  return `<div class="panel upnext"><div class="row1"><span class="eyebrow">Up next</span>${/^(front|middle)$/i.test(nx.desk||"")?`<span class="chip">${esc(cap(nx.desk))} office</span>`:""}</div>
    <h2>Apply next.</h2><div class="job">${esc(nx.title)} · ${esc(nx.firm)}</div>
    <div class="meta">${esc(nx.location||"Location not listed")}${nx.found?` · found ${esc(fmtDate(nx.found))}`:""}</div>
    <button class="bar" data-one="${esc(nx.url)}">Apply to this one ${ic("arrow")}</button></div>`;

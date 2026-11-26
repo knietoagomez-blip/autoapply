@@ -36,6 +36,20 @@ def _any(pats, text):
 
 PROFILE_KEYS = ("extra_front", "extra_middle", "extra_exclude", "allow", "relevance_tiers", "eligibility")
 
+# low_confidence: true (needs eligibility): a student / entry-level title with one of these finance words,
+# that no pattern above placed, is kept with desk "low" for a person to look at instead of being dropped.
+# A word alone is never enough: the title must also look early-career (EARLY), and every exclusion,
+# the senior, unpaid and commission-only checks still run first.
+FINANCE_WORDS = (r"financ|capital|credit|\bfunds?\b|invest|\basset|\bbank|lending|\bloans?\b|equity|securit|"
+                 r"fixed income|underwrit|insur|wealth|advisory|\bdeals?\b|transaction|liquidity|derivative|"
+                 r"commodit|\brates\b|\bFX\b|foreign exchange|econom|\bquant(itative|s)?\b|ratings?\b|broking|brokerage|"
+                 r"fintech|\bprivate (markets|client)|alternatives?\b|real estate|infrastructure|\bM&A\b")
+# finance words that also show up in jobs nobody here wants: never enough for the low tier
+NOT_FINANCE = (r"\bagents?\b|construction|diversity|inclusion|\bcard sales\b|\bretail\b|\bstore\b|"
+               r"(insurance|loan) (sales|officer)|\bteller\b|\bcamp\b")
+EARLY = r"\bintern(ship)?s?\b|\bsummer\b|\banalyst\b|fellow|student|co-?op|early (career|insight)|program|" \
+        r"graduate|new grad|entry[- ]level|off[- ]cycle|\b20(2[6-9])\b"
+
 # With eligibility checking on, these title words are for eligibility.py to judge from the posting.
 LEFT_TO_ELIGIBILITY = (r"associate", r"\bMBA\b", r"post-?grad", r"full[- ]time")
 # Clearly senior titles are dropped. "Manager", "Principal" and "II" only suggest experience: those are
@@ -94,6 +108,9 @@ def _profile_categorize(title, desc, s):
         areas = FRONT + MIDDLE + (s.get("extra_front") or []) + (s.get("extra_middle") or [])
         if len(desc.strip()) < 300 or _any(areas, desc):
             return "unclear"
+    if s.get("low_confidence") and s.get("eligibility") and re.search(FINANCE_WORDS, rest, re.I) \
+            and re.search(EARLY, title, re.I) and not re.search(NOT_FINANCE, title, re.I):
+        return "low"
     return None
 
 

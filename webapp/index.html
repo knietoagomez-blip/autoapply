@@ -1,0 +1,415 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AutoApply</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,700&display=swap">
+<style>
+:root{
+  --bg:#f3f4f1; --panel:#ffffff; --ink:#1b2430; --muted:#5d6774; --line:#dde1dc;
+  --accent:#1f5c4a; --accent-soft:#e3efe9; --warn:#a85d00; --warn-soft:#fff1dc;
+  --bad:#b3261e; --bad-soft:#fbe7e5; --info:#2856a3; --info-soft:#e6edf9; --ok:#2e7d32; --ok-soft:#e5f3e6;
+  --code:#eef0ec; --on-accent:#ffffff;
+  --f-display:"Bricolage Grotesque", system-ui, sans-serif;
+  --f-body:"IBM Plex Sans", system-ui, -apple-system, sans-serif;
+  --f-mono:"IBM Plex Mono", ui-monospace, Menlo, monospace;
+  color-scheme:light;
+}
+@media (prefers-color-scheme: dark){:root{
+  --bg:#12161b; --panel:#1a2027; --ink:#e6e9ec; --muted:#9aa4ae; --line:#2b333c;
+  --accent:#6cc4a4; --accent-soft:#1d3a31; --warn:#f0b35a; --warn-soft:#3a2c14;
+  --bad:#f28b82; --bad-soft:#3d1f1d; --info:#8fb3f0; --info-soft:#1d2a40; --ok:#81c784; --ok-soft:#1d3320;
+  --code:#20272f; --on-accent:#12161b; color-scheme:dark}}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font-family:var(--f-body);font-size:14px;line-height:1.5}
+.shell{display:grid;grid-template-columns:240px 1fr;min-height:100vh}
+aside{border-right:1px solid var(--line);background:var(--panel);padding:18px 14px;display:flex;flex-direction:column;gap:18px}
+.brand{font-family:var(--f-display);font-size:20px;font-weight:700;display:flex;align-items:center;gap:8px}
+.brand .dot{width:10px;height:10px;border-radius:50%;background:var(--accent)}
+.label{font-size:11px;text-transform:uppercase;letter-spacing:.08em;color:var(--muted);font-weight:600}
+.people{display:flex;flex-direction:column;gap:6px}
+.person{display:flex;align-items:center;gap:10px;padding:8px 10px;border-radius:8px;border:1px solid transparent;background:none;color:inherit;font:inherit;text-align:left;cursor:pointer;width:100%}
+.person:hover{background:var(--code)}
+.person.on{border-color:var(--accent);background:var(--accent-soft)}
+.av{width:28px;height:28px;border-radius:50%;display:grid;place-items:center;font-weight:600;font-size:12px;color:#fff;flex:none;text-transform:uppercase}
+.person .meta{font-size:12px;color:var(--muted)}
+.busy{font-size:11px;font-family:var(--f-mono);color:var(--warn)}
+nav{display:flex;flex-direction:column;gap:2px}
+nav button{all:unset;cursor:pointer;padding:8px 10px;border-radius:6px;display:flex;justify-content:space-between;align-items:center}
+nav button:hover{background:var(--code)}
+nav button.on{background:var(--ink);color:var(--bg)}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.badge{font-size:11px;font-family:var(--f-mono);padding:0 6px;border-radius:10px;background:var(--warn);color:var(--panel)}
+.foot{margin-top:auto;font-size:12px;color:var(--muted);line-height:1.6}
+main{padding:22px 24px 48px;min-width:0}
+.wrap{max-width:1120px;margin:0 auto;display:flex;flex-direction:column;gap:18px}
+h1{font-family:var(--f-display);font-size:26px;font-weight:700;letter-spacing:-.015em;margin:0;text-wrap:balance}
+h2{font-family:var(--f-display);font-size:17px;font-weight:600;margin:0}
+.sub{color:var(--muted);margin:2px 0 0;max-width:72ch}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.between{justify-content:space-between}
+.btn{font:inherit;font-weight:500;border:1px solid var(--line);background:var(--panel);color:var(--ink);padding:7px 13px;border-radius:7px;cursor:pointer}
+.btn:hover{border-color:var(--muted)}
+.btn.primary{background:var(--accent);border-color:var(--accent);color:var(--on-accent)}
+.btn.warn{background:var(--warn);border-color:var(--warn);color:var(--panel)}
+.btn.small{padding:3px 9px;font-size:12.5px}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:16px}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:10px}
+.stat{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:10px 14px}
+.stat .n{font-family:var(--f-display);font-size:24px;font-weight:700;font-variant-numeric:tabular-nums}
+.stat .k{font-size:12px;color:var(--muted)}
+.chips{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+.chip{font:inherit;font-size:12.5px;border:1px solid var(--line);background:var(--panel);color:var(--ink);padding:4px 10px;border-radius:20px;cursor:pointer}
+.chip.on{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.search{font:inherit;border:1px solid var(--line);border-radius:20px;padding:4px 12px;background:var(--panel);color:var(--ink);min-width:200px;margin-left:auto}
+.tablebox{overflow-x:auto;border:1px solid var(--line);border-radius:10px;background:var(--panel)}
+table{border-collapse:collapse;width:100%;min-width:820px}
+th,td{padding:9px 12px;text-align:left;border-bottom:1px solid var(--line);vertical-align:middle}
+th{font-size:11px;text-transform:uppercase;letter-spacing:.07em;color:var(--muted);font-weight:600;background:var(--code)}
+tr:last-child td{border-bottom:none}
+td .t{font-weight:500}
+td .t a{color:inherit;text-decoration:none}
+td .t a:hover{text-decoration:underline}
+.s{font-size:12px;color:var(--muted)}
+.notes{max-width:260px;overflow-wrap:anywhere}
+.pill{display:inline-block;font-size:11.5px;font-family:var(--f-mono);padding:1px 8px;border-radius:10px;white-space:nowrap}
+.p-new{background:var(--info-soft);color:var(--info)}
+.p-reviewed{background:var(--accent-soft);color:var(--accent)}
+.p-submitted{background:var(--ok-soft);color:var(--ok)}
+.p-manual,.p-retry_later{background:var(--warn-soft);color:var(--warn)}
+.p-error{background:var(--bad-soft);color:var(--bad)}
+.p-skipped{background:var(--code);color:var(--muted)}
+.desk{font-family:var(--f-mono);font-size:11px;color:var(--muted)}
+select.st{font:inherit;font-size:12px;border:1px solid var(--line);border-radius:6px;background:var(--panel);color:var(--ink);padding:2px 4px}
+input[type=checkbox]{accent-color:var(--accent);width:15px;height:15px}
+.run{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.5fr);gap:16px}
+.needs{border:1px solid var(--warn);background:var(--warn-soft);border-radius:10px;padding:14px 16px;display:flex;gap:14px;align-items:flex-start;flex-wrap:wrap}
+.needs .what{flex:1;min-width:240px}
+.needs h3{margin:0 0 4px;font-size:16px;color:var(--warn);font-family:var(--f-display)}
+.needs p{margin:0}
+.needs pre{margin:6px 0 0;white-space:pre-wrap;font-family:var(--f-mono);font-size:12px;color:var(--muted)}
+.done{border-color:var(--accent);background:var(--accent-soft)}
+.done h3{color:var(--accent)}
+.log{font-family:var(--f-mono);font-size:12px;line-height:1.6;background:var(--code);border-radius:10px;padding:12px;height:520px;overflow:auto;border:1px solid var(--line);white-space:pre-wrap;overflow-wrap:anywhere}
+.log .ts{color:var(--muted)}
+.log .w{color:var(--warn)}
+.log .g{color:var(--accent)}
+.log .b{color:var(--bad)}
+.queue{display:flex;flex-direction:column;gap:6px}
+.q{display:flex;justify-content:space-between;gap:8px;font-size:13px;padding:7px 10px;border:1px solid var(--line);border-radius:7px;background:var(--panel)}
+.q.cur{border-color:var(--accent)}
+.rules{display:flex;flex-direction:column;gap:6px}
+.rule{display:grid;grid-template-columns:30px minmax(0,1fr) minmax(90px,160px);gap:10px;align-items:center;padding:7px 10px;border:1px solid var(--line);border-radius:8px;background:var(--panel)}
+.rule.hit{border-color:var(--accent);background:var(--accent-soft)}
+.rule .i{font-family:var(--f-mono);color:var(--muted);font-size:12px}
+.rule code{font-family:var(--f-mono);font-size:12px;overflow-wrap:anywhere}
+.grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:12px}
+.kv{display:grid;grid-template-columns:150px 1fr;gap:6px 12px;font-size:13px}
+.kv span:nth-child(odd){color:var(--muted)}
+.tester{display:flex;flex-direction:column;gap:8px;align-self:start}
+.tester input{font:inherit;width:100%;border:1px solid var(--line);border-radius:6px;padding:7px 9px;background:var(--panel);color:var(--ink)}
+.result{font-size:13px;padding:8px 10px;border-radius:7px;background:var(--code)}
+textarea.yaml{width:100%;min-height:560px;font-family:var(--f-mono);font-size:12.5px;line-height:1.55;border:1px solid var(--line);border-radius:10px;padding:12px;background:var(--panel);color:var(--ink);resize:vertical;tab-size:2}
+.tabs{display:flex;gap:4px;border-bottom:1px solid var(--line);flex-wrap:wrap}
+.tabs button{all:unset;cursor:pointer;padding:7px 12px;border-bottom:2px solid transparent;color:var(--muted)}
+.tabs button.on{color:var(--ink);border-color:var(--accent);font-weight:500}
+.kbd{font-family:var(--f-mono);font-size:12px;background:var(--code);padding:1px 5px;border-radius:4px}
+.err{color:var(--bad)}
+.empty{padding:28px;text-align:center;color:var(--muted)}
+.toast{position:fixed;right:16px;bottom:16px;background:var(--ink);color:var(--bg);padding:9px 14px;border-radius:8px;font-size:13px;opacity:0;transform:translateY(6px);transition:.2s;pointer-events:none;max-width:420px}
+.toast.show{opacity:1;transform:none}
+.toast.bad{background:var(--bad);color:#fff}
+@media (max-width:860px){
+  .shell{grid-template-columns:1fr}
+  aside{border-right:none;border-bottom:1px solid var(--line)}
+  .people,nav{flex-direction:row;flex-wrap:wrap}.person{width:auto}
+  .foot{display:none}
+  .run{grid-template-columns:1fr}
+  main{padding:18px 16px 40px}
+}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<div class="shell">
+  <aside>
+    <div class="brand"><span class="dot"></span>AutoApply</div>
+    <div>
+      <div class="label" style="margin-bottom:6px">Applying as</div>
+      <div class="people" id="people"><span class="s">Loading…</span></div>
+    </div>
+    <nav id="nav"></nav>
+    <div class="foot">Runs on this computer only. Nothing is submitted for you: every run stops on the review page.<br><br>
+      <button class="btn small" id="notify">Turn on alerts</button></div>
+  </aside>
+  <main><div class="wrap" id="view"></div></main>
+</div>
+<div class="toast" id="toast"></div>
+
+<script>
+const TOKEN="__TOKEN__";
+const COLORS=["#1f5c4a","#7a4fa3","#2856a3","#a85d00","#9c2f5e","#3d6b1f"];
+const S={people:[],person:localGet("person"),screen:"jobs",filter:"new",q:"",selected:new Set(),
+  rows:[],counts:{},profile:null,ptab:"basics",run:null,log:[],es:null,since:0,draft:null,test:null};
+const $=s=>document.querySelector(s);
+const esc=s=>String(s??"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+function localGet(k){try{return localStorage.getItem("aa_"+k)}catch(e){return null}}
+function localSet(k,v){try{localStorage.setItem("aa_"+k,v)}catch(e){}}
+function toast(m,bad){const t=$("#toast");t.textContent=m;t.className="toast show"+(bad?" bad":"");clearTimeout(t._h);t._h=setTimeout(()=>t.className="toast",3200)}
+async function api(path,body){
+  const sep=path.includes("?")?"&":"?";
+  const r=await fetch(body?path:path+sep+"person="+encodeURIComponent(S.person||""),{method:body?"POST":"GET",
+    headers:{"X-Token":TOKEN,"Content-Type":"application/json"},body:body?JSON.stringify({person:S.person,...body}):undefined});
+  const j=await r.json().catch(()=>({error:"Bad reply from the server"}));
+  if(!r.ok)throw new Error(j.error||("Error "+r.status));
+  return j;
+}
+const me=()=>S.people.find(p=>p.name===S.person);
+const label=p=>p?p.label:"";
+const colorOf=n=>COLORS[Math.max(0,S.people.findIndex(p=>p.name===n))%COLORS.length];
+
+/* ---------- loading ---------- */
+async function loadPeople(){
+  try{const j=await api("/api/people");S.people=j.people;}catch(e){toast(e.message,true);return}
+  if(!S.people.find(p=>p.name===S.person))S.person=S.people[0]?.name||null;
+  renderSide();
+}
+async function loadTracker(){if(!S.person)return;const j=await api("/api/tracker");S.rows=j.rows;S.counts=j.counts}
+async function loadProfile(){if(!S.person)return;S.profile=await api("/api/profile");S.draft=null}
+async function switchPerson(n){
+  S.person=n;localSet("person",n);S.selected.clear();S.profile=null;S.test=null;
+  await Promise.all([loadTracker(),loadProfile()]).catch(e=>toast(e.message,true));
+  connect();render();
+}
+
+/* ---------- live run events ---------- */
+function connect(){
+  if(S.es){S.es.close();S.es=null}
+  S.run=null;S.log=[];
+  const p=me();if(!p||!p.run)return;
+  S.run={...p.run,pause:null};
+  S.es=new EventSource(`/api/events?token=${TOKEN}&person=${encodeURIComponent(S.person)}&since=0`);
+  S.es.onmessage=ev=>onEvent(JSON.parse(ev.data));
+  S.es.addEventListener("none",()=>{S.es.close();S.es=null});
+}
+function onEvent(e){
+  const R=S.run;if(!R)return;
+  if(e.type==="start"){R.done=false;R.results=[];R.job=null;S.log=[]}
+  if(e.type==="line")S.log.push(e);
+  if(e.type==="job")R.job=e.job;
+  if(e.type==="result")R.results.push({job:e.job,status:e.status});
+  if(e.type==="pause"){R.pause=e;alertUser(e)}
+  if(e.type==="resume")R.pause=null;
+  if(e.type==="end"){R.done=true;R.code=e.code;R.pause=null;if(S.es){S.es.close();S.es=null}
+    loadTracker().then(()=>{loadPeople();if(S.screen!=="run")render()});
+    if(document.hidden)notify("Run finished",`${label(me())}: ${R.results.length} job(s) done.`)}
+  scheduleRender(e.type==="line");
+}
+let rt=null;
+function scheduleRender(onlyLog){
+  if(onlyLog&&S.screen==="run"&&$("#log")){appendLog();return}
+  clearTimeout(rt);rt=setTimeout(()=>{renderSide();if(S.screen==="run"||!onlyLog)render()},30);
+}
+function lineHtml(e){
+  const t=e.text;let c="";
+  if(/^\s*>>>|press enter|captcha|Waiting/i.test(t))c="w";else if(/^\s*->\s*(reviewed|submitted)|Review page/i.test(t))c="g";else if(/error|failed|Traceback/i.test(t))c="b";
+  return `<div><span class="ts">${e.t}</span> ${c?`<span class="${c}">${esc(t)}</span>`:esc(t)}</div>`;
+}
+function appendLog(){
+  const l=$("#log");if(!l)return;
+  const atBottom=l.scrollHeight-l.scrollTop-l.clientHeight<40;
+  const have=l.childElementCount;
+  l.insertAdjacentHTML("beforeend",S.log.slice(have).map(lineHtml).join(""));
+  if(atBottom)l.scrollTop=l.scrollHeight;
+}
+function alertUser(p){
+  document.title="● Needs you · AutoApply";
+  notify("AutoApply needs you",KIND[p.kind]?.title||"The run is waiting for you");
+}
+function notify(title,body){
+  try{if(document.hidden&&"Notification" in window&&Notification.permission==="granted")new Notification(title,{body})}catch(e){}
+}
+$("#notify").onclick=async()=>{
+  if(!("Notification" in window))return toast("This browser can't show alerts.",true);
+  const r=await Notification.requestPermission();toast(r==="granted"?"Alerts on. You'll get one when a run needs you.":"Alerts are blocked in browser settings.",r!=="granted");
+};
+
+/* ---------- sidebar ---------- */
+function renderSide(){
+  $("#people").innerHTML=S.people.length?S.people.map(p=>{
+    const live=p.run&&!p.run.done||(p.name===S.person&&S.run&&!S.run.done);
+    const waiting=p.name===S.person?S.run&&S.run.pause:p.run&&p.run.pause;
+    return `<button class="person ${p.name===S.person?"on":""}" data-p="${esc(p.name)}">
+    <span class="av" style="background:${colorOf(p.name)}">${esc(p.label[0])}</span>
+    <span><div>${esc(p.label)}</div><div class="meta">${p.counts.new||0} new · ${p.counts.reviewed||0} at review</div>
+    ${waiting?'<div class="busy">● needs you</div>':live?'<div class="busy">● running</div>':""}</span></button>`}).join("")
+    :`<span class="s">No profiles yet. In Terminal: <span class="kbd">python new_profile.py NAME</span></span>`;
+  const needs=S.run&&!S.run.done&&S.run.pause;
+  const items=[["jobs","Jobs"],["run","Run",needs],["profile","Profile & answers"],["help","How it works"]];
+  $("#nav").innerHTML=items.map(([k,l,b])=>`<button class="${S.screen===k?"on":""}" data-s="${k}"><span>${l}</span>${b?'<span class="badge">needs you</span>':S.run&&!S.run.done&&k==="run"?'<span class="s">running</span>':""}</button>`).join("");
+  if(!needs)document.title="AutoApply";
+}
+document.addEventListener("click",e=>{
+  const p=e.target.closest("[data-p]");if(p&&p.dataset.p!==S.person){switchPerson(p.dataset.p);return}
+  const s=e.target.closest("[data-s]");if(s){S.screen=s.dataset.s;if(s.dataset.s==="profile"&&!S.profile)loadProfile().then(render);render();window.scrollTo(0,0)}
+});
+
+/* ---------- Jobs ---------- */
+const STATS=[["new","New"],["reviewed","Reached review"],["submitted","Submitted"],["manual","Do by hand"],["retry_later","Retry later"],["error","Error"],["skipped","Skipped"]];
+function vJobs(){
+  const R=S.rows,running=S.run&&!S.run.done;
+  const q=S.q.toLowerCase();
+  const list=R.filter(r=>(S.filter==="all"||r.status===S.filter)&&(!q||(r.firm+" "+r.title+" "+r.location+" "+r.desk).toLowerCase().includes(q)));
+  const sel=[...S.selected].filter(u=>R.some(r=>r.url===u));
+  return `<div class="row between"><div><h1>${esc(label(me()))}: jobs</h1><p class="sub">Every row in this person's tracker. Tick jobs and press Apply. Chrome opens on this computer, fills each form and stops on the review page.</p></div>
+  <div class="row"><button class="btn" id="find" ${running?"disabled":""}>Find new jobs</button>
+   <button class="btn" id="next5" ${running||!(S.counts.new)?"disabled":""}>Apply to next 5 new</button>
+   ${S.counts.retry_later?`<button class="btn" id="retry" ${running?"disabled":""}>Retry ${S.counts.retry_later} later</button>`:""}
+   <button class="btn primary" id="go" ${sel.length&&!running?"":"disabled"}>Apply to ${sel.length||""} selected</button></div></div>
+  ${running?`<div class="needs done"><div class="what"><h3>A run is going</h3><p>Statuses update when it ends. Open the Run screen to follow it.</p></div><button class="btn" data-s="run">Open run</button></div>`:""}
+  <div class="stats">${STATS.slice(0,6).map(([k,l])=>`<div class="stat"><div class="n">${S.counts[k]||0}</div><div class="k">${l}</div></div>`).join("")}</div>
+  <div class="chips">${[["all","All "+R.length]].concat(STATS.map(([k,l])=>[k,`${l} ${S.counts[k]||0}`])).map(([k,l])=>`<button class="chip ${S.filter===k?"on":""}" data-f="${k}">${l}</button>`).join("")}
+   <input class="search" id="q" placeholder="Search firm, title, city" value="${esc(S.q)}" aria-label="Search jobs"></div>
+  <div class="tablebox">${list.length?`<table><thead><tr><th><input type="checkbox" id="all" aria-label="Select all shown"></th><th>Firm / role</th><th>Desk</th><th>Location</th><th>Posted</th><th>Status</th><th>Notes</th></tr></thead><tbody>
+  ${list.map(r=>`<tr><td><input type="checkbox" data-u="${esc(r.url)}" ${S.selected.has(r.url)?"checked":""} ${r.status==="submitted"?"disabled":""} aria-label="Select ${esc(r.firm)}"></td>
+   <td><div class="t"><a href="${esc(r.url)}" target="_blank" rel="noopener">${esc(r.firm||"(no firm)")}</a></div><div class="s">${esc(r.title)}</div></td><td class="desk">${esc(r.desk)}</td><td>${esc(r.location)}</td><td class="s">${esc(r.posted)}</td>
+   <td><select class="st" data-st="${esc(r.url)}" ${running?"disabled":""} aria-label="Status">${STATS.map(([k,l])=>`<option value="${k}" ${r.status===k?"selected":""}>${k.replace("_"," ")}</option>`).join("")}</select></td><td class="s notes">${esc(r.notes)}</td></tr>`).join("")}
+  </tbody></table>`:`<div class="empty">${R.length?"No jobs match.":"No jobs yet. Press Find new jobs."}</div>`}</div>`;
+}
+function bindJobs(){
+  document.querySelectorAll("[data-f]").forEach(b=>b.onclick=()=>{S.filter=b.dataset.f;render()});
+  document.querySelectorAll("[data-u]").forEach(c=>c.onchange=()=>{c.checked?S.selected.add(c.dataset.u):S.selected.delete(c.dataset.u);render()});
+  const all=$("#all");if(all)all.onchange=e=>{document.querySelectorAll("[data-u]:not(:disabled)").forEach(c=>e.target.checked?S.selected.add(c.dataset.u):S.selected.delete(c.dataset.u));render()};
+  const q=$("#q");q.oninput=()=>{S.q=q.value;render();const n=$("#q");n.focus();n.setSelectionRange(n.value.length,n.value.length)};
+  document.querySelectorAll("[data-st]").forEach(s=>s.onchange=async()=>{
+    try{const j=await api("/api/status",{url:s.dataset.st,status:s.value});S.rows=j.rows;S.counts=j.counts;toast("Saved");loadPeople();render()}catch(e){toast(e.message,true);render()}});
+  $("#find").onclick=()=>begin("/api/find",{});
+  $("#next5").onclick=()=>begin("/api/apply",{limit:5});
+  $("#retry")&&($("#retry").onclick=()=>begin("/api/apply",{retry:true,limit:25}));
+  $("#go").onclick=()=>{const urls=[...S.selected];S.selected.clear();begin("/api/apply",{urls})};
+}
+async function begin(path,body){
+  try{await api(path,body)}catch(e){return toast(e.message,true)}
+  await loadPeople();connect();S.screen="run";render();
+}
+
+/* ---------- Run ---------- */
+const KIND={
+  captcha:{title:"Solve the CAPTCHA",tip:"Go to the Chrome window and complete the check. Don't click anything else. Then press Continue.",btn:"I solved it, continue"},
+  review:{title:"Review page reached",tip:"Check every answer in Chrome. If it looks right, click Submit there yourself. Then press Continue to move to the next job. The app never submits.",btn:"Continue to next job"},
+  code:{title:"Finish sign-in or the email code",tip:"Do what the message says in Chrome, then press Continue.",btn:"Done, continue"},
+  fields:{title:"Some fields need you",tip:"Fill the fields shown in red in Chrome. Don't click Next; the app will. Then press Continue.",btn:"Filled them, continue"},
+  linkedin:{title:"Waiting for the company's site",tip:"In Chrome, sign in to LinkedIn if it asks and click Apply. The run continues by itself once the company's page opens.",btn:null},
+  other:{title:"The run is waiting for you",tip:"Do what the message says in Chrome, then press Continue.",btn:"Continue"}
+};
+function vRun(){
+  const R=S.run;
+  if(!R)return `<h1>Run</h1><p class="sub">Nothing has run for ${esc(label(me()))} since the app started. Pick jobs on the Jobs screen.</p><div><button class="btn primary" data-s="jobs">Go to Jobs</button></div>`;
+  const k=R.pause&&(KIND[R.pause.kind]||KIND.other);
+  let card="";
+  if(R.done)card=`<div class="needs done"><div class="what"><h3>${R.kind==="find"?"Search finished":"Run finished"}</h3><p>${R.kind==="find"?"New jobs are on the Jobs screen.":`${R.results.length} job(s) handled. Nothing was submitted by the app.`}${R.code?` The script exited with code ${R.code}; see the log.`:""}</p></div><button class="btn" data-s="jobs">Back to Jobs</button></div>`;
+  else if(k)card=`<div class="needs"><div class="what"><h3>Needs you: ${k.title}</h3><p>${k.tip}</p><pre>${esc(R.pause.msg)}</pre></div>
+    <div class="row">${R.pause.kind==="linkedin"?`<button class="btn" id="skip">Skip this job</button>`:`<button class="btn" id="fields">What's empty?</button><button class="btn warn" id="cont">${k.btn}</button>`}</div></div>`;
+  return `<div class="row between"><div><h1>${R.kind==="find"?"Finding jobs":"Applying"} for ${esc(label(me()))}</h1><p class="sub">${R.done?"Finished.":"Chrome is working on this computer. This page follows along and asks for you when it has to stop."}</p></div>
+   <button class="btn" id="stop" ${R.done?"disabled":""}>Stop run</button></div>
+  ${card}<div id="dbg"></div>
+  <div class="run">
+   <div style="display:flex;flex-direction:column;gap:12px;min-width:0">
+    ${R.kind==="apply"?`<div class="panel"><div class="label">Now</div><div style="margin-top:4px">${R.job?esc(R.job):"Starting Chrome…"}</div></div>
+    <div><div class="label" style="margin-bottom:6px">Finished this run</div><div class="queue">${R.results.length?R.results.map(x=>`<div class="q"><span>${esc((x.job||"").split("|").slice(0,2).join(" · "))}</span><span class="pill p-${x.status}">${x.status.replace("_"," ")}</span></div>`).join(""):'<span class="s">None yet.</span>'}</div></div>`
+    :`<div class="panel"><p class="sub" style="margin:0">Searching LinkedIn and any firm career pages in firms.yaml. New rows land in the tracker.</p></div>`}
+   </div>
+   <div style="min-width:0"><div class="label" style="margin-bottom:6px">Live log (also saved to run.log)</div><div class="log" id="log"></div></div>
+  </div>`;
+}
+function bindRun(){
+  appendLog();const l=$("#log");if(l)l.scrollTop=l.scrollHeight;
+  const post=p=>async()=>{try{await api(p,{})}catch(e){toast(e.message,true)}};
+  $("#cont")&&($("#cont").onclick=post("/api/continue"));
+  $("#skip")&&($("#skip").onclick=post("/api/skip"));
+  $("#stop")&&($("#stop").onclick=post("/api/stop"));
+  $("#fields")&&($("#fields").onclick=showEmpty);
+}
+async function showEmpty(){
+  let d;try{d=JSON.parse((await api("/api/debug")).text||"{}")}catch(e){return toast("Couldn't read the page snapshot.",true)}
+  const empty=(d.fields||[]).filter(f=>!String(f.value??"").trim()&&(f.label||"").trim());
+  $("#dbg").innerHTML=`<div class="panel"><div class="row between"><h2>Empty fields on this page</h2><button class="btn small" id="dbgx">Hide</button></div>
+   <p class="sub">From the snapshot taken when the run stopped (debug_fields.json).</p>
+   ${empty.length?`<ul>${empty.slice(0,30).map(f=>`<li>${esc(f.label.slice(0,140))}${f.options&&f.options.length?` <span class="s">(${esc(f.options.slice(0,6).join(" / "))})</span>`:""}</li>`).join("")}</ul>`:'<p class="s">None found. Check the page for red messages.</p>'}</div>`;
+  $("#dbgx").onclick=()=>$("#dbg").innerHTML="";
+}
+
+/* ---------- Profile ---------- */
+function vProfile(){
+  const P=S.profile;if(!P)return `<p class="s">Loading…</p>`;
+  const t=S.ptab;let body="";
+  if(t==="basics"){
+    const b=P.basics;const F=P.files;
+    const sec=Object.entries(P.secrets);
+    body=`<div class="grid2">
+     <div class="panel"><h2>About</h2><div class="kv" style="margin-top:10px">${[["Name",(b.first_name||"")+" "+(b.last_name||"")],["Email",b.email],["Phone",b.phone],["School",b.school],["Major",b.major],["Degree",b.degree],["Grad year",b.grad_year],["GPA",b.gpa],["State",b.state],["LinkedIn",b.linkedin_url],["Ticks agree boxes",b.accept_terms?"Yes":"No"]].map(([k,v])=>`<span>${k}</span><span>${esc(v)||'<span class="err">missing</span>'}</span>`).join("")}</div></div>
+     <div class="panel"><h2>Files</h2><div class="kv" style="margin-top:10px">${[["Resume","resume_path"],["Transcript","transcript_path"],["Cover letter","cover_letter_path"]].map(([l,k])=>`<span>${l}</span><span>${F[k].name?`${esc(F[k].name)} ${F[k].exists?'<span class="pill p-submitted">found</span>':'<span class="pill p-error">not found</span>'}`:'<span class="s">not set</span>'}</span>`).join("")}</div>
+      <p class="s" style="margin-top:10px">Put the files in this person's profile folder and name them in profile.yaml.</p>
+      <h2 style="margin-top:16px">Passwords and keys</h2><p class="s">Only whether each is set. Values stay in secrets.env and never reach this page.</p>
+      <div class="chips" style="margin-top:6px">${sec.map(([k,v])=>`<span class="pill ${v?"p-submitted":"p-skipped"}">${k} ${v?"set":"not set"}</span>`).join("")}</div></div></div>`;
+  } else if(t==="rules"){
+    const T=S.test;
+    body=`<div class="grid2" style="grid-template-columns:minmax(0,1.6fr) minmax(260px,1fr)">
+     <div style="display:flex;flex-direction:column;gap:10px"><p class="sub">Dropdown and Yes/No questions. The app checks its built-in rules first, then these, top to bottom. The first pattern that matches wins. To change them, use the Edit file tab.</p>
+      <div class="rules">${P.answers.map((r,i)=>`<div class="rule ${T&&T.result&&!T.result.builtin&&T.result.index===i?"hit":""}"><span class="i">${i+1}</span><code>${esc(r.match)}</code><b>${esc(r.answer)}</b></div>`).join("")||'<span class="s">No rules in profile.yaml yet.</span>'}</div>
+      <h2 style="margin-top:8px">Text box answers</h2>
+      <div class="rules">${P.text_answers.map((r,i)=>`<div class="rule"><span class="i">${i+1}</span><code>${esc(r.match)}</code><span class="s">${esc(r.answer)}</span></div>`).join("")||'<span class="s">None.</span>'}</div></div>
+     <div class="panel tester"><h2>Try a question</h2><p class="sub">Paste a question from a form to see what the app would answer.</p>
+      <input id="tq" value="${esc(T?T.q:"Will you now or in the future require visa sponsorship?")}" aria-label="Question to test">
+      <button class="btn primary" id="tgo">Check</button>
+      <div class="result" id="tr">${T?(T.result?`Answer: <b>${esc(T.result.answer)}</b><br><span class="s">${T.result.builtin?"Built-in rule":"Your rule "+(T.result.index+1)}: <code>${esc(T.result.match)}</code></span>`:"No rule matches. A run would leave it for you to fill."):'<span class="s">Press Check.</span>'}</div></div></div>`;
+  } else {
+    body=`<p class="sub">profile.yaml for ${esc(label(me()))}. Saving checks the file first and keeps the old copy as profile.yaml.bak.</p>
+     ${P.error?`<p class="err">The saved file has a mistake: ${esc(P.error)}</p>`:""}
+     <textarea class="yaml" id="yaml" spellcheck="false" aria-label="profile.yaml">${esc(S.draft??P.raw)}</textarea>
+     <div class="row"><button class="btn primary" id="save">Save</button><button class="btn" id="revert">Undo changes</button><span class="s" id="dirty">${S.draft!=null&&S.draft!==P.raw?"Unsaved changes":""}</span></div>`;
+  }
+  return `<div><h1>${esc(label(me()))}: profile & answers</h1><p class="sub">What the app types into forms for this person.</p></div>
+   <div class="tabs">${[["basics","Overview"],["rules","Question rules"],["edit","Edit file"]].map(([k,l])=>`<button class="${t===k?"on":""}" data-t="${k}">${l}</button>`).join("")}</div>${body}`;
+}
+function bindProfile(){
+  document.querySelectorAll("[data-t]").forEach(b=>b.onclick=()=>{S.ptab=b.dataset.t;render()});
+  const run=async()=>{const q=$("#tq").value;try{const j=await api("/api/test-question",{question:q});S.test={q,result:j.result};render()}catch(e){toast(e.message,true)}};
+  $("#tgo")&&($("#tgo").onclick=run);
+  $("#tq")&&($("#tq").onkeydown=e=>{if(e.key==="Enter")run()});
+  const y=$("#yaml");
+  if(y){y.oninput=()=>{S.draft=y.value;$("#dirty").textContent=S.draft!==S.profile.raw?"Unsaved changes":""};
+    y.onkeydown=e=>{if(e.key==="Tab"){e.preventDefault();y.setRangeText("  ",y.selectionStart,y.selectionEnd,"end");y.oninput()}};
+    $("#save").onclick=async()=>{try{S.profile=await api("/api/profile",{raw:y.value});S.draft=null;S.test=null;toast("Saved profile.yaml");render()}catch(e){toast(e.message,true)}};
+    $("#revert").onclick=()=>{S.draft=null;render()};}
+}
+
+/* ---------- Help ---------- */
+function vHelp(){
+  return `<div><h1>How it works</h1><p class="sub">This page is a front end for the same scripts you'd run in Terminal. A small server (web.py) runs on this computer, starts find_jobs.py and apply.py for the person you picked, and passes their output here.</p></div>
+  <div class="grid2">
+   <div class="panel"><h2>Find new jobs</h2><p class="sub">Runs find_jobs.py for this person. New postings go into their tracker as "new".</p></div>
+   <div class="panel"><h2>Apply</h2><p class="sub">Runs apply.py for the jobs you picked. A Chrome window opens and fills each form.</p></div>
+   <div class="panel"><h2>Needs you</h2><p class="sub">Where Terminal would say "press Enter" (CAPTCHA, email code, review page, empty required fields), this page shows a card. Do the step in Chrome, then press its button.</p></div>
+   <div class="panel"><h2>Never submits</h2><p class="sub">Every run stops on the review page. You click Submit in Chrome yourself, then set the job to "submitted" on the Jobs screen.</p></div>
+   <div class="panel"><h2>One run per person</h2><p class="sub">Each person has their own Chrome profile, so one run at a time each. Two people can run side by side.</p></div>
+   <div class="panel"><h2>Stays on this computer</h2><p class="sub">The server only answers this computer. Passwords stay in secrets.env and are never sent to the page.</p></div>
+  </div>
+  <div class="panel"><h2>Start it</h2><p class="sub">In Terminal: <span class="kbd">cd ~/Desktop/autoapply && source venv/bin/activate && python web.py</span>. Keep that window open while you use the app.</p></div>`;
+}
+
+function render(){
+  renderSide();
+  if(!S.person){$("#view").innerHTML=`<h1>Welcome</h1><p class="sub">There are no profiles yet. In Terminal run <span class="kbd">python new_profile.py NAME</span>, fill in profiles/NAME/profile.yaml, then reload this page.</p>`;return}
+  const v={jobs:vJobs,run:vRun,profile:vProfile,help:vHelp}[S.screen]();
+  $("#view").innerHTML=v;
+  ({jobs:bindJobs,run:bindRun,profile:bindProfile,help:()=>{}})[S.screen]();
+}
+(async()=>{await loadPeople();if(S.person)await switchPerson(S.person);else render();
+  setInterval(()=>{if(!document.hidden)loadPeople()},8000)})();
+</script>
+</body>
+</html>

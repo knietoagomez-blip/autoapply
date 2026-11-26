@@ -17,12 +17,14 @@ You know it worked when the prompt starts with `(venv)`.
 
 ## 2. The commands
 
+**Easiest: the web app.** Run `python web.py`. It opens AutoApply in your browser (http://127.0.0.1:8765) with a person switcher, the job list, a live view of each run, and the profile editor. When a run needs you (CAPTCHA, email code, review page) the page shows a "Needs you" card: do the step in Chrome, then press its button instead of Enter. Keep the Terminal window open while you use it. Everything below still works from Terminal too.
+
 | What you want | Command |
 |---|---|
 | Find new internships (adds rows to the tracker) | `python find_jobs.py` |
 | Apply to new rows, no y/n prompt | `python apply.py --yes` |
 | Apply to only a few | `python apply.py --yes --limit 3` |
-| Apply to one specific link | `python apply.py "PASTE_LINK_HERE"` |
+| Apply to one specific link (or several) | `python apply.py "PASTE_LINK_HERE"` |
 | Retry ones parked as retry_later (like BDO) | `python apply.py --yes --retry` |
 | Open the tracker | `open tracker.csv` |
 | Stop a run | Ctrl+C (if stuck, Ctrl+\ or close the window) |

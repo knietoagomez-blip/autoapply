@@ -1,0 +1,511 @@
+"""Local web app for AutoApply.
+
+  python web.py              # opens http://127.0.0.1:8765 in your browser
+  python web.py --port 9000  # another port
+  python web.py --no-open    # don't open the browser
+
+It only listens on this computer (127.0.0.1). It runs the same scripts as the terminal
+(find_jobs.py, apply.py) and shows their output live. When a script stops and waits
+for Enter (CAPTCHA, review page, missing answers), the page shows a "needs you" card
+and its button sends the Enter. It never passes --auto-submit.
+"""
+import argparse
+import json
+import os
+import re
+import secrets
+import shutil
+import subprocess
+import sys
+import threading
+import time
+import webbrowser
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+from urllib.parse import parse_qs, urlparse
+
+import csv
+
+import yaml
+
+ROOT = Path(__file__).resolve().parent
+PROFILES = ROOT / "profiles"
+PAGE = ROOT / "webapp" / "index.html"
+ROOT_NAME = "_root"  # stands for the old single-person layout (files in the repo root)
+STATUSES = ["new", "reviewed", "submitted", "manual", "skipped", "error", "retry_later"]
+SECRET_KEYS = ["EMAIL_APP_PASSWORD", "EMAIL_ADDRESS", "EMAIL_IMAP_HOST", "WORKDAY_PASSWORD",
+               "APIFY_TOKEN", "FIRECRAWL_API_KEY"]
+TOKEN = secrets.token_urlsafe(24)  # the page gets it; other websites can't, so they can't drive the app
+COLS = ["firm", "desk", "title", "location", "posted", "url", "status", "notes", "found"]  # same as tracker.py
+
+
+def load_rows(f):
+    # Not imported from tracker.py: importing paths.py there would pick one person for the whole server.
+    if not f.exists():
+        return []
+    with f.open(newline="", encoding="utf-8") as fh:
+        return [{c: r.get(c, "") or "" for c in COLS} for r in csv.DictReader(fh)]
+
+
+def save_rows(rows, f):
+    tmp = f.with_name(f.name + ".tmp")
+    with tmp.open("w", newline="", encoding="utf-8") as fh:
+        w = csv.DictWriter(fh, fieldnames=COLS)
+        w.writeheader()
+        w.writerows(rows)
+    os.replace(tmp, f)
+
+
+# ---------- people and their files ----------
+
+def people():
+    if PROFILES.is_dir():
+        names = sorted(p.name for p in PROFILES.iterdir() if p.is_dir() and (p / "profile.yaml").exists())
+        if names:
+            return names
+    if (ROOT / "profile.yaml").exists() or (ROOT / "tracker.csv").exists():
+        return [ROOT_NAME]
+    return []
+
+
+def folder(name):
+    if name == ROOT_NAME:
+        return ROOT
+    if name not in people():
+        raise KeyError(f"No profile '{name}'")
+    return PROFILES / name
+
+
+def profile_args(name):
+    return [] if name == ROOT_NAME else ["--profile", name]
+
+
+def read_secret_names(name):
+    """Which keys are set (never their values). Personal keys come only from the person's file."""
+    have = {}
+    files = [ROOT / "secrets.env"] if name == ROOT_NAME else [ROOT / "secrets.env", folder(name) / "secrets.env"]
+    personal = {"EMAIL_APP_PASSWORD", "EMAIL_ADDRESS", "EMAIL_IMAP_HOST", "WORKDAY_PASSWORD"}
+    for i, f in enumerate(files):
+        if not f.exists():
+            continue
+        for line in f.read_text(encoding="utf-8").splitlines():
+            line = line.strip()
+            if not line or line.startswith("#") or "=" not in line:
+                continue
+            k, v = line.split("=", 1)
+            k = k.strip().removeprefix("export ").strip()
+            if name != ROOT_NAME and i == 0 and k in personal:
+                continue
+            if v.strip().strip("'\""):
+                have[k] = True
+    for k in ("APIFY_TOKEN", "FIRECRAWL_API_KEY"):
+        if os.environ.get(k):
+            have[k] = True
+    return {k: bool(have.get(k)) for k in SECRET_KEYS}
+
+
+def resolve_file(name, p):
+    if not p:
+        return None
+    p = Path(os.path.expanduser(str(p)))
+    if p.is_absolute():
+        return p
+    for base in (folder(name), ROOT):
+        if (base / p).exists():
+            return base / p
+    return folder(name) / p
+
+
+def profile_info(name):
+    f = folder(name) / "profile.yaml"
+    raw = f.read_text(encoding="utf-8") if f.exists() else ""
+    try:
+        prof = yaml.safe_load(raw) or {}
+        err = None
+    except yaml.YAMLError as e:
+        prof, err = {}, str(e)
+    files = {}
+    for k in ("resume_path", "transcript_path", "cover_letter_path"):
+        p = resolve_file(name, prof.get(k))
+        files[k] = {"name": prof.get(k) or "", "exists": bool(p and p.exists())}
+    basics = {k: prof.get(k, "") for k in ("first_name", "last_name", "email", "phone", "school", "major",
+                                            "degree", "grad_year", "gpa", "state", "linkedin_url", "accept_terms")}
+    return {"raw": raw, "error": err, "basics": basics, "files": files,
+            "answers": prof.get("answers") or [], "text_answers": prof.get("text_answers") or [],
+            "secrets": read_secret_names(name)}
+
+
+def save_profile(name, raw):
+    try:
+        data = yaml.safe_load(raw)
+    except yaml.YAMLError as e:
+        raise ValueError(f"Not saved. The YAML has a mistake: {e}")
+    if not isinstance(data, dict):
+        raise ValueError("Not saved. profile.yaml must be a list of key: value lines.")
+    for key in ("answers", "text_answers", "checkbox_answers"):
+        for i, r in enumerate(data.get(key) or []):
+            if not isinstance(r, dict) or "match" not in r or "answer" not in r:
+                raise ValueError(f"Not saved. {key} item {i + 1} needs both match: and answer:.")
+            try:
+                re.compile(str(r["match"]))
+            except re.error as e:
+                raise ValueError(f"Not saved. {key} item {i + 1} has a broken pattern: {e}")
+    f = folder(name) / "profile.yaml"
+    if f.exists():
+        shutil.copy2(f, f.with_name("profile.yaml.bak"))
+    f.write_text(raw, encoding="utf-8")
+
+
+def test_question(name, question):
+    """Ask the real rules (built-in + profile.yaml) which answer a question gets, in a child process
+    so paths.py picks the right person."""
+    code = ("import json,re,sys,paths;from workday import rules_for;"
+            "p=paths.ACTIVE.load_profile();rs=rules_for(p);n=len(rs)-len(p.get('answers') or []);"
+            "q=sys.stdin.read();out=None\n"
+            "for i,r in enumerate(rs):\n"
+            " if re.search(r['match'],q,re.I|re.M):\n"
+            "  out={'answer':str(r['answer']),'match':r['match'],'builtin':i<n,'index':i-n if i>=n else i};break\n"
+            "print(json.dumps(out))")
+    r = subprocess.run([sys.executable, "-c", code] + profile_args(name), input=question, capture_output=True,
+                       text=True, cwd=ROOT, timeout=30)
+    if r.returncode != 0:
+        raise ValueError((r.stderr or r.stdout).strip().splitlines()[-1] if (r.stderr or r.stdout) else "test failed")
+    return json.loads(r.stdout.strip().splitlines()[-1])
+
+
+# ---------- runs ----------
+
+PROMPT_END = re.compile(r"(press enter[^\n]*|\[y\]es / \[s\]kip / \[q\]uit:\s*)$", re.I)
+
+
+def pause_kind(msg):
+    m = msg.lower()
+    if "captcha" in m:
+        return "captcha"
+    if "review page" in m:
+        return "review"
+    if "verification code" in m or "sign-in" in m:
+        return "code"
+    if "waiting for the company" in m:
+        return "linkedin"
+    if "required fields" in m or "needs her input" in m or "highlighted in red" in m:
+        return "fields"
+    return "other"
+
+
+class Run:
+    """One script for one person. Reads its output byte by byte so it can see Enter prompts
+    (they have no newline at the end)."""
+
+    def __init__(self, person, kind, cmd):
+        self.person, self.kind, self.cmd = person, kind, cmd
+        self.events, self.cond = [], threading.Condition()
+        self.pause, self.job, self.done, self.code = None, None, False, None
+        self.results = []
+        self.started = time.time()
+        self._partial, self._msg = "", []
+        env = dict(os.environ, PYTHONUNBUFFERED="1", PYTHONIOENCODING="utf-8")
+        self.proc = subprocess.Popen(cmd, cwd=ROOT, env=env, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
+                                     stderr=subprocess.STDOUT, bufsize=0)
+        self.emit("start", {"cmd": " ".join(Path(c).name if i == 0 else c for i, c in enumerate(cmd))})
+        threading.Thread(target=self._read, daemon=True).start()
+
+    def emit(self, type_, data):
+        with self.cond:
+            self.events.append({"i": len(self.events), "type": type_, "t": time.strftime("%H:%M:%S"), **data})
+            self.cond.notify_all()
+
+    def _line(self, line):
+        self.emit("line", {"text": line})
+        s = line.strip()
+        if s.startswith(">>>"):
+            self._msg = [s[3:].strip()]
+            if pause_kind(s) == "linkedin":
+                self._set_pause("linkedin", s[3:].strip())
+        elif self._msg and s and not s.startswith(("tabs I see", "[")):
+            self._msg = (self._msg + [s])[-8:]
+        m = re.match(r"== (.*)", s)
+        if m:
+            self.job = m.group(1)
+            self._clear_pause()
+            self.emit("job", {"job": self.job})
+        m = re.match(r"-> (\w+)", s)
+        if m:
+            self.results.append({"job": self.job, "status": m.group(1)})
+            self.emit("result", {"job": self.job, "status": m.group(1)})
+        if self.pause and self.pause["kind"] == "linkedin" and ("company site:" in s or s.startswith("->")):
+            self._clear_pause()
+
+    def _read(self):
+        fd = self.proc.stdout.fileno()
+        while True:
+            chunk = os.read(fd, 4096)
+            if not chunk:
+                break
+            text = (self._partial + chunk.decode("utf-8", "replace")).replace("\r\n", "\n")
+            *lines, self._partial = text.split("\n")
+            for ln in lines:
+                self._line(ln)
+            if self._partial and PROMPT_END.search(self._partial):
+                prompt = self._partial.strip()
+                bare = re.match(r"press enter here when done", prompt, re.I)
+                msg = "\n".join(self._msg) if (bare and self._msg) else prompt
+                self._msg = []
+                self.emit("line", {"text": self._partial})
+                self._partial = ""
+                if prompt.startswith("Apply?"):
+                    self.send("y")  # web runs always pass --yes; answer just in case
+                    continue
+                self._set_pause(pause_kind(msg), msg)
+        if self._partial:
+            self._line(self._partial)
+        self.code = self.proc.wait()
+        self.done = True
+        self._clear_pause()
+        self.emit("end", {"code": self.code})
+
+    def _set_pause(self, kind, msg):
+        self.pause = {"kind": kind, "msg": msg, "job": self.job}
+        self.emit("pause", dict(self.pause))
+
+    def _clear_pause(self):
+        if self.pause:
+            self.pause = None
+            self.emit("resume", {})
+
+    def send(self, text):
+        if self.done:
+            return
+        try:
+            self.proc.stdin.write((text + "\n").encode())
+            self.proc.stdin.flush()
+        except (BrokenPipeError, OSError):
+            pass
+
+    def cont(self, skip=False):
+        was = self.pause
+        if was and was["kind"] == "linkedin":
+            if skip:
+                self.send("s")
+            return
+        self.send("")
+        self._clear_pause()
+
+    def stop(self):
+        if not self.done:
+            self.proc.terminate()
+            self.emit("line", {"text": "Stopped from the web page."})
+
+    def state(self):
+        return {"person": self.person, "kind": self.kind, "pause": self.pause, "job": self.job,
+                "done": self.done, "code": self.code, "results": self.results, "started": self.started,
+                "events": len(self.events)}
+
+
+RUNS = {}
+LOCK = threading.Lock()
+
+
+def active(name):
+    r = RUNS.get(name)
+    return r if r and not r.done else None
+
+
+def start(name, kind, body):
+    folder(name)
+    with LOCK:
+        if active(name):
+            raise ValueError("This person already has a run going. Stop it or wait for it to finish.")
+        if kind == "find":
+            cmd = [sys.executable, "-u", "find_jobs.py"] + profile_args(name)
+        else:
+            cmd = [sys.executable, "-u", "apply.py", "--yes"] + profile_args(name)
+            urls = [u for u in body.get("urls") or [] if isinstance(u, str) and u.startswith("http")]
+            if urls:
+                cmd += urls
+            else:
+                if body.get("retry"):
+                    cmd.append("--retry")
+                cmd += ["--limit", str(max(1, min(int(body.get("limit") or 5), 100)))]
+        cmd = OVERRIDE_CMD(cmd) if OVERRIDE_CMD else cmd
+        RUNS[name] = Run(name, kind, cmd)
+        return RUNS[name]
+
+
+OVERRIDE_CMD = None  # tests swap in a stand-in script
+
+
+# ---------- tracker ----------
+
+def tracker_file(name):
+    return folder(name) / "tracker.csv"
+
+
+def tracker(name):
+    rows = load_rows(tracker_file(name))
+    counts = {s: 0 for s in STATUSES}
+    for r in rows:
+        counts[r["status"]] = counts.get(r["status"], 0) + 1
+    return {"rows": rows, "counts": counts}
+
+
+def set_status(name, url, status, note=None):
+    if status not in STATUSES:
+        raise ValueError("Unknown status")
+    if active(name):
+        raise ValueError("A run is going for this person. Change statuses after it ends (the run saves the tracker too).")
+    rows = load_rows(tracker_file(name))
+    hit = next((r for r in rows if r["url"] == url), None)
+    if not hit:
+        raise ValueError("That job isn't in the tracker.")
+    hit["status"] = status
+    if note is not None:
+        hit["notes"] = note
+    save_rows(rows, tracker_file(name))
+
+
+# ---------- HTTP ----------
+
+class Handler(BaseHTTPRequestHandler):
+    server_version = "AutoApply"
+
+    def log_message(self, *a):
+        pass
+
+    def _send(self, code, body, ctype="application/json"):
+        data = body if isinstance(body, bytes) else json.dumps(body).encode()
+        self.send_response(code)
+        self.send_header("Content-Type", ctype)
+        self.send_header("Content-Length", str(len(data)))
+        self.send_header("Cache-Control", "no-store")
+        self.end_headers()
+        self.wfile.write(data)
+
+    def _ok_host(self):
+        host = (self.headers.get("Host") or "").split(":")[0]
+        return host in ("127.0.0.1", "localhost")
+
+    def _authed(self, q):
+        return self.headers.get("X-Token") == TOKEN or (q.get("token") or [""])[0] == TOKEN
+
+    def do_GET(self):
+        if not self._ok_host():
+            return self._send(403, {"error": "local only"})
+        u = urlparse(self.path)
+        q = parse_qs(u.query)
+        if u.path in ("/", "/index.html"):
+            html = PAGE.read_text(encoding="utf-8").replace("__TOKEN__", TOKEN)
+            return self._send(200, html.encode(), "text/html; charset=utf-8")
+        if not self._authed(q):
+            return self._send(403, {"error": "bad token, reload the page"})
+        name = (q.get("person") or [""])[0]
+        try:
+            if u.path == "/api/people":
+                out = []
+                for n in people():
+                    t = tracker(n)["counts"]
+                    r = RUNS.get(n)
+                    out.append({"name": n, "label": "Me (root folder)" if n == ROOT_NAME else n,
+                                "counts": t, "run": r.state() if r else None})
+                return self._send(200, {"people": out})
+            if u.path == "/api/tracker":
+                return self._send(200, tracker(name))
+            if u.path == "/api/profile":
+                return self._send(200, profile_info(name))
+            if u.path == "/api/debug":
+                f = folder(name) / "debug_fields.json"
+                return self._send(200, {"text": f.read_text(encoding="utf-8") if f.exists() else ""})
+            if u.path == "/api/events":
+                return self._events(name, int((q.get("since") or ["0"])[0]))
+        except KeyError as e:
+            return self._send(404, {"error": str(e).strip("'\"")})
+        return self._send(404, {"error": "not found"})
+
+    def _events(self, name, since):
+        r = RUNS.get(name)
+        self.send_response(200)
+        self.send_header("Content-Type", "text/event-stream")
+        self.send_header("Cache-Control", "no-store")
+        self.end_headers()
+        if not r:
+            self.wfile.write(b"event: none\ndata: {}\n\n")
+            return
+        i = since
+        try:
+            while True:
+                with r.cond:
+                    if i >= len(r.events):
+                        r.cond.wait(15)
+                    batch = r.events[i:]
+                for e in batch:
+                    self.wfile.write(f"data: {json.dumps(e)}\n\n".encode())
+                    i += 1
+                if not batch:
+                    self.wfile.write(b": ping\n\n")
+                self.wfile.flush()
+                if r.done and i >= len(r.events):
+                    return
+                if RUNS.get(name) is not r:
+                    return
+        except (BrokenPipeError, ConnectionResetError):
+            return
+
+    def do_POST(self):
+        if not self._ok_host():
+            return self._send(403, {"error": "local only"})
+        u = urlparse(self.path)
+        if not self._authed({}):
+            return self._send(403, {"error": "bad token, reload the page"})
+        try:
+            body = json.loads(self.rfile.read(int(self.headers.get("Content-Length") or 0)) or b"{}")
+            name = body.get("person", "")
+            if u.path == "/api/find":
+                return self._send(200, start(name, "find", body).state())
+            if u.path == "/api/apply":
+                return self._send(200, start(name, "apply", body).state())
+            if u.path in ("/api/continue", "/api/skip", "/api/stop"):
+                r = active(name)
+                if not r:
+                    raise ValueError("Nothing is running for this person.")
+                {"/api/continue": lambda: r.cont(), "/api/skip": lambda: r.cont(skip=True),
+                 "/api/stop": r.stop}[u.path]()
+                return self._send(200, r.state())
+            if u.path == "/api/status":
+                set_status(name, body["url"], body["status"], body.get("notes"))
+                return self._send(200, tracker(name))
+            if u.path == "/api/profile":
+                save_profile(name, body.get("raw", ""))
+                return self._send(200, profile_info(name))
+            if u.path == "/api/test-question":
+                return self._send(200, {"result": test_question(name, body.get("question", ""))})
+        except KeyError as e:
+            return self._send(404, {"error": str(e).strip("'\"")})
+        except (ValueError, subprocess.TimeoutExpired) as e:
+            return self._send(400, {"error": str(e)})
+        return self._send(404, {"error": "not found"})
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--port", type=int, default=8765)
+    ap.add_argument("--no-open", action="store_true")
+    a = ap.parse_args()
+    srv = ThreadingHTTPServer(("127.0.0.1", a.port), Handler)
+    srv.daemon_threads = True
+    url = f"http://127.0.0.1:{a.port}/"
+    print(f"AutoApply is running at {url}  (Ctrl+C to stop)")
+    if not people():
+        print("No profiles yet. Create one first: python new_profile.py NAME")
+    if not a.no_open:
+        threading.Timer(0.5, lambda: webbrowser.open(url)).start()
+    try:
+        srv.serve_forever()
+    except KeyboardInterrupt:
+        pass
+    finally:
+        for r in RUNS.values():
+            r.stop()
+
+
+if __name__ == "__main__":
+    main()

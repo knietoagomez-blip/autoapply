@@ -927,7 +927,7 @@ def page_outcome(page):
     t = page_text(page)
     if CONFIRM_TEXT.search(t) and not real_fields(page):
         return "confirmed"
-    if ALREADY_TEXT.search(t):
+    if ALREADY_TEXT.search(t) and not real_fields(page):  # not a form question like "Have you already applied...?"
         return "already"
     if CLOSED_TEXT.search(t) and not real_fields(page):
         return "closed"

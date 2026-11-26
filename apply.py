@@ -4,6 +4,7 @@
   python apply.py --yes                # no per-job prompt
   python apply.py --auto-submit        # clicks Submit on the review page too
   python apply.py https://...job-url   # one specific posting
+  python apply.py --profile maria ...  # whose files to use (see paths.py)
 """
 import argparse
 import sys, time
@@ -18,14 +19,15 @@ class _Tee:
     def __getattr__(self, n): return getattr(self.s, n)
 
 
-_log = open("run.log", "w", encoding="utf-8")
+import paths
+_log = open(paths.ACTIVE.run_log, "w", encoding="utf-8")
 sys.stdout = _Tee(sys.stdout, _log)
 import re
 
 import yaml
 
-from envfile import load_secrets
-load_secrets()
+paths.ACTIVE.load_secrets()
+print(f"Profile: {paths.ACTIVE.label()}")
 from playwright.sync_api import sync_playwright
 
 from tracker import load_rows, save_rows
@@ -191,9 +193,10 @@ def main():
     ap.add_argument("--yes", action="store_true")
     ap.add_argument("--limit", type=int, default=25)
     ap.add_argument("--retry", action="store_true", help="work through rows marked retry_later instead of new")
+    ap.add_argument("--profile", help="which person in profiles/ (read by paths.py)")
     a = ap.parse_args()
 
-    profile = yaml.safe_load(open("profile.yaml", encoding="utf-8"))
+    profile = paths.ACTIVE.load_profile()
     rows = load_rows()
     if a.url:
         job = next((r for r in rows if r["url"] == a.url), None)
@@ -211,7 +214,7 @@ def main():
 
     with sync_playwright() as p:
         ctx = p.chromium.launch_persistent_context(
-            "browser-profile", headless=False,
+            str(paths.ACTIVE.browser), headless=False,
             args=["--deny-permission-prompts", "--hide-crash-restore-bubble"])  # no location prompts / restore popups
         page = ctx.pages[0] if ctx.pages else ctx.new_page()
 

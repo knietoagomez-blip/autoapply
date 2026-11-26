@@ -2,6 +2,7 @@
 by reading each field's label. Pauses for anything it can't answer, stops at Submit."""
 import re
 from pathlib import Path
+import paths
 
 from workday import ask_human, answer_for, rules_for, fill_radios, best_option
 
@@ -493,10 +494,10 @@ def dump_fields(page):
         all_buttons = page.evaluate("""() => [...document.querySelectorAll('button,a[role=button],input[type=submit],input[type=button]')]
             .filter(e => e.getClientRects().length).map(e => (e.innerText || e.value || e.getAttribute('aria-label') || '').trim().slice(0, 40))
             .filter(Boolean)""")
-        Path("debug_fields.json").write_text(json.dumps({"url": page.url, "buttons": all_buttons[:40], "fields": data, "file_inputs": files,
+        paths.ACTIVE.debug.write_text(json.dumps({"url": page.url, "buttons": all_buttons[:40], "fields": data, "file_inputs": files,
                                                          "upload_buttons": buttons[:20]}, indent=1))
     except Exception as e:
-        Path("debug_fields.json").write_text(f"dump failed: {e}")
+        paths.ACTIVE.debug.write_text(f"dump failed: {e}")
 
 
 def pause(page, msg):

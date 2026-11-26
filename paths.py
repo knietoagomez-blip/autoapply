@@ -1,0 +1,117 @@
+"""Which person is running, and where their files live.
+
+Each applicant gets a folder:  profiles/<name>/
+  profile.yaml, secrets.env, tracker.csv, accounts.json, browser-profile/,
+  resume/transcript files, run.log, debug_fields.json, optional firms.yaml
+
+Pick the person with  --profile NAME  (or AUTOAPPLY_PROFILE=NAME).
+With exactly one folder in profiles/ you can leave it out.
+With no profiles/ folder at all, the old layout (files in the repo root) still works.
+"""
+import os
+import sys
+from pathlib import Path
+
+import yaml
+
+ROOT = Path(__file__).resolve().parent
+PROFILES = ROOT / "profiles"
+
+# Keys that belong to one person. Never borrowed from the shared root secrets.env
+# or the shell when a profile is active, so one person's logins can't leak into another's run.
+PERSONAL_KEYS = ("EMAIL_APP_PASSWORD", "EMAIL_ADDRESS", "EMAIL_IMAP_HOST", "WORKDAY_PASSWORD")
+
+
+def _arg_profile(argv):
+    for i, a in enumerate(argv):
+        if a == "--profile" and i + 1 < len(argv):
+            return argv[i + 1]
+        if a.startswith("--profile="):
+            return a.split("=", 1)[1]
+    return None
+
+
+def list_profiles():
+    if not PROFILES.is_dir():
+        return []
+    return sorted(p.name for p in PROFILES.iterdir() if p.is_dir() and (p / "profile.yaml").exists())
+
+
+def _pick(argv=None):
+    name = _arg_profile(sys.argv if argv is None else argv) or os.environ.get("AUTOAPPLY_PROFILE")
+    have = list_profiles()
+    if name == "all":
+        return "all"
+    if name:
+        if name not in have:
+            raise SystemExit(f"No profile '{name}'. Have: {', '.join(have) or 'none'}. "
+                             f"Create one with: python new_profile.py {name}")
+        return name
+    if len(have) == 1:
+        return have[0]
+    if len(have) > 1:
+        raise SystemExit(f"Several profiles ({', '.join(have)}). Pick one with --profile NAME.")
+    return None  # old single-person layout
+
+
+class Person:
+    """All file locations for one applicant (name=None means the old root layout)."""
+
+    def __init__(self, name):
+        self.name = name
+        self.dir = PROFILES / name if name else ROOT
+        d = self.dir
+        self.profile = d / "profile.yaml"
+        self.secrets = d / "secrets.env"
+        self.tracker = d / "tracker.csv"
+        self.accounts = d / "accounts.json"
+        self.browser = d / "browser-profile"
+        self.run_log = d / "run.log"
+        self.debug = d / "debug_fields.json"
+        self.firms = d / "firms.yaml" if (d / "firms.yaml").exists() else ROOT / "firms.yaml"
+
+    def file(self, p):
+        """Resolve a file named in profile.yaml (resume.pdf etc.): the person's folder first, then the repo root."""
+        if not p:
+            return p
+        p = Path(os.path.expanduser(str(p)))
+        if p.is_absolute():
+            return str(p)
+        for base in (self.dir, ROOT):
+            if (base / p).exists():
+                return str(base / p)
+        return str(self.dir / p)
+
+    def load_profile(self):
+        if not self.profile.exists():
+            raise SystemExit(f"Missing {self.profile}. Copy profile.example.yaml there and fill it in.")
+        prof = yaml.safe_load(self.profile.read_text(encoding="utf-8")) or {}
+        for k in ("resume_path", "transcript_path", "cover_letter_path"):
+            if prof.get(k):
+                prof[k] = self.file(prof[k])
+        return prof
+
+    def load_secrets(self):
+        from envfile import load_secrets
+        if self.name is None:
+            load_secrets(ROOT / "secrets.env")
+            return
+        load_secrets(ROOT / "secrets.env", skip=PERSONAL_KEYS)  # shared keys only (Apify, Firecrawl)
+        for k in PERSONAL_KEYS:
+            os.environ.pop(k, None)
+        load_secrets(self.secrets)
+
+    def label(self):
+        return self.name or "(root folder)"
+
+
+_SCRIPT = Path(sys.argv[0]).name
+NAME = None if _SCRIPT == "new_profile.py" else _pick()
+if NAME == "all" and _SCRIPT != "find_jobs.py":
+    raise SystemExit("--profile all only works with find_jobs.py. Apply runs one person at a time.")
+if NAME == "all":
+    ACTIVE = None  # find_jobs.py --profile all handles each person itself
+    EVERYONE = [Person(n) for n in list_profiles()]
+else:
+    ACTIVE = Person(NAME)
+    EVERYONE = [ACTIVE]

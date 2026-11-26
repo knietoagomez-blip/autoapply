@@ -8,7 +8,9 @@ from urllib.parse import urlparse
 
 from playwright.sync_api import TimeoutError as PWTimeout
 
-ACCOUNTS = Path("accounts.json")
+import paths
+
+ACCOUNTS = paths.ACTIVE.accounts  # one file per person: Workday tenants they already have an account on
 
 
 def A(aid):

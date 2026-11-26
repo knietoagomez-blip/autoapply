@@ -112,6 +112,47 @@ class ClassificationTests(unittest.TestCase):
             self.assertIsNone(classify.categorize("Private Credit Associate", "", s))
 
 
+
+class LowConfidenceTests(unittest.TestCase):
+    """search: low_confidence: true. Made-up titles, not taken from any tracker."""
+    LOW = {**MINE, "low_confidence": True}
+    UNPLACED = ["Summer Analyst, Securitized Products Group", "Summer Intern, Liquidity Solutions",
+                "2027 Capital Formation Intern", "Summer Intern - Deal Advisory", "2028 Analyst, Loan Syndications"]
+
+    def test_unplaced_finance_titles_get_the_low_desk(self):
+        for title in self.UNPLACED:
+            with self.subTest(title=title):
+                self.assertIsNone(kept(title))  # dropped without the setting
+                self.assertEqual(kept(title, s=self.LOW), "low")
+
+    def test_needs_eligibility_so_it_always_lands_in_review(self):
+        without = {k: v for k, v in self.LOW.items() if k != "eligibility"}
+        for title in self.UNPLACED:
+            self.assertIsNone(classify.categorize(title, "", without), title)
+        import find_jobs
+        status, extra = find_jobs.profile_columns({"title": self.UNPLACED[0], "url": "https://x/1"}, self.LOW, "new")
+        self.assertEqual(status, "review")
+
+    def test_word_alone_or_excluded_or_senior_is_still_dropped(self):
+        for title in ["Capital Projects Manager", "Credit Card Sales Intern", "Real Estate Agent Intern",
+                      "Bank Teller Summer Intern", "Fund Accounting Software Engineer Intern",
+                      "Senior Investment Specialist", "Equity, Diversity & Inclusion Intern",
+                      "Quantity Surveyor Intern", "Insurance Marketing Intern"]:
+            with self.subTest(title=title):
+                self.assertIsNone(kept(title, s=self.LOW))
+        self.assertIsNone(kept("Credit Analyst Intern", "This is an unpaid position.", s=self.LOW))
+
+    def test_placed_titles_keep_their_desk(self):
+        for title, desk in [("Private Credit Intern", "front"), ("Treasury Intern", "middle"),
+                            ("2027 Summer Analyst", "unclear")]:
+            self.assertEqual(kept(title, s=self.LOW), desk)
+
+    def test_shared_settings_unchanged(self):
+        for title in self.UNPLACED:
+            self.assertIsNone(kept(title, s=SHARED))
+            self.assertIsNone(kept(title, s={**SHARED, "low_confidence": True}))
+
+
 def verdict(title, desc):
     return eligibility.assess(title, desc, ELIGIBILITY)["eligibility"]
 

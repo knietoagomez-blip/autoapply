@@ -43,10 +43,16 @@ def is_linkedin(u):
 
 
 STATUSES = ("new", "reviewed", "submitted", "manual", "skipped", "error", "retry_later")
+# flow results that aren't tracker statuses. "submitted?" (she pressed Submit herself on the review page)
+# and "check" (Submit clicked, no confirmation seen) go to manual, never error, so no run picks them up again
+MAPPED_RESULTS = {"submitted?": "manual:probably submitted by hand, check the email",
+                  "check": "manual:Submit clicked but no confirmation seen, check if it was sent",
+                  "stuck": "error:stuck after 15 steps"}
 
 
 def set_result(job, result):
     """Flows return 'status' or 'status:note'. Anything that isn't a tracker status becomes error."""
+    result = MAPPED_RESULTS.get(str(result), result)
     status, _, note = str(result).partition(":")
     if status not in STATUSES:
         status, note = "error", note or f"flow ended as '{result}'"

@@ -1,9 +1,9 @@
-"""Loads KEY=value lines from secrets.env (same folder) into the environment, so you don't retype exports."""
+"""Loads KEY=value lines from a secrets.env file into the environment, so you don't retype exports."""
 import os
 from pathlib import Path
 
 
-def load_secrets(path="secrets.env"):
+def load_secrets(path="secrets.env", skip=()):
     p = Path(path)
     if not p.exists():
         return
@@ -12,6 +12,8 @@ def load_secrets(path="secrets.env"):
         if not line or line.startswith("#") or "=" not in line:
             continue
         k, v = line.split("=", 1)
-        v = v.strip().strip("'\"")
-        if k.strip() and v:  # file wins over anything exported earlier
-            os.environ[k.strip()] = v
+        k, v = k.strip(), v.strip().strip("'\"")
+        if k in skip:
+            continue
+        if k and v:  # file wins over anything exported earlier
+            os.environ[k] = v

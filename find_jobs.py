@@ -1,6 +1,7 @@
 """Pull Summer 2027 postings from each firm's career site into tracker.csv.
 
-Run daily:  python find_jobs.py
+Run daily:  python find_jobs.py                  # the one profile (or --profile NAME)
+            python find_jobs.py --profile all    # search once, add new rows to everyone's tracker
 """
 import re
 from datetime import date
@@ -11,8 +12,12 @@ import os
 
 import yaml
 
-from envfile import load_secrets
-load_secrets()
+import paths
+if paths.ACTIVE:
+    paths.ACTIVE.load_secrets()
+else:  # --profile all: only the shared keys (Apify, Firecrawl) are needed
+    from envfile import load_secrets
+    load_secrets(paths.ROOT / "secrets.env", skip=paths.PERSONAL_KEYS)
 
 from classify import categorize
 from tracker import load_rows, save_rows
@@ -121,34 +126,14 @@ def keep(job, s):
     return categorize(t, d)
 
 
-def main():
-    cfg = yaml.safe_load(open("firms.yaml", encoding="utf-8"))
+def fetch_all(cfg):
+    """Every posting from LinkedIn + the listed firms, as (jobs, firm_name) batches."""
     s = cfg["search"]
-    rows = load_rows()
-    seen = {r["url"] for r in rows}
-    new = 0
-
-    def add(jobs, firm_name):
-        added = 0
-        for j in jobs:
-            if not j["url"] or j["url"] in seen:
-                continue
-            desk = keep(j, s)
-            if not desk:
-                continue
-            seen.add(j["url"])
-            j.pop("desc", None)
-            rows.append({**j, "firm": j.get("firm") or firm_name, "desk": desk, "status": "new",
-                         "notes": j.get("notes", ""), "found": date.today().isoformat()})
-            added += 1
-        return added
-
+    batches = []
     if os.environ.get("APIFY_TOKEN"):
         for q in s.get("search_queries", []):
             try:
-                n = add(linkedin_jobs(q, s), "")
-                new += n
-                print(f"  LinkedIn '{q}': {n} new")
+                batches.append((f"LinkedIn '{q}'", linkedin_jobs(q, s), ""))
             except Exception as e:
                 print(f"  LinkedIn '{q}': failed ({e})")
     else:
@@ -172,12 +157,47 @@ def main():
         except Exception as e:
             print(f"  {name}: failed ({e})")
             continue
-        n = add(jobs, name)
-        new += n
-        print(f"  {name}: {n} new")
+        batches.append((name, jobs, name))
+    return batches
 
-    save_rows(rows)
-    print(f"\n{new} new postings added to tracker.csv")
+
+def add_to_tracker(person, batches, s):
+    rows = load_rows(person.tracker)
+    seen = {r["url"] for r in rows}
+    new = 0
+    for label, jobs, firm_name in batches:
+        added = 0
+        for j in jobs:
+            if not j["url"] or j["url"] in seen:
+                continue
+            desk = keep(j, s)
+            if not desk:
+                continue
+            seen.add(j["url"])
+            j = {k: v for k, v in j.items() if k != "desc"}
+            rows.append({**j, "firm": j.get("firm") or firm_name, "desk": desk, "status": "new",
+                         "notes": j.get("notes", ""), "found": date.today().isoformat()})
+            added += 1
+        new += added
+        print(f"  {label}: {added} new")
+    save_rows(rows, person.tracker)
+    print(f"{new} new postings added to {person.tracker.relative_to(paths.ROOT)}")
+
+
+def main():
+    # People who share a firms.yaml share one search (one Apify bill), each gets their own tracker rows.
+    groups = {}
+    for person in paths.EVERYONE:
+        groups.setdefault(person.firms, []).append(person)
+    if not groups:
+        print("No profiles yet. Create one with: python new_profile.py NAME")
+    for firms_file, people in groups.items():
+        cfg = yaml.safe_load(open(firms_file, encoding="utf-8"))
+        print(f"Searching with {firms_file.relative_to(paths.ROOT)} for: {', '.join(p.label() for p in people)}")
+        batches = fetch_all(cfg)
+        for person in people:
+            print(f"\n[{person.label()}]")
+            add_to_tracker(person, batches, cfg["search"])
 
 
 if __name__ == "__main__":

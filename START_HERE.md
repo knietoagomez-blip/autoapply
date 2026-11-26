@@ -29,6 +29,30 @@ You know it worked when the prompt starts with `(venv)`.
 
 Close the tracker in Excel before running anything, or the script can't save to it.
 
+### Several people (profiles)
+Each person has their own folder in `profiles/` (their profile.yaml, secrets.env, tracker, Workday accounts, browser logins, resume, logs). Add `--profile NAME` to any command:
+
+| What you want | Command |
+|---|---|
+| Add a new person | `python new_profile.py maria` |
+| Move the old single-person files into a profile (once) | `python new_profile.py kenny --from-root` |
+| Find jobs for one person | `python find_jobs.py --profile maria` |
+| Find jobs for everyone (one search, each tracker gets the new rows) | `python find_jobs.py --profile all` |
+| Apply for one person | `python apply.py --profile maria --yes` |
+| Open their tracker | `open profiles/maria/tracker.csv` |
+
+With only one folder in `profiles/` you can leave `--profile` out. Two different people can run at the same time in two Terminal windows, since each has their own browser. The same person can't run twice at once.
+
+New person checklist (`new_profile.py` prints it too):
+1. Fill in `profiles/NAME/profile.yaml`.
+2. Put their Gmail app password and a Workday password in `profiles/NAME/secrets.env`.
+3. Put their resume.pdf / transcript.pdf in `profiles/NAME/`.
+4. First apply run opens a fresh browser: they sign in to LinkedIn there once.
+
+The root `secrets.env` only holds shared keys (APIFY_TOKEN, FIRECRAWL_API_KEY). Email and Workday passwords are only read from the person's own folder, never from the root file or the shell, so one person's logins never end up in another person's run.
+
+**Privacy:** whoever owns this Mac can read every profile folder, including their Gmail app passwords and LinkedIn logins. Only keep people here who are OK with that; anyone else should clone the repo on their own computer. An app password can read their whole inbox, so they can revoke it any time at myaccount.google.com/apppasswords. `run.log` and `debug_fields.json` hold their answers (address, GPA, EEO answers): ask before sending them to anyone, Claude included. A person's folder can also have its own `firms.yaml` to change their searches.
+
 ### While it runs
 - It stops at every **review page**. Check the page and decide whether to click Submit yourself, then press **Enter** in Terminal to move on.
 - If it says it **couldn't fill something**, fill it in the browser and **don't click Next**. Press Enter and it continues.
@@ -114,10 +138,7 @@ To redo a job, change its status back to `new` and save.
 ---
 
 ## 5. Handing it to her (one-time cleanup)
-1. Make her `profile.yaml` from `profile.example.yaml`. Put her resume and transcript in the folder.
-2. Put her keys in `secrets.env`.
-3. Delete the `browser-profile` folder and `accounts.json` (they hold Kenny's test logins).
-4. Delete `tracker.csv`, then run `python find_jobs.py` for a fresh list.
+Easiest: `python new_profile.py kenny --from-root` (keeps Kenny's test setup in its own folder), then `python new_profile.py NAME` for her and follow the checklist in section 2. Her folder starts with no logins, no Workday accounts and an empty tracker, so run `python find_jobs.py --profile NAME` for a fresh list.
 
 ## If it stops on something new
 Look at `debug_fields.json`. It's a snapshot of the page where it stopped, so send that file along with a screenshot when asking for a fix.
@@ -127,7 +148,7 @@ Look at `debug_fields.json`. It's a snapshot of the page where it stopped, so se
 ## 6. Sharing the code with other people (GitHub)
 
 The code lives in a private GitHub repo. Each person's info, passwords, resume, logins and tracker stay on their own laptop.
-`.gitignore` keeps these off GitHub: secrets.env, profile.yaml, accounts.json, browser-profile/, every PDF/Word file, tracker files, run.log, debug_fields.json, venv/.
+`.gitignore` keeps these off GitHub: the whole profiles/ folder, secrets.env, profile.yaml, accounts.json, browser-profile/, every PDF/Word file, tracker files, run.log, debug_fields.json, venv/.
 
 ### Owner: first-time upload (once)
 1. On github.com: **New repository** → name `autoapply` → **Private** → don't add a README → Create.
@@ -138,7 +159,7 @@ git init
 git add .
 git status
 ```
-3. Check the `git status` list. It must NOT show secrets.env, profile.yaml, any .pdf, tracker.csv or browser-profile. If it does, stop and ask.
+3. Check the `git status` list. It must NOT show profiles/, secrets.env, profile.yaml, any .pdf, tracker.csv or browser-profile. If it does, stop and ask.
 4. Then (replace YOUR-USERNAME):
 ```
 git commit -m "First upload"
@@ -158,9 +179,9 @@ python3 -m venv venv
 source venv/bin/activate
 pip install -r requirements.txt
 playwright install chromium
-cp profile.example.yaml profile.yaml
+python new_profile.py THEIR_NAME
 ```
-Then fill in `profile.yaml`, make `secrets.env` (section 3), and drop their resume and transcript PDFs in the folder.
+Then follow the checklist it prints (profile.yaml, secrets.env, resume and transcript in `profiles/THEIR_NAME/`). Put the shared APIFY_TOKEN in the root `secrets.env`.
 
 ### Everyday
 | What | Command |

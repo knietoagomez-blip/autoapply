@@ -7,7 +7,7 @@ A Python + Playwright system that finds **Summer 2027 paid front-office / middle
 
 ## HARD RULES
 1. **Never submit applications while testing.** The script stops at every review page; the human presses Enter to move on without submitting. Never use `--auto-submit` unless the user explicitly asks.
-2. **Never commit secrets.** secrets.env, profile.yaml, accounts.json, browser-profile/, PDFs, tracker files, run.log, debug_fields.json are in .gitignore. Check `git status` before every commit.
+2. **Never commit secrets.** profiles/, secrets.env, profile.yaml, accounts.json, browser-profile/, PDFs, tracker files, run.log, debug_fields.json are in .gitignore. Check `git status` before every commit.
 3. CAPTCHAs are solved by the human. Don't try to bypass them or bot checks.
 4. Never type passwords for the user; they go in secrets.env.
 5. Kenny's style: short, direct answers, no filler, no em dashes.
@@ -15,11 +15,13 @@ A Python + Playwright system that finds **Summer 2027 paid front-office / middle
 ## How to run
 ```
 cd ~/Desktop/autoapply && source venv/bin/activate
-python find_jobs.py                     # LinkedIn search via Apify -> new rows in tracker.csv
+python new_profile.py NAME              # new person (or: kenny --from-root to migrate old root files)
+python find_jobs.py [--profile NAME|all] # LinkedIn search via Apify -> new rows in that person's tracker.csv
 python apply.py --yes                   # apply to 'new' rows (--limit N, --retry for retry_later rows)
 python apply.py --yes "JOB_URL"         # one job (LinkedIn or company link)
 ```
-Only one run at a time: two runs share `browser-profile/` and Chrome refuses ("profile already in use"). Multi-window support (one profile per window) is a wanted future feature.
+**Profiles (multi-person):** each applicant has `profiles/<name>/` (profile.yaml, secrets.env, tracker.csv, accounts.json, browser-profile/, resume/transcript, run.log, debug_fields.json, optional firms.yaml). `paths.py` picks the person from `--profile NAME` / `AUTOAPPLY_PROFILE` at import (one folder = default; no profiles/ = old root layout) and every module reads paths from `paths.ACTIVE`. Root secrets.env = shared keys only; PERSONAL_KEYS (EMAIL_*, WORKDAY_PASSWORD) come only from the person's secrets.env. `find_jobs.py --profile all` searches once per distinct firms.yaml and adds rows to each tracker. `new_profile.py NAME [--from-root]` sets up / migrates. Read debug files from `profiles/<name>/debug_fields.json`.
+Only one run per person at a time (same browser-profile/ = "profile already in use"). Different people can run in parallel.
 
 ## Files
 | File | Job |
@@ -32,6 +34,8 @@ Only one run at a time: two runs share `browser-profile/` and Chrome refuses ("p
 | generic.py | Universal form filler (Phenom, Oracle Recruiting Cloud, iCIMS, others). See below. |
 | codes.py | Reads email verification codes from Gmail over IMAP (read-only, app password in secrets.env). |
 | envfile.py | Loads secrets.env into env vars (file wins). |
+| paths.py | Active profile + every per-person file path (`paths.ACTIVE.tracker/.accounts/.browser/.run_log/.debug/.firms`, `load_profile()` resolves resume paths against the profile folder, `load_secrets()`). |
+| new_profile.py | Creates profiles/<name>/ from templates (chmod 700), or `--from-root` moves the old root files in and splits secrets.env. |
 | profile.yaml | The applicant's answers. `answers:` = dropdown/radio rules, `text_answers:` = text boxes, `checkbox_answers:` optional. profile.example.yaml = blank template for her. |
 | firms.yaml | Search settings + optional firm list. |
 | START_HERE.md | User guide (commands, every profile field, GitHub sharing). |
@@ -63,7 +67,7 @@ wait_until_stable -> if the form is in an iframe (EMBED_HOSTS: iCIMS, Taleo, Suc
 4. From QUESTION_BANK.md: date pickers, "add another education" sections, verification by email LINK, "already applied" pages, file size limits, multi-window runs.
 
 ## Handoff to her (later)
-Her profile.yaml + secrets.env + resume/transcript; delete browser-profile/ and accounts.json; delete tracker.csv and rerun find_jobs.py.
+`python new_profile.py kenny --from-root`, then `python new_profile.py <her name>`; fill her profile.yaml + secrets.env, add resume/transcript, run `find_jobs.py --profile <her name>`.
 
 ## Firecrawl in Claude Code
 `.mcp.json` in this folder adds the Firecrawl tools to Claude Code. It reads the key from the `FIRECRAWL_API_KEY` environment variable (not from secrets.env), so the key never goes to GitHub. Use it to grab a real page's HTML when a new site breaks.

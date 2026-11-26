@@ -30,6 +30,7 @@ paths.ACTIVE.load_secrets()
 print(f"Profile: {paths.ACTIVE.label()}")
 from playwright.sync_api import sync_playwright
 
+import answers
 import approval
 from csvstore import TrackerError
 from tracker import load_rows, save_rows
@@ -231,6 +232,7 @@ def main():
     profile = paths.ACTIVE.load_profile()
     try:
         gated = approval.required(profile)
+        answers.enabled(profile)
     except ValueError as e:
         raise SystemExit(str(e))
     if gated and a.auto_submit:

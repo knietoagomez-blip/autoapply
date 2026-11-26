@@ -682,14 +682,14 @@ function vProfile(){
   } else if(t==="rules"){
     const T=S.test;
     body=`<div class="grid2" style="grid-template-columns:minmax(0,1.6fr) minmax(280px,1fr)">
-     <div style="display:flex;flex-direction:column;gap:12px"><p class="sub" style="margin:0">Dropdown and Yes/No questions. The app checks its built-in rules first, then these, top to bottom. The first pattern that matches wins. To change them, use the Edit file tab.</p>
+     <div style="display:flex;flex-direction:column;gap:12px"><p class="sub" style="margin:0">Dropdown and Yes/No questions. ${Pf.profileFirst?"Two protections (working without sponsorship, consenting to checks) come first, then these, top to bottom, then the built-in rules. Previously-applied and referral questions pause unless one of these rules is about them.":"The app checks its built-in rules first, then these, top to bottom. The first pattern that matches wins."} To change them, use the Edit file tab.</p>
       <div class="rules">${Pf.answers.map((r,i)=>`<div class="rule ${T&&T.result&&!T.result.builtin&&T.result.index===i?"hit":""}"><span class="i">${i+1}</span><code>${esc(r.match)}</code><b>${esc(r.answer)}</b></div>`).join("")||'<span class="s">No rules in profile.yaml yet.</span>'}</div>
       <h2 style="margin-top:10px">Text box answers</h2>
       <div class="rules">${Pf.text_answers.map((r,i)=>`<div class="rule"><span class="i">${i+1}</span><code>${esc(r.match)}</code><span class="s">${esc(r.answer)}</span></div>`).join("")||'<span class="s">None.</span>'}</div></div>
      <div class="panel tester"><h2>Try a question</h2><p class="sub" style="margin:0">Paste a question from a form to see what the app would answer.</p>
       <input class="field" id="tq" value="${esc(T?T.q:"Will you now or in the future require visa sponsorship?")}" aria-label="Question to test">
       <button class="btn primary" id="tgo">Check</button>
-      <div class="result">${T?(T.result?`Answer: <b>${esc(T.result.answer)}</b><br><span class="s">${T.result.builtin?"Built-in rule":"Your rule "+(T.result.index+1)}: <code>${esc(T.result.match)}</code></span>`:"No rule matches. A run would leave it for you to fill."):'<span class="s">Press Check.</span>'}</div></div></div>`;
+      <div class="result">${T?(T.result?.pauses?"The run pauses so you can answer this yourself.":T.result?`Answer: <b>${esc(T.result.answer)}</b><br><span class="s">${T.result.builtin?"Built-in rule":"Your rule "+(T.result.index+1)}: <code>${esc(T.result.match)}</code></span>`:"No rule matches. A run would leave it for you to fill."):'<span class="s">Press Check.</span>'}</div></div></div>`;
   } else {
     body=`<p class="sub" style="margin:0">profile.yaml for ${esc(label(me()))}. Saving checks the file first and keeps the old copy as profile.yaml.bak.</p>
      ${Pf.error?`<p class="err">The saved file has a mistake: ${esc(Pf.error)}</p>`:""}

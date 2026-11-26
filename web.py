@@ -26,6 +26,7 @@ from urllib.parse import parse_qs, urlparse
 
 import yaml
 
+import answers
 import approval
 import csvstore
 from csvstore import load_rows, save_rows
@@ -102,6 +103,13 @@ def resolve_file(name, p):
     return folder(name) / p
 
 
+def profile_first(prof):
+    try:
+        return answers.enabled(prof if isinstance(prof, dict) else {})
+    except ValueError:
+        return False
+
+
 def profile_info(name):
     f = folder(name) / "profile.yaml"
     raw = f.read_text(encoding="utf-8") if f.exists() else ""
@@ -118,7 +126,7 @@ def profile_info(name):
                                             "degree", "grad_year", "gpa", "state", "linkedin_url", "accept_terms")}
     return {"raw": raw, "error": err, "basics": basics, "files": files,
             "answers": prof.get("answers") or [], "text_answers": prof.get("text_answers") or [],
-            "secrets": read_secret_names(name)}
+            "secrets": read_secret_names(name), **({"profileFirst": True} if profile_first(prof) else {})}
 
 
 def save_profile(name, raw):
@@ -130,6 +138,7 @@ def save_profile(name, raw):
         raise ValueError("Not saved. profile.yaml must be a list of key: value lines.")
     try:
         approval.required(data)
+        answers.enabled(data)
     except ValueError as e:
         raise ValueError(f"Not saved. {e}")
     for key in ("answers", "text_answers", "checkbox_answers"):
@@ -149,9 +158,15 @@ def save_profile(name, raw):
 def test_question(name, question):
     """Ask the real rules (built-in + profile.yaml) which answer a question gets, in a child process
     so paths.py picks the right person."""
-    code = ("import json,re,sys,paths;from workday import rules_for;"
+    code = ("import json,re,sys,paths,answers;from workday import rules_for;"
             "p=paths.ACTIVE.load_profile();rs=rules_for(p);n=len(rs)-len(p.get('answers') or []);"
             "q=sys.stdin.read();out=None\n"
+            "if isinstance(rs,answers.ProfileFirst):\n"
+            " r=answers.find(q,rs);own=[x for x in rs if x['source']=='profile']\n"
+            " if r: out={'answer':str(r['answer']),'match':r['match'],'builtin':r['source']!='profile',"
+            "'source':r['source'],'index':own.index(r) if r['source']=='profile' else -1}\n"
+            " elif answers.needs_person(q,rs): out={'pauses':True}\n"
+            " print(json.dumps(out));sys.exit()\n"
             "for i,r in enumerate(rs):\n"
             " if re.search(r['match'],q,re.I|re.M):\n"
             "  out={'answer':str(r['answer']),'match':r['match'],'builtin':i<n,'index':i-n if i>=n else i};break\n"

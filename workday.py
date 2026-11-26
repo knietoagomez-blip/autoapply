@@ -8,6 +8,7 @@ from urllib.parse import urlparse
 
 from playwright.sync_api import TimeoutError as PWTimeout
 
+import answers
 import paths
 
 ACCOUNTS = paths.ACTIVE.accounts  # one file per person: Workday tenants they already have an account on
@@ -388,10 +389,16 @@ def rules_for(profile):
         {"match": r"willing to relocate", "answer": profile.get("relocate", "")},
         {"match": r"pwc|pricewaterhouse|independent (public )?accounting firm", "answer": "No"},
     ]
-    return [r for r in extra if r["answer"]] + profile.get("answers", [])
+    builtins = [r for r in extra if r["answer"]]
+    if answers.enabled(profile):
+        return answers.build(builtins, profile.get("answers", []))
+    return builtins + profile.get("answers", [])
 
 
 def answer_for(question, rules):
+    if isinstance(rules, answers.ProfileFirst):
+        rule = answers.find(question, rules)
+        return None if rule is None else str(rule["answer"])
     for r in rules:
         if re.search(r["match"], question, re.I | re.M):
             return str(r["answer"])
@@ -1813,6 +1820,8 @@ def fill_dropdowns(page, rules, skip=None, relocate="Yes"):
                 continue
             ans = answer_for(question, rules)
             if not ans:
+                if answers.needs_person(question, rules):
+                    answers.hold(question)
                 continue
             mark_old_options(page)
             b.click()
@@ -1856,6 +1865,13 @@ def fill_radios(page, rules, relocate="Yes"):
             else:
                 check_radio(page, g["ids"][g["labels"].index(wanted)], wanted)
             continue
+        if isinstance(rules, answers.ProfileFirst):
+            asked = g["q"]  # without a legend this text includes the option labels: take them out
+            for text in g["labels"]:
+                asked = asked.replace(text.strip(), " ") if text.strip() else asked
+            if answers.needs_person(asked, rules):
+                answers.hold(asked)
+                continue
         ans = answer_for(g["q"], rules)
         if not ans:
             # vague question ("Please check one of the boxes below"): read the field's id and the options instead
@@ -2145,6 +2161,8 @@ def fill_prompts(page, rules, tried, sources=None):
                 if ans:
                     todo = (g, ans, pick_source if by_list else pick_prompt)
                     break
+                if not by_list and answers.needs_person(g["q"], rules):
+                    answers.hold(g["q"])
         if not todo:
             return
         tried.add((todo[0]["n"], todo[0]["q"]))
@@ -2167,6 +2185,43 @@ def upload_resume(page, resume):
     page.wait_for_timeout(5000)  # Workday parses the resume
 
 
+# empty typed boxes and what each one asks (not prompt/search boxes: fill_prompts handles those)
+TYPED_BOXES_JS = r"""() => [...document.querySelectorAll('input, textarea')]
+  .filter(e => e.getClientRects().length && !e.value && !e.disabled && !e.readOnly
+    && (e.tagName === 'TEXTAREA' || ['', 'text', 'email', 'tel', 'search', 'url'].includes(e.getAttribute('type') || ''))
+    && !e.closest('[data-automation-id="multiSelectContainer"], [data-automation-id="multiselectInputContainer"]')
+    && e.getAttribute('data-automation-id') !== 'searchBox')
+  .map((e, i) => {
+    e.setAttribute('data-aa-typed', i);
+    const f = e.closest('[data-automation-id^="formField"]') || e.closest('fieldset');
+    const own = (e.labels && e.labels[0] && e.labels[0].innerText) || e.getAttribute('aria-label') || e.placeholder || '';
+    const group = f ? ((f.querySelector('legend, label') || {}).innerText || '') : '';
+    return {n: i, q: [...new Set([group.trim(), own.trim()])].filter(Boolean).join(' ')};
+  })"""
+
+
+def fill_guarded_text(page, profile, rules):
+    """Typed previously-applied / referral boxes: filled only from a text_answers rule about that
+    subject, otherwise held for the person. Does nothing unless profile_answers_first is on."""
+    if not isinstance(rules, answers.ProfileFirst):
+        return
+    typed = answers.build([], profile.get("text_answers", []))
+    for found in page.evaluate(TYPED_BOXES_JS):
+        question = found["q"]
+        if not answers.guarded(question):
+            continue
+        rule = answers.find(question, typed)
+        if rule is None or rule["source"] != "profile":
+            answers.hold(question)
+            continue
+        try:
+            box = page.locator(f'[data-aa-typed="{found["n"]}"]')
+            box.fill(str(rule["answer"]), timeout=3000)
+            box.press("Tab")
+        except Exception:
+            answers.hold(question)
+
+
 def fill_page(page, profile, rules, tried):
     upload_resume(page, profile["resume_path"])
     fill_names(page, profile, tried)
@@ -2175,6 +2230,9 @@ def fill_page(page, profile, rules, tried):
     fill_dropdowns(page, rules, tried, profile.get("relocate", ""))
     fill_radios(page, rules, profile.get("relocate", ""))
     fill_prompts(page, rules, tried, profile.get("how_did_you_hear"))
+    fill_guarded_text(page, profile, rules)
+    for question in answers.ask_held(page, pause, lambda: (page.url, signature(page))):
+        unsure(f"you were asked to answer {question[:90]!r}: check it")
     if profile.get("accept_terms"):
         for cb in page.locator(A("agreementCheckbox")).all():
             if cb.is_visible() and not cb.is_checked():
@@ -2235,6 +2293,7 @@ def apply_workday(page, url, profile, auto_submit=False):
     DELETED.clear()
     UNSURE.clear()
     RUN.clear()
+    answers.reset()
     home = f"{profile.get('city', '')}, {profile.get('state', '')}"
     JOB.update(location="", home_near=place_kind(home) == "near")
     try:

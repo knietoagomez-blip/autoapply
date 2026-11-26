@@ -42,6 +42,28 @@ def is_linkedin(u):
     return host == "linkedin.com" or host.endswith(".linkedin.com")
 
 
+STATUSES = ("new", "reviewed", "submitted", "manual", "skipped", "error", "retry_later")
+
+
+def set_result(job, result):
+    """Flows return 'status' or 'status:note'. Anything that isn't a tracker status becomes error."""
+    status, _, note = str(result).partition(":")
+    if status not in STATUSES:
+        status, note = "error", note or f"flow ended as '{result}'"
+    job["status"] = status
+    if note:
+        job["notes"] = (job["notes"] + " | " + note).strip(" |")
+
+
+def same_posting(rows, job):
+    """Another row for the same firm + title (multi-location postings) that already got to review or further."""
+    key = (job["firm"].strip().lower(), job["title"].strip().lower())
+    if not all(key):
+        return None
+    return next((r for r in rows if r is not job and r["status"] in ("reviewed", "submitted")
+                 and (r["firm"].strip().lower(), r["title"].strip().lower()) == key), None)
+
+
 def is_workday(u):
     return "myworkdayjobs.com" in u or "myworkdaysite.com" in u
 
@@ -133,6 +155,9 @@ def resolve_linkedin(ctx, page, url, share=True):
         LAST_JOB_TEXT[0] = page.inner_text("body")  # job description, used for questions like available hours
     except Exception:
         LAST_JOB_TEXT[0] = ""
+    if re.search(r"no longer accepting applications", LAST_JOB_TEXT[0][:3000], re.I):
+        print("  LinkedIn says this posting is closed")
+        return None, "closed"
     btn = page.get_by_role("button", name=re.compile(r"^\s*apply", re.I)).or_(
         page.get_by_role("link", name=re.compile(r"^\s*apply", re.I))).first
     before = len(ctx.pages)
@@ -196,6 +221,11 @@ def main():
     ap.add_argument("--profile", help="which person in profiles/ (read by paths.py)")
     a = ap.parse_args()
 
+    bad = [u for u in a.url if not re.match(r"https?://", u)]
+    if bad:
+        raise SystemExit(f"Not a job link: {', '.join(bad)}\n"
+                         "Pass full links that start with https://. (Leave out notes like '# retries ...'.)")
+    paths.ACTIVE.lock()
     profile = paths.ACTIVE.load_profile()
     rows = load_rows()
     if a.url:
@@ -232,6 +262,14 @@ def main():
             pg.on("dialog", _on_dialog)
         for job in jobs:
             print(f"\n== {job['firm']} | {job['title']} | {job['location']}\n   {job['url']}")
+            twin = same_posting(rows, job)
+            if twin and not a.url:
+                print(f"  same posting already at '{twin['status']}' for {twin['location']}, skipping this location")
+                job["status"] = "skipped"
+                job["notes"] = (job["notes"] + f" | duplicate of {twin['location']} ({twin['url']})").strip(" |")
+                save_rows(rows)
+                print("  ->", job["status"])
+                continue
             if not a.yes:
                 c = input("Apply? [y]es / [s]kip / [q]uit: ").strip().lower()
                 if c == "q":
@@ -252,9 +290,9 @@ def main():
                 if is_linkedin(url):
                     work, url = resolve_linkedin(ctx, page, url, profile.get("linkedin_share_profile", True))
                     profile["_job_text"] = LAST_JOB_TEXT[0]
-                    if not url:
+                    if work is None:
                         job["status"] = "skipped"
-                        job["notes"] = "skipped at LinkedIn step"
+                        job["notes"] = "posting closed on LinkedIn" if url == "closed" else "skipped at LinkedIn step"
                         save_rows(rows)
                         continue
                     job["notes"] = (job["notes"] + " " + url).strip()
@@ -268,9 +306,9 @@ def main():
                     work, url = follow_apply(ctx, work)
                     print("  landed on:", url[:90])
                 if is_workday(url):
-                    job["status"] = apply_workday(work, url, profile, a.auto_submit)
+                    set_result(job, apply_workday(work, url, profile, a.auto_submit))
                 else:
-                    job["status"] = apply_generic(work, profile, a.auto_submit)
+                    set_result(job, apply_generic(work, profile, a.auto_submit))
             except Exception as e:
                 print("  error:", e)
                 job["status"], job["notes"] = "error", str(e)[:200]

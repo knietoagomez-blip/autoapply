@@ -27,3 +27,6 @@ profiles/
 # web app backups
 *.bak
 *.tmp
+
+# run lock (one apply run per person)
+.run.lock

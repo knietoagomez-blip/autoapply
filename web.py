@@ -418,7 +418,7 @@ class Handler(BaseHTTPRequestHandler):
             if u.path == "/api/events":
                 return self._events(name, int((q.get("since") or ["0"])[0]))
         except KeyError as e:
-            return self._send(404, {"error": str(e).strip("'\"")})
+            return self._send(404, {"error": str(e.args[0] if e.args else e)})
         return self._send(404, {"error": "not found"})
 
     def _events(self, name, since):
@@ -479,7 +479,7 @@ class Handler(BaseHTTPRequestHandler):
             if u.path == "/api/test-question":
                 return self._send(200, {"result": test_question(name, body.get("question", ""))})
         except KeyError as e:
-            return self._send(404, {"error": str(e).strip("'\"")})
+            return self._send(404, {"error": str(e.args[0] if e.args else e)})
         except (ValueError, subprocess.TimeoutExpired) as e:
             return self._send(400, {"error": str(e)})
         return self._send(404, {"error": "not found"})

@@ -162,6 +162,11 @@ def fetch_all(cfg):
 
 
 def add_to_tracker(person, batches, s):
+    pid = person.run_holder()
+    if pid:
+        # apply.py holds the whole tracker in memory and rewrites it, so rows added now would be lost
+        print(f"  skipped: an apply run is going for {person.label()} (pid {pid}). Run find_jobs again after it ends.")
+        return
     rows = load_rows(person.tracker)
     seen = {r["url"] for r in rows}
     new = 0

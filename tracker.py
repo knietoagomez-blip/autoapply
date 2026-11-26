@@ -1,4 +1,5 @@
 import csv
+import os
 from pathlib import Path
 
 import paths
@@ -19,7 +20,11 @@ def load_rows(f=None):
 
 
 def save_rows(rows, f=None):
-    with _file(f).open("w", newline="", encoding="utf-8") as fh:
+    """Write to a temp file, then swap it in, so a Stop/Ctrl+C mid-write can't leave a half-empty tracker."""
+    f = _file(f)
+    tmp = f.with_name(f.name + ".tmp")
+    with tmp.open("w", newline="", encoding="utf-8") as fh:
         w = csv.DictWriter(fh, fieldnames=COLS)
         w.writeheader()
         w.writerows(rows)
+    os.replace(tmp, f)

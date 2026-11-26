@@ -1,0 +1,68 @@
+# Verified employer job boards (checked Nov 26, 2026: each board loaded and listed jobs).
+# Not used by default. To use: copy the entries you want under `firms:` in a person's
+# profiles/<name>/firms.yaml. Big boards (marked "big") list every role worldwide, so give
+# them `queries` or they hit workday_max_results (a NOTE is printed when that happens).
+# Firms not here use LinkedIn search (search_queries) or a careers_page. See ATS_MAP.md.
+firms:
+  # ---- Workday ----
+  - name: AIG
+    workday: https://aig.wd1.myworkdayjobs.com/early_careers
+  - name: Apollo Global Management
+    workday: https://athene.wd5.myworkdayjobs.com/Apollo_Careers
+  - name: Ares Management
+    workday: https://aresmgmt.wd1.myworkdayjobs.com/External
+  - name: Barings
+    workday: https://barings.wd1.myworkdayjobs.com/Barings
+  - name: Blackstone
+    workday: https://blackstone.wd1.myworkdayjobs.com/en-US/Blackstone_Campus_Careers
+  - name: Brookfield
+    workday: https://brookfield.wd5.myworkdayjobs.com/brookfield
+  - name: Carlyle
+    workday: https://carlyle.wd1.myworkdayjobs.com/Carlyle
+  - name: Cerberus Capital Management
+    workday: https://cerberus.wd1.myworkdayjobs.com/CerberusCareers
+  - name: CIBC                      # big
+    workday: https://cibc.wd3.myworkdayjobs.com/search
+    queries: ["2027 summer", "intern"]
+  - name: Houlihan Lokey
+    workday: https://hl.wd1.myworkdayjobs.com/Campus
+  - name: Howden                    # big
+    workday: https://hyperiongrp.wd3.myworkdayjobs.com/hyperion_external
+    queries: ["intern"]
+  - name: Invesco
+    workday: https://invesco.wd1.myworkdayjobs.com/IVZearlycareers
+  - name: KeyBank                   # big
+    workday: https://keybank.wd5.myworkdayjobs.com/en-US/External_Career_Site
+    queries: ["2027 summer", "intern"]
+  - name: Link Logistics
+    workday: https://linklogistics.wd5.myworkdayjobs.com/en-US/Link
+  - name: Mondelez International    # big
+    workday: https://mdlz.wd3.myworkdayjobs.com/External
+    queries: ["finance intern"]
+  - name: MUFG Americas
+    workday: https://mufgub.wd3.myworkdayjobs.com/MUFG-EarlyCareers
+  - name: Piper Sandler
+    workday: https://pipersandler.wd501.myworkdayjobs.com/Piper_Sandler_Careers
+  - name: Raymond James
+    workday: https://raymondjames.wd1.myworkdayjobs.com/en-US/RaymondJamesEarlyCareers
+  - name: Salesforce
+    workday: https://salesforce.wd12.myworkdayjobs.com/Futureforce_NewGradRoles
+  - name: TD Bank / TD Securities   # big
+    workday: https://td.wd3.myworkdayjobs.com/en-US/TD_Bank_Careers
+    queries: ["2027 summer", "intern"]
+  # ---- Greenhouse ----
+  - name: Berkshire Group
+    greenhouse: berkshiregroupllc
+  - name: Fanatics
+    greenhouse: fanaticsinc
+  - name: FT Partners
+    greenhouse: financialtechnologypartners
+  - name: Galaxy Digital
+    greenhouse: galaxydigitalservices
+  - name: KKR
+    greenhouse: staged
+  - name: Pharo Management
+    greenhouse: pharomanagement
+  # ---- Lever ----
+  - name: Duetti
+    lever: duetti

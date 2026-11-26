@@ -17,9 +17,11 @@ A Python + Playwright system that finds **Summer 2027 paid front-office / middle
 cd ~/Desktop/autoapply && source venv/bin/activate
 python new_profile.py NAME              # new person (or: kenny --from-root to migrate old root files)
 python find_jobs.py [--profile NAME|all] # LinkedIn search via Apify -> new rows in that person's tracker.csv
+python find_jobs.py --estimate           # show the searches and the most they can cost, call nothing
 python apply.py --yes                   # apply to 'new' rows (--limit N, --retry for retry_later rows)
 python apply.py --yes "JOB_URL"         # one job (LinkedIn or company link); several URLs ok
 python web.py                           # local web app at http://127.0.0.1:8765 (wraps the commands above)
+python tracker_review.py [--profile NAME] [--confirmed applied.csv] [--apply]  # tracker cleanup, dry run unless --apply
 ```
 **Web app (web.py + webapp/index.html):** stdlib HTTP server bound to 127.0.0.1, Host check + per-start token on every API call. Starts find_jobs.py / apply.py --yes --profile NAME as subprocesses (never --auto-submit), reads their output byte by byte, and turns an unterminated "press Enter" prompt into a pause event (kind from the message: captcha, review, code, fields, linkedin, other). The page's Continue writes "\n" to stdin; LinkedIn "Skip" writes "s\n". Live log via Server-Sent Events. web.py must NOT import paths.py/tracker.py (paths picks one person at import), so it has its own CSV helpers and runs the rule tester in a child process. Tracker status edits are refused while that person has a run going (apply.py rewrites the whole CSV). profile.yaml saves are validated (YAML + regex) and back up to profile.yaml.bak.
 **Profiles (multi-person):** each applicant has `profiles/<name>/` (profile.yaml, secrets.env, tracker.csv, accounts.json, browser-profile/, resume/transcript, run.log, debug_fields.json, optional firms.yaml). `paths.py` picks the person from `--profile NAME` / `AUTOAPPLY_PROFILE` at import (one folder = default; no profiles/ = old root layout) and every module reads paths from `paths.ACTIVE`. Root secrets.env = shared keys only; PERSONAL_KEYS (EMAIL_*, WORKDAY_PASSWORD) come only from the person's secrets.env. `find_jobs.py --profile all` searches once per distinct firms.yaml and adds rows to each tracker. `new_profile.py NAME [--from-root]` sets up / migrates. Read debug files from `profiles/<name>/debug_fields.json`.
@@ -41,6 +43,8 @@ Only one run per person at a time (same browser-profile/ = "profile already in u
 | new_profile.py | Creates profiles/<name>/ from templates (chmod 700), or `--from-root` moves the old root files in and splits secrets.env. |
 | profile.yaml | The applicant's answers. `answers:` = dropdown/radio rules, `text_answers:` = text boxes, `checkbox_answers:` optional. profile.example.yaml = blank template for her. |
 | firms.yaml | Search settings + optional firm list. |
+| firms.watchlist.yaml, ATS_MAP.md | 27 verified Workday/Greenhouse/Lever boards to copy into a person's firms.yaml, and which job system the other employers use. Not loaded by default. |
+| FULL_TIME_AUDIT.md | Internship assumptions in the form fillers. Full-time jobs stay manual (approval.MANUAL_KINDS). |
 | START_HERE.md | User guide (commands, every profile field, GitHub sharing). |
 | QUESTION_BANK.md | Brainstorm of questions forms may ask + 34 ways a run could break. Roadmap. |
 

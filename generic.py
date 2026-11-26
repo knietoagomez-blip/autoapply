@@ -371,8 +371,17 @@ CHECK_GROUPS = [
 ]
 
 
+# Which employment-type boxes to tick, by the job_kind column (eligibility settings fill it in).
+# No job_kind (Kenny's settings) = the internship answer, as before.
+KIND_OPTIONS = {"full_time": r"full[- ]?time|permanent|regular", "rotational": r"full[- ]?time|permanent|regular",
+                "part_time": r"part[- ]?time", "off_cycle": r"intern|co-?op|temporary"}
+
+
 def fill_checkbox_groups(page, profile):
     groups = [(r["match"], r["answer"]) for r in profile.get("checkbox_answers", [])] + CHECK_GROUPS
+    kind = KIND_OPTIONS.get(profile.get("_job_kind") or "")
+    if kind:  # replace only the employment-type pattern; profile checkbox_answers still win
+        groups = [(q, kind if (q, o) == CHECK_GROUPS[0] else o) for q, o in groups]
     for cb in page.locator('input[type="checkbox"]').all():
         try:
             if cb.is_checked():

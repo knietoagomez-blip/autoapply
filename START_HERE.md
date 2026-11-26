@@ -19,6 +19,8 @@ You know it worked when the prompt starts with `(venv)`.
 
 **Easiest: the web app.** Run `python web.py`. It opens AutoApply in your browser (http://127.0.0.1:8765) with a person switcher, the job list, a live view of each run, and the profile editor. When a run needs you (CAPTCHA, email code, review page) the page shows a "Needs you" card: do the step in Chrome, then press its button instead of Enter. Keep the Terminal window open while you use it. Everything below still works from Terminal too.
 
+**Cleaning up a tracker.** `python tracker_review.py --profile NAME` lists what it would fix: duplicate rows, rows that match applications you already sent, and (with `require_approval: true`) jobs that were never approved. It changes nothing. Pass `--confirmed applied.csv` (columns: firm, title, date, outcome, optional location/url/req_id) to match against applications you already sent. Add `--apply` to back up `tracker.csv` and apply only the sure changes; the possible ones stay a list in `tracker_review.csv` for you to decide.
+
 | What you want | Command |
 |---|---|
 | Find new internships (adds rows to the tracker) | `python find_jobs.py` |
@@ -119,6 +121,7 @@ Never share this file.
 - **locations:** e.g. `["New York", "NJ"]`. Leave `[]` for anywhere.
 - **date_posted:** day, week or month.
 - **firms (optional):** add a firm's careers link to check it directly every run.
+  `firms.watchlist.yaml` has 27 checked boards (Blackstone, KKR, Houlihan Lokey, Apollo...) ready to copy in. `ATS_MAP.md` says which firms can't be read directly and come in through LinkedIn instead.
 
 ---
 

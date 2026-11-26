@@ -43,6 +43,8 @@ Only one run per person at a time (same browser-profile/ = "profile already in u
 | new_profile.py | Creates profiles/<name>/ from templates (chmod 700), or `--from-root` moves the old root files in and splits secrets.env. |
 | profile.yaml | The applicant's answers. `answers:` = dropdown/radio rules, `text_answers:` = text boxes, `checkbox_answers:` optional. profile.example.yaml = blank template for her. |
 | firms.yaml | Search settings + optional firm list. |
+| firms.watchlist.yaml, ATS_MAP.md | 27 verified Workday/Greenhouse/Lever boards to copy into a person's firms.yaml, and which job system the other employers use. Not loaded by default. |
+| FULL_TIME_AUDIT.md | Internship assumptions in the form fillers. Full-time jobs stay manual (approval.MANUAL_KINDS). |
 | START_HERE.md | User guide (commands, every profile field, GitHub sharing). |
 | QUESTION_BANK.md | Brainstorm of questions forms may ask + 34 ways a run could break. Roadmap. |
 

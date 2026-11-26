@@ -121,6 +121,7 @@ Never share this file.
 - **locations:** e.g. `["New York", "NJ"]`. Leave `[]` for anywhere.
 - **date_posted:** day, week or month.
 - **firms (optional):** add a firm's careers link to check it directly every run.
+  `firms.watchlist.yaml` has 27 checked boards (Blackstone, KKR, Houlihan Lokey, Apollo...) ready to copy in. `ATS_MAP.md` says which firms can't be read directly and come in through LinkedIn instead.
 
 ---
 

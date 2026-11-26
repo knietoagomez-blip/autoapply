@@ -4,6 +4,11 @@ Finds Summer 2027 postings on firm career sites, then runs Workday applications 
 makes or signs into the account, uploads the resume, fills contact info and the standard yes/no questions,
 and pauses for CAPTCHAs, email codes, and anything it can't answer.
 
+## Several people
+Each applicant gets a folder in `profiles/` (`python new_profile.py NAME`), and every command takes `--profile NAME`.
+Personal passwords (EMAIL_APP_PASSWORD, WORKDAY_PASSWORD) then go in `profiles/NAME/secrets.env`; exported ones are ignored
+so they can't leak between people. See START_HERE.md section 2.
+
 ## Setup (once)
 ```
 pip install -r requirements.txt

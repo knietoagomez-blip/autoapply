@@ -61,10 +61,17 @@ Role filter lives in `classify.py`: front office (IB, S&T, research, PE, VC, HF,
 | check | Workday: clicked Submit but saw no confirmation (only with `--auto-submit`). Check the firm's site |
 | manual | LinkedIn Easy Apply. Do it by hand |
 | retry_later | Site blocked it for now (e.g. too many code attempts). Run `--retry` later |
-| stuck | Ran out of steps before reaching a review page |
-| skipped / error | Skipped, or something broke. The notes column says why |
+| review | Held back for a person to approve first (only with `require_approval` on) |
+| ineligible | Doesn't fit her eligibility settings (only with those on) |
+| skipped / error | Skipped, or something broke. The notes column says why ("stuck after 15 steps" is an error) |
 
-Set a row back to `new` to retry it. The web app's status menu only offers new, reviewed, submitted, manual, skipped, error and retry_later.
+Set a row back to `new` to retry it. The web app's status menu offers new, reviewed, submitted, submitted?, check, manual, skipped, error and retry_later.
+
+## Optional extras (all off until you turn them on)
+- **Cost preview:** `python find_jobs.py --estimate` shows the searches and the most they can cost, and calls nothing. After a search, a summary shows what each query found.
+- **Tracker cleanup:** `python tracker_review.py [--profile NAME] [--confirmed applied.csv]` lists applications already sent, duplicates and never-approved jobs. It's a dry run; `--apply` backs up the tracker and makes the sure changes only.
+- **Checked job boards:** `firms.watchlist.yaml` has 27 employer boards to copy into a person's `firms.yaml`. `ATS_MAP.md` says which job system every other employer uses.
+- **Approval and her own answers first:** `require_approval` and `profile_answers_first` in `profile.yaml` (commented in `profile.example.yaml`). Eligibility, duplicate checks and the broader role filter are also settings; they're documented in the handoff notes, not yet in this guide. Full-time jobs always stay manual.
 
 ## Auto verification codes (optional)
 When a site emails a code, the script can read it from the inbox and type it in. Read-only: it never sends, deletes or marks mail as read, and only looks at emails from the last few minutes.

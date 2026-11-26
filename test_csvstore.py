@@ -12,7 +12,7 @@ OLD = ["firm", "desk", "title", "location", "posted", "url", "status", "notes", 
 
 
 def old_bytes(rows):
-    """Exactly what the writer at db168a8 produced."""
+    """Exactly what the writer at eca0917 produced."""
     buf = io.StringIO(newline="")
     w = csv.DictWriter(buf, fieldnames=OLD)
     w.writeheader()
@@ -20,7 +20,7 @@ def old_bytes(rows):
     return buf.getvalue().encode()
 
 
-ROWS = [{**{c: "" for c in OLD}, "firm": 'Société, "Générale"', "url": "https://x/1", "status": "new",
+ROWS = [{**{c: "" for c in OLD}, "firm": 'Crème, "Brûlée"', "url": "https://x/1", "status": "new",
          "notes": "two\nlines"},
         {**{c: "" for c in OLD}, "url": "https://x/2", "status": "stuck"}]
 
@@ -133,7 +133,7 @@ class CsvStoreTests(unittest.TestCase):
         "extra cells after a two-line note and a blank line":
             (",".join(OLD) + '\na,b,c,d,e,f,g,"one\ntwo",i\n\n' + ",".join("abcdefghij") + "\n", 5, "10 cells"),
         "duplicate column": ("url,status,url\n1,new,2\n", 1, "both named 'url'"),
-        "not utf-8": (",".join(OLD).encode() + b"\nSoci\xe9t\xe9,,,,,,,,\n", 2, "UTF-8"),
+        "not utf-8": (",".join(OLD).encode() + b"\nCr\xe8me,,,,,,,,\n", 2, "UTF-8"),
     }
 
     def test_damaged_file_error_names_the_line_and_it_is_never_saved_over(self):

@@ -133,8 +133,17 @@ class WebUiTests(Base):
             self.assertEqual(page.locator(sel).count(), 0, sel)
         menu = self.menu(page, "a")
         self.assertFalse(menu.locator("[data-one]").is_disabled())
-        self.assertEqual(menu.locator("[data-st]").count(), 7)
+        # the seven old statuses plus "Probably submitted" and "Check if sent" (known everywhere now)
+        self.assertEqual(menu.locator("[data-st]").count(), 9)
+        self.assertEqual(menu.locator('[data-v="submitted?"], [data-v="check"]').count(), 2)
         self.assertEqual(page.locator(".tabsbar .tab").count(), 6)
+        self.assertEqual(self.errors, [])
+
+    def test_possibly_sent_rows_cannot_be_applied_to_when_off(self):
+        page = self.open([row("a", "submitted?", None), row("b", "check", None)], setting="")
+        self.assertTrue(self.menu(page, "a").locator("[data-one]").is_disabled())
+        for name in ("a", "b"):
+            self.assertTrue(page.locator(f'[data-u$="/{name}"]').is_disabled(), name)
         self.assertEqual(self.errors, [])
 
 

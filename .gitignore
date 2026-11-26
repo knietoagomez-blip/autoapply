@@ -23,3 +23,7 @@ __pycache__/
 
 # ---- Every person's folder (profile, passwords, tracker, logins, resume) ----
 profiles/
+
+# web app backups
+*.bak
+*.tmp

@@ -3,7 +3,7 @@
   python apply.py                      # every 'new' row, asks y/s/q before each
   python apply.py --yes                # no per-job prompt
   python apply.py --auto-submit        # clicks Submit on the review page too
-  python apply.py https://...job-url   # one specific posting
+  python apply.py https://...job-url   # one specific posting (or several URLs)
   python apply.py --profile maria ...  # whose files to use (see paths.py)
 """
 import argparse
@@ -188,7 +188,7 @@ def resolve_linkedin(ctx, page, url, share=True):
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("url", nargs="?")
+    ap.add_argument("url", nargs="*")
     ap.add_argument("--auto-submit", action="store_true")
     ap.add_argument("--yes", action="store_true")
     ap.add_argument("--limit", type=int, default=25)
@@ -199,12 +199,14 @@ def main():
     profile = paths.ACTIVE.load_profile()
     rows = load_rows()
     if a.url:
-        job = next((r for r in rows if r["url"] == a.url), None)
-        if not job:
-            job = {"firm": "", "title": "", "location": "", "posted": "", "url": a.url,
-                   "status": "new", "notes": "", "found": ""}
-            rows.append(job)
-        jobs = [job]
+        jobs = []
+        for u in a.url:
+            job = next((r for r in rows if r["url"] == u), None)
+            if not job:
+                job = {"firm": "", "title": "", "location": "", "posted": "", "url": u,
+                       "status": "new", "notes": "", "found": ""}
+                rows.append(job)
+            jobs.append(job)
     else:
         want = "retry_later" if a.retry else "new"
         jobs = [r for r in rows if r["status"] == want][: a.limit]

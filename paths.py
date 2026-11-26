@@ -104,6 +104,43 @@ class Person:
     def label(self):
         return self.name or "(root folder)"
 
+    @property
+    def lockfile(self):
+        return self.dir / ".run.lock"
+
+    def run_holder(self):
+        """PID of a live apply run for this person, or None."""
+        try:
+            pid = int(self.lockfile.read_text().split()[0])
+        except (OSError, ValueError, IndexError):
+            return None
+        if pid == os.getpid():
+            return None
+        try:
+            os.kill(pid, 0)
+        except ProcessLookupError:
+            return None
+        except PermissionError:
+            pass
+        return pid
+
+    def lock(self):
+        """Claim this person for an apply run. Exits if another run (terminal or web app) has them."""
+        import atexit
+        pid = self.run_holder()
+        if pid:
+            raise SystemExit(f"Another apply run is going for {self.label()} (pid {pid}). "
+                             "Wait for it to finish or stop it first.")
+        self.lockfile.write_text(str(os.getpid()))
+
+        def release():
+            try:
+                if self.lockfile.read_text().strip() == str(os.getpid()):
+                    self.lockfile.unlink()
+            except OSError:
+                pass
+        atexit.register(release)
+
 
 _SCRIPT = Path(sys.argv[0]).name
 NAME = None if _SCRIPT == "new_profile.py" else _pick()

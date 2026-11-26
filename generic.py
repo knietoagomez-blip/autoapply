@@ -830,6 +830,57 @@ def pick_country_code(page, country="United States"):
         return False
 
 
+# Final buttons. "Apply" is only final once we're inside the form (see looks_final), never a Next.
+SUBMIT_BTN = r"^\s*(submit|send( my)? application|complete( my)? application|finish( my)?( application)?)"
+APPLY_BTN = r"^\s*apply( now| for this job)?"
+NEXT_BTN = r"^\s*(next( step)?|continue|save (and|&) continue|proceed|get started|start( application)?|let.?s go|i acknowledge.*)"
+REVIEW_TEXT = re.compile(r"review (your |my |the )?application|review (and|&) submit|application (summary|review)|"
+                         r"please review|review your (answers|information)", re.I)
+CLOSED_TEXT = re.compile(r"no longer (accepting applications|available|open|active)|"
+                         r"(job|position|posting|requisition|opening) (is |has been )?(closed|filled|expired|no longer)|"
+                         r"(job|posting|requisition) (has )?expired|not (currently )?accepting applications|"
+                         r"this (job|position|posting) (is )?(not|no longer) available", re.I)
+ALREADY_TEXT = re.compile(r"(you('ve| have)|you) already applied|already (submitted|applied)|"
+                          r"you have (previously )?applied (to|for) this", re.I)
+CONFIRM_TEXT = re.compile(r"thank you for (applying|your application|submitting)|"
+                          r"application (has been |was )?(successfully )?(submitted|received)|"
+                          r"we('ve| have) received your application|successfully submitted", re.I)
+
+
+def page_text(page, n=4000):
+    try:
+        return page.inner_text("body")[:n]
+    except Exception:
+        return ""
+
+
+def real_fields(page):
+    """Visible form fields, not counting site search / newsletter boxes on a job description page."""
+    try:
+        return page.evaluate(r"""() => [...document.querySelectorAll('input,select,textarea')]
+          .filter(e => e.offsetParent !== null && !/^(hidden|search|submit|button|image|reset)$/.test(e.type)
+                  && !/search|keyword|^q$|query|newsletter/i.test((e.name || '') + ' ' + (e.id || '') + ' ' + (e.placeholder || '')))
+          .length""")
+    except Exception:
+        return 0
+
+
+def page_outcome(page):
+    """'closed' / 'already' / 'confirmed' when the page says so, else None."""
+    t = page_text(page)
+    if CONFIRM_TEXT.search(t) and not real_fields(page):
+        return "confirmed"
+    if ALREADY_TEXT.search(t):
+        return "already"
+    if CLOSED_TEXT.search(t) and not real_fields(page):
+        return "closed"
+    return None
+
+
+OUTCOME_STATUS = {"confirmed": "submitted", "already": "skipped:already applied",
+                  "closed": "skipped:posting closed"}
+
+
 def apply_generic(page, profile, auto_submit=False):
     rules = rules_for(profile)
     if not profile.get("full_name"):
@@ -837,6 +888,7 @@ def apply_generic(page, profile, auto_submit=False):
     visited = set()
     done = set()  # file kinds already uploaded in this application
     apply_clicks = 0
+    seen_form = False  # once we've been inside the form, an "Apply" button means submit, not start
     real = page
     told = False
     for _ in range(15):
@@ -852,6 +904,10 @@ def apply_generic(page, profile, auto_submit=False):
         if captcha_showing(page):
             ask_human("CAPTCHA on screen. Solve it in the browser (don't click anything else).")
             page.wait_for_timeout(2000)
+        out = page_outcome(page)
+        if out:
+            print(f"  page says: {out}")
+            return OUTCOME_STATUS[out]
         pick_country_code(page, profile.get("phone_country", "United States"))
         for tel in page.locator('input[autocomplete="tel-national"], input[autocomplete="tel"], input[type="tel"], #phoneNumber').all():
             try:
@@ -879,17 +935,22 @@ def apply_generic(page, profile, auto_submit=False):
         page.wait_for_timeout(1500)
         fill_all(page, profile, rules, done)  # second pass catches fields revealed by the first
 
-        submit = find_button(page, r"^\s*submit")
-        nxt = find_button(page, r"^\s*(next( step)?|continue|save (and|&) continue|proceed|get started|start( application)?|apply|let.?s go|i acknowledge.*)")
+        if real_fields(page):
+            seen_form = True
+        submit = find_button(page, SUBMIT_BTN)
+        nxt = find_button(page, NEXT_BTN)
+        looks_final = seen_form or bool(REVIEW_TEXT.search(page_text(page)))
+        if not submit and not nxt and looks_final:
+            submit = find_button(page, APPLY_BTN)  # e.g. SuccessFactors: the final button just says "Apply"
         if submit and not nxt:
             if not auto_submit:
                 pause(page, "Review page. Check everything, then click Submit in the browser yourself.")
-                return "reviewed"
+                return "submitted" if page_outcome(page) == "confirmed" else "reviewed"
             safe_click(page, submit)
             page.wait_for_timeout(5000)
             return "submitted"
-        if not nxt and apply_clicks < 2:
-            ap = find_button(page, r"^\s*apply( now| for this job)?") or next(
+        if not nxt and apply_clicks < 2 and not looks_final:
+            ap = find_button(page, APPLY_BTN) or next(
                 (l for l in page.get_by_role("link", name=re.compile(r"^\s*apply( now)?\s*$", re.I)).all() if l.is_visible()), None)
             if ap:
                 apply_clicks += 1
@@ -910,7 +971,7 @@ def apply_generic(page, profile, auto_submit=False):
                 if snap() != before:
                     moved = True
                     break
-                nxt = find_button(page, r"^\s*(next( step)?|continue|save (and|&) continue|proceed|get started|start( application)?|let.?s go)")
+                nxt = find_button(page, NEXT_BTN)
                 if nxt:
                     break
             if moved:
@@ -940,4 +1001,4 @@ def apply_generic(page, profile, auto_submit=False):
         else:
             pause(page, "This page has required fields it couldn't fill (see the red messages).\n"
                       "    Fill them in the browser, DON'T click Next, then press Enter and the script will.")
-    return "stuck"
+    return "error:stuck after 15 rounds"

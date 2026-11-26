@@ -404,8 +404,10 @@ def postings():
             "greenhouse": [{"title": t, "location": {"name": "Boston"}, "updated_at": "2026-11-01T00:00:00",
                             "absolute_url": f"https://boards.greenhouse.io/a/jobs/{7000000 + i}"}
                            for i, t in enumerate(TITLES)],
-            "lever": [{"text": t, "categories": {"location": "Remote"}, "hostedUrl": f"https://jobs.lever.co/a/{i}",
-                       "descriptionPlain": "2027"} for i, t in enumerate(TITLES)],
+            # no description text here: since Phase 2, Lever and Greenhouse descriptions are kept and also count
+            # for the year check, which the base code never saw (tested in test_sources.py)
+            "lever": [{"text": t, "categories": {"location": "Remote"}, "hostedUrl": f"https://jobs.lever.co/a/{i}"}
+                      for i, t in enumerate(TITLES)],
             "careers": [{"title": t, "location": "Stamford", "url": f"https://pe.example/jobs/{i}"}
                         for i, t in enumerate(TITLES)]}
 

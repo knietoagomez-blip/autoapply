@@ -3,6 +3,7 @@
 Run daily:  python find_jobs.py                  # the one profile (or --profile NAME)
             python find_jobs.py --profile all    # search once, add new rows to everyone's tracker
 """
+import html
 import re
 from datetime import date
 from urllib.parse import urlparse
@@ -28,8 +29,17 @@ from tracker import load_rows, save_rows
 UA = {"User-Agent": "Mozilla/5.0", "Accept": "application/json"}
 
 
-def workday_jobs(url, query):
-    """Uses the public JSON search behind any *.myworkdayjobs.com career site."""
+def plain_text(html_text):
+    """Job description HTML -> plain text (for eligibility checks)."""
+    t = re.sub(r"(?is)<(script|style)[^>]*>.*?</\1>", " ", html_text or "")
+    t = re.sub(r"(?i)<br\s*/?>|</(p|li|div|h\d)>", "\n", t)
+    t = html.unescape(re.sub(r"<[^>]+>", " ", t))
+    return "\n".join(" ".join(line.split()) for line in t.splitlines() if line.strip())
+
+
+def workday_jobs(url, query, cap=200):
+    """Uses the public JSON search behind any *.myworkdayjobs.com career site.
+    Each job carries "_detail": the JSON address of its full posting, fetched later only when needed."""
     u = urlparse(url)
     host = u.netloc
     tenant = host.split(".")[0]
@@ -53,24 +63,44 @@ def workday_jobs(url, query):
                 "location": p.get("locationsText", ""),
                 "posted": p.get("postedOn", ""),
                 "url": f"https://{host}/en-US/{site}{p['externalPath']}",
+                "_detail": f"https://{host}/wday/cxs/{tenant}/{site}{p['externalPath']}",
             })
         offset += 20
-        if not posts or offset >= total or offset >= 200:
+        if not posts or offset >= total or offset >= cap:
+            if total > cap:
+                print(f"  NOTE: {host} '{query}' has {total} results; only the first {cap} were read "
+                      f"(raise search: workday_max_results, or use a narrower query)")
             return out
 
 
+def workday_detail(api):
+    """Full description of one Workday posting (public JSON, no login)."""
+    r = requests.get(api, headers=UA, timeout=30)
+    r.raise_for_status()
+    info = r.json().get("jobPostingInfo") or {}
+    return plain_text(info.get("jobDescription", ""))
+
+
 def greenhouse_jobs(token):
-    r = requests.get(f"https://boards-api.greenhouse.io/v1/boards/{token}/jobs", headers=UA, timeout=30)
+    # content=true puts each description in the same response: no extra request per job
+    r = requests.get(f"https://boards-api.greenhouse.io/v1/boards/{token}/jobs?content=true", headers=UA, timeout=30)
     r.raise_for_status()
     return [{"title": j["title"], "location": (j.get("location") or {}).get("name", ""),
-             "posted": j.get("updated_at", "")[:10], "url": j["absolute_url"]} for j in r.json()["jobs"]]
+             "posted": j.get("updated_at", "")[:10], "url": j["absolute_url"],
+             "desc": plain_text(html.unescape(j.get("content") or ""))} for j in r.json()["jobs"]]
 
 
 def lever_jobs(company):
     r = requests.get(f"https://api.lever.co/v0/postings/{company}?mode=json", headers=UA, timeout=30)
     r.raise_for_status()
+    def desc(j):  # Lever's response already has the description
+        parts = [j.get("descriptionPlain") or plain_text(j.get("description", ""))]
+        for block in j.get("lists") or []:
+            parts += [block.get("text", ""), plain_text(block.get("content", ""))]
+        parts.append(j.get("additionalPlain") or plain_text(j.get("additional", "")))
+        return "\n".join(p for p in parts if p)
     return [{"title": j["text"], "location": j.get("categories", {}).get("location", ""),
-             "posted": "", "url": j["hostedUrl"]} for j in r.json()]
+             "posted": "", "url": j["hostedUrl"], "desc": desc(j)} for j in r.json()]
 
 
 def linkedin_jobs(query, s):
@@ -165,7 +195,8 @@ def fetch_all(cfg):
         name = firm["name"]
         try:
             if "workday" in firm:
-                jobs = [j for q in s["queries"] for j in workday_jobs(firm["workday"], q)]
+                cap = int(s.get("workday_max_results", 200))
+                jobs = [j for q in firm.get("queries") or s["queries"] for j in workday_jobs(firm["workday"], q, cap)]
             elif "greenhouse" in firm:
                 jobs = greenhouse_jobs(firm["greenhouse"])
             elif "lever" in firm:
@@ -209,11 +240,23 @@ def add_to_tracker(person, batches, s):
     seen = {r["url"] for r in rows}
     new = 0
     tally = {}
+    # Workday lists come without descriptions. Eligibility needs one, so fetch it (free public JSON),
+    # at most this many per run
+    budget = int(s.get("max_detail_fetches", 100)) if s.get("eligibility") else 0
     for label, jobs, firm_name in batches:
         added = 0
         for j in jobs:
             if not j["url"] or j["url"] in seen:
                 continue
+            if j.get("_detail") and not j.get("desc") and budget > 0:
+                budget -= 1
+                try:
+                    j["desc"] = workday_detail(j["_detail"])
+                except Exception as e:
+                    print(f"  couldn't read the description of {j['url']} ({e})")
+            elif j.get("_detail") and not j.get("desc") and s.get("eligibility"):
+                tally["descriptions not fetched (max_detail_fetches)"] = \
+                    tally.get("descriptions not fetched (max_detail_fetches)", 0) + 1
             desk = keep(j, s)
             if not desk:
                 continue
@@ -232,7 +275,7 @@ def add_to_tracker(person, batches, s):
                 status = "review"
             if "eligibility" in extra:
                 tally[extra["eligibility"]] = tally.get(extra["eligibility"], 0) + 1
-            j = {k: v for k, v in j.items() if k != "desc"}
+            j = {k: v for k, v in j.items() if k not in ("desc", "_detail")}
             rows.append({**j, "firm": j.get("firm") or firm_name, "desk": desk, "status": status,
                          "notes": " ".join(x for x in (j.get("notes", ""), flag) if x),
                          "found": date.today().isoformat(), **extra})

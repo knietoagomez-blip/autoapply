@@ -118,6 +118,15 @@ class WebUiTests(Base):
         banner.wait_for(state="detached", timeout=15000)  # the 8 second refresh picks up the fix
         self.assertEqual(self.errors, [])
 
+    def test_eligibility_reason_shows_only_for_rows_that_have_it(self):
+        page = self.open([row("a", "review", "", job_kind="off_cycle", relevance_tier="1", eligibility="review",
+                              eligibility_reason="no job description to check <b>x</b>"), row("b", "review", "")])
+        lines = page.locator("tbody .why")
+        self.assertEqual(lines.count(), 1)
+        self.assertEqual(lines.inner_text(),
+                         "Tier 1 \u00b7 off cycle \u00b7 review: no job description to check <b>x</b>")
+        self.assertEqual(self.errors, [])
+
     def test_no_new_controls_when_off(self):
         page = self.open([row("a", "new", None)], setting="")
         for sel in ("#bulkApprove", "[data-mark]", "[data-approve]"):

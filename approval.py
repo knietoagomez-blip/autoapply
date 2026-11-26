@@ -3,17 +3,22 @@
 A job can be applied to only when EVERY tracker row with that exact URL
   1. has a status allowed for the way the run was started (ALLOWED below),
   2. has approved_at filled in (only the web app's Approve button writes it), and
-  3. is not a full-time or rotational job (those stay manual).
+  3. is not a full-time, rotational or unrecognised kind of job (those stay manual).
+It is also refused when the same job (cleaned-up URL or requisition ID) is already submitted,
+submitted? or check under any other URL.
 A URL that isn't in the tracker is refused. Does not import paths.py (web.py uses this too).
 """
 from datetime import datetime
+
+import dedupe
 
 ALLOWED = {
     "batch": ("new",),                # apply.py, "Apply to next 5"
     "retry": ("retry_later",),        # apply.py --retry, the web Retry button
     "url": ("new", "retry_later"),    # apply.py URL..., web single and selected Apply
 }
-MANUAL_KINDS = ("full_time", "rotational")  # values of the job_kind column
+# values of the job_kind column. "unknown" could be full-time, so it stays manual too.
+MANUAL_KINDS = ("full_time", "rotational", "unknown")
 
 # Approve works from these. Not from ineligible (move it to review first) or anything possibly sent.
 APPROVABLE = ("review", "new", "skipped", "retry_later", "reviewed", "manual", "error", "stuck")
@@ -36,13 +41,16 @@ def refusal(rows, url, mode):
     matches = [r for r in rows if r.get("url") == url]
     if not url or not matches:
         return "not in your tracker (add and approve it first)"
+    for r in dedupe.same_job_rows(rows, url):
+        if r.get("status") in SENT:
+            return f"this job is already '{r.get('status')}' under another URL"
     for r in matches:
         if r.get("status") not in ALLOWED[mode]:
             return f"status is '{r.get('status')}'"
         if not (r.get("approved_at") or "").strip():
             return "not approved"
         if (r.get("job_kind") or "").strip().lower() in MANUAL_KINDS:
-            return "full-time and rotational jobs are applied to by hand for now"
+            return "full-time, rotational and unrecognised job types are applied to by hand for now"
     return None
 
 

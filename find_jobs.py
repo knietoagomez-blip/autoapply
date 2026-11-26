@@ -20,7 +20,9 @@ else:  # --profile all: only the shared keys (Apify, Firecrawl) are needed
     load_secrets(paths.ROOT / "secrets.env", skip=paths.PERSONAL_KEYS)
 
 import approval
-from classify import categorize
+import dedupe
+import eligibility
+from classify import categorize, profile_settings, tier
 from tracker import load_rows, save_rows
 
 UA = {"User-Agent": "Mozilla/5.0", "Accept": "application/json"}
@@ -117,14 +119,33 @@ def careers_page_jobs(url):
 
 def keep(job, s):
     t, d = job["title"], job.get("desc", "")
-    if not re.search(s["title_any_of"], t, re.I):
-        return None
-    if not re.search(s["year"], f"{t} {d[:3000]}"):
-        return None
+    # with eligibility settings, a role needs no year or "intern" in its title: eligibility.py
+    # reads the whole posting instead
+    if not s.get("eligibility"):
+        if not re.search(s["title_any_of"], t, re.I):
+            return None
+        if not re.search(s["year"], f"{t} {d[:3000]}"):
+            return None
     locs = s.get("locations") or []
     if locs and not any(l.lower() in job["location"].lower() for l in locs):
         return None
-    return categorize(t, d)
+    return categorize(t, d, s) if profile_settings(s) else categorize(t, d)
+
+
+def profile_columns(job, s, status):
+    """(status, extra tracker columns) for a new row. Empty unless firms.yaml asks for them."""
+    extra = {}
+    if "relevance_tiers" in s:
+        extra["relevance_tier"] = tier(job["title"], s)
+    if s.get("eligibility"):
+        extra.update(eligibility.assess(job["title"], job.get("desc", ""), s["eligibility"]))
+        # never straight into the apply queue, whatever profile.yaml says
+        status = "ineligible" if extra["eligibility"] == "ineligible" else "review"
+    if s.get("dedupe"):
+        req = dedupe.requisition(job["url"])
+        extra["req_id"] = req[1] if req else ""
+        extra["canonical_url"] = dedupe.canonical_url(job["url"])
+    return status, extra
 
 
 def fetch_all(cfg):
@@ -187,6 +208,7 @@ def add_to_tracker(person, batches, s):
     rows = load_rows(person.tracker)
     seen = {r["url"] for r in rows}
     new = 0
+    tally = {}
     for label, jobs, firm_name in batches:
         added = 0
         for j in jobs:
@@ -195,14 +217,31 @@ def add_to_tracker(person, batches, s):
             desk = keep(j, s)
             if not desk:
                 continue
+            flag = ""
+            if s.get("dedupe"):
+                kind, other = dedupe.match({**j, "firm": j.get("firm") or firm_name}, rows)
+                if kind == "same":
+                    tally["duplicates skipped"] = tally.get("duplicates skipped", 0) + 1
+                    continue
+                if kind == "possible":
+                    flag = f"possible duplicate of {other['url']}"
+                    tally["possible duplicates flagged"] = tally.get("possible duplicates flagged", 0) + 1
             seen.add(j["url"])
+            status, extra = profile_columns(j, s, first_status)
+            if flag and status == "new":
+                status = "review"
+            if "eligibility" in extra:
+                tally[extra["eligibility"]] = tally.get(extra["eligibility"], 0) + 1
             j = {k: v for k, v in j.items() if k != "desc"}
-            rows.append({**j, "firm": j.get("firm") or firm_name, "desk": desk, "status": first_status,
-                         "notes": j.get("notes", ""), "found": date.today().isoformat()})
+            rows.append({**j, "firm": j.get("firm") or firm_name, "desk": desk, "status": status,
+                         "notes": " ".join(x for x in (j.get("notes", ""), flag) if x),
+                         "found": date.today().isoformat(), **extra})
             added += 1
         new += added
         print(f"  {label}: {added} new")
     save_rows(rows, person.tracker)
+    if tally:
+        print("  " + ", ".join(f"{k}: {v}" for k, v in sorted(tally.items())))
     print(f"{new} new postings added to {person.tracker.relative_to(paths.ROOT)}")
 
 

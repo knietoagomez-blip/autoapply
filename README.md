@@ -34,7 +34,7 @@ Personal keys (`EMAIL_*`, `WORKDAY_PASSWORD`) are only read from the person's ow
 ```
 python web.py                   # opens http://127.0.0.1:8765
 ```
-It has a person switcher, the jobs table, a live view of each run, and the profile editor with a rule tester. When a run needs you (CAPTCHA, code, review page) it shows a "Needs you" card: do the step in the browser, then press its button. It only listens on your own computer and never auto-submits.
+It has an overview dashboard, the full applications table, a Discover jobs page, a live view of each run, the profile editor with a rule tester, and a person switcher at the bottom of the sidebar. When a run needs you (CAPTCHA, code, review page) it shows a "Needs you" card: do the step in the browser, then press its button. It only listens on your own computer and never auto-submits.
 
 **From Terminal:**
 ```

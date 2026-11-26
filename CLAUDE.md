@@ -37,7 +37,7 @@ Only one run per person at a time (same browser-profile/ = "profile already in u
 | codes.py | Reads email verification codes from Gmail over IMAP (read-only, app password in secrets.env). |
 | envfile.py | Loads secrets.env into env vars (file wins). |
 | paths.py | Active profile + every per-person file path (`paths.ACTIVE.tracker/.accounts/.browser/.run_log/.debug/.firms`, `load_profile()` resolves resume paths against the profile folder, `load_secrets()`). |
-| web.py, webapp/index.html | Local web app: person switcher, jobs table, live run with "needs you" cards, profile overview/rule tester/YAML editor. |
+| web.py, webapp/index.html | Local web app. Sidebar: Overview (stat cards, recent jobs, Up next / needs-you card, good fits), Applications (full tracker, bulk apply, per-row status menu), Discover jobs (find_jobs + new rows), Live run (needs-you cards, log), Profile & answers. Person switcher at the bottom of the sidebar. UI labels: new=To apply, reviewed=At review, manual/retry_later/error=Needs a hand. |
 | new_profile.py | Creates profiles/<name>/ from templates (chmod 700), or `--from-root` moves the old root files in and splits secrets.env. |
 | profile.yaml | The applicant's answers. `answers:` = dropdown/radio rules, `text_answers:` = text boxes, `checkbox_answers:` optional. profile.example.yaml = blank template for her. |
 | firms.yaml | Search settings + optional firm list. |

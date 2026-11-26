@@ -41,6 +41,7 @@ experience:
     from: ""               # MM/YYYY
     to: ""                 # MM/YYYY, leave blank if current
     current: false         # true = "I currently work here"
+    description: ""        # Role Description text, blank = leave that box empty
 
 # ---- Education / application extras ----
 grad_year: 2028                 # spring you graduate (undergrad)

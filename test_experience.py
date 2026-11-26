@@ -99,6 +99,8 @@ class ExperienceBase(unittest.TestCase):
     def setUp(self):
         workday.WARNINGS.clear()
         workday.NOTES.clear()
+        workday.UNSURE.clear()
+        workday.RUN.clear()
         self.page = self.browser.new_page()
         self.addCleanup(self.page.close)
         patcher = patch.object(workday, "pause")
@@ -183,7 +185,7 @@ class ExperienceTests(ExperienceBase):
         self.assertEqual(self.dates("job1"), ["1/2020", "2/2020"])
         self.assertEqual(self.dates("job2"), ["9/2026", "11/2026"])
         self.assertTrue(any("Barista" in w for w in workday.WARNINGS))
-        self.assertTrue(any("Mentor & Tutor" in w and "isn't on the page" in w for w in workday.WARNINGS))
+        self.assertTrue(any("Mentor & Tutor" in u and "isn't on the page" in u for u in workday.UNSURE))
         self.pause.assert_not_called()
 
     def test_title_or_company_alone_is_not_a_match(self):
@@ -216,11 +218,13 @@ class ExperienceTests(ExperienceBase):
         workday.fill_experience(self.page, PROFILE, self.tried)  # next loop: don't type over a fix made by hand
         self.pause.assert_called_once()
 
-    def test_unreadable_my_experience_pauses_instead_of_clicking_past(self):
-        self.fix('<h2>My Experience</h2><h3>Work Experience</h3><div class=mystery>?</div><h3>Education</h3><div>?</div>')
-        self.pause.assert_called_once()
-        self.assertIn("work entries", self.pause.call_args.args[1])
-        self.assertIn("education entries", self.pause.call_args.args[1])
+    def test_unreadable_my_experience_is_listed_and_dumped_not_paused(self):
+        with patch.object(workday, "dump_page") as dump:
+            self.fix('<h2>My Experience</h2><h3>Work Experience</h3><div class=mystery>?</div><h3>Education</h3><div>?</div>')
+        self.pause.assert_not_called()
+        self.assertTrue(any("work entries" in u for u in workday.UNSURE))
+        self.assertTrue(any("education entries" in u for u in workday.UNSURE))
+        dump.assert_called()  # the markup is still saved for "check debug"
 
     def test_other_pages_are_ignored(self):
         self.fix('<ol><li>My Information</li><li>My Experience</li></ol><h2>My Information</h2><input value=x>')
@@ -407,23 +411,26 @@ class HyperionExperienceTests(ExperienceBase):
         self.load(profile={**EXTRAS, "experience": []})
         self.assertEqual(len(self.jobs_on_page()), 5)
 
-    def test_nothing_matching_deletes_nothing_and_pauses(self):
-        self.load(jobs=JUNK)
+    def test_nothing_matching_deletes_and_adds_nothing(self):
+        with patch.object(workday, "dump_page"):
+            self.load(jobs=JUNK)
         self.assertEqual(len(self.jobs_on_page()), 3)
-        self.assertIn("nothing was deleted", self.pause.call_args.args[1])
+        self.pause.assert_not_called()
+        self.assertTrue(any("nothing was deleted" in u for u in workday.UNSURE))
+        self.assertTrue(any("didn't add 'Peer Instructor'" in u for u in workday.UNSURE))
 
     def test_garbled_copy_of_a_missing_job_is_kept(self):
         self.load(jobs=[REAL[0], ("Mentor & Tutor", "NJ"), JUNK[2]])
         self.assertEqual(self.jobs_on_page(), [" @ ".join(REAL[0]), "Mentor & Tutor @ NJ"])
         self.assertTrue(any("filled in wrong" in w for w in workday.WARNINGS))
 
-    def test_delete_that_does_nothing_pauses_once(self):
-        self.load(BROKEN_DELETE=True)
+    def test_delete_that_does_nothing_is_listed_once(self):
+        with patch.object(workday, "dump_page"):
+            self.load(BROKEN_DELETE=True)
+            workday.fill_experience(self.page, EXTRAS, self.tried)
         self.assertEqual(len(self.jobs_on_page()), 5)
-        self.pause.assert_called_once()
-        self.assertIn("couldn't delete", self.pause.call_args.args[1])
-        workday.fill_experience(self.page, EXTRAS, self.tried)
-        self.pause.assert_called_once()
+        self.pause.assert_not_called()
+        self.assertEqual(len([u for u in workday.UNSURE if "couldn't delete" in u]), 3)
 
     def test_education_without_matching_degree_pauses_and_records_options(self):
         self.load(options={"degree": ["Select One", "BSc(Mini)", "Associate of Science", "BA Minor"]})

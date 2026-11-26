@@ -1,0 +1,281 @@
+"""Apply to postings in tracker.csv.
+
+  python apply.py                      # every 'new' row, asks y/s/q before each
+  python apply.py --yes                # no per-job prompt
+  python apply.py --auto-submit        # clicks Submit on the review page too
+  python apply.py https://...job-url   # one specific posting
+"""
+import argparse
+import sys, time
+
+
+class _Tee:
+    """Everything printed also goes to run.log, so a stuck run can be diagnosed."""
+    def __init__(self, s, f): self.s, self.f = s, f
+    def write(self, x):
+        self.s.write(x); self.f.write(x); self.f.flush()
+    def flush(self): self.s.flush()
+    def __getattr__(self, n): return getattr(self.s, n)
+
+
+_log = open("run.log", "w", encoding="utf-8")
+sys.stdout = _Tee(sys.stdout, _log)
+import re
+
+import yaml
+
+from envfile import load_secrets
+load_secrets()
+from playwright.sync_api import sync_playwright
+
+from tracker import load_rows, save_rows
+from generic import apply_generic, handle_cookie_banner
+from workday import apply_workday, ask_human
+
+
+def is_linkedin(u):
+    """True only when the site itself is LinkedIn (company links often carry utm_source=linkedin.com)."""
+    from urllib.parse import urlparse
+    host = urlparse(u).netloc.lower()
+    return host == "linkedin.com" or host.endswith(".linkedin.com")
+
+
+def is_workday(u):
+    return "myworkdayjobs.com" in u or "myworkdaysite.com" in u
+
+
+def follow_apply(ctx, page):
+    """Career sites like careers.truist.com sit in front of the real form. Click Apply until we hit Workday."""
+    for _ in range(2):
+        for pg in ctx.pages:
+            if is_workday(pg.url):
+                return pg, pg.url
+        handle_cookie_banner(page, wait_s=6)  # banner can pop up a few seconds after the page
+        # if Apply is a plain link, just go to it (a cookie banner or overlay can't block that)
+        href = page.evaluate(r"""() => {
+          const a = [...document.querySelectorAll('a[href]')].find(e => e.getClientRects().length
+                     && /^\s*apply( now| for this job)?\s*$/i.test(e.innerText || '') && /^https?:/.test(e.href));
+          return a ? a.href : null; }""")
+        if href:
+            print("  opening apply link:", href[:90])
+            page.goto(href, wait_until="domcontentloaded")
+            page.wait_for_timeout(4000)
+            continue
+        btn = page.get_by_role("link", name=re.compile(r"^\s*apply", re.I)).or_(
+            page.get_by_role("button", name=re.compile(r"^\s*apply", re.I))).first
+        try:
+            btn.click(timeout=5000, force=True)
+        except Exception:
+            break
+        page.wait_for_timeout(6000)
+        page = ctx.pages[-1]
+    for pg in ctx.pages:
+        if is_workday(pg.url):
+            return pg, pg.url
+    return page, page.url
+
+
+SHARE_JS = r"""(share) => {
+  const vis = e => e && e.getClientRects().length > 0;
+  const title = [...document.querySelectorAll('h1,h2,h3,h4,span,div,p')]
+    .find(e => e.children.length === 0 && /share your profile/i.test(e.textContent) && vis(e));
+  if (!title) return null;
+  const isCont = b => /^\s*continue/i.test(b.textContent || '');
+  let box = title;
+  for (let i = 0; i < 12 && box; i++) {
+    box = box.parentElement;
+    if (box && [...box.querySelectorAll('a,button')].some(isCont)) break;
+  }
+  if (!box) return null;
+  const sw = box.querySelector('[role=switch], input[type=checkbox]');
+  let toggled = false;
+  if (sw) {
+    const on = sw.getAttribute('aria-checked') === 'true' || sw.checked === true;
+    if (on !== share) { sw.click(); toggled = true; }
+  }
+  const c = [...box.querySelectorAll('a,button')].find(isCont);
+  return {href: c.getAttribute('href') || null, toggled};
+}"""
+
+
+def handle_share_dialog(page, share):
+    """LinkedIn's 'Share your profile?' popup: set the toggle per profile.yaml, then go where Continue points."""
+    try:
+        info = page.evaluate(SHARE_JS, share)
+        if not info:
+            return False
+        page.wait_for_timeout(800)
+        href = info.get("href")
+        if href:
+            if href.startswith("/"):
+                href = "https://www.linkedin.com" + href
+            page.goto(href, wait_until="domcontentloaded")
+        else:
+            page.get_by_text(re.compile(r"^\s*continue\s*$", re.I)).filter(visible=True).first.click(force=True, timeout=5000)
+        page.wait_for_timeout(5000)
+        print(f"  LinkedIn share-profile popup: {'On' if share else 'Off'} -> Continue")
+        return True
+    except Exception as e:
+        print("  couldn't handle LinkedIn popup:", str(e)[:150])
+        return False
+
+
+LAST_JOB_TEXT = [""]
+
+
+def resolve_linkedin(ctx, page, url, share=True):
+    """Opens the LinkedIn posting, clicks Apply, returns the employer's application page."""
+    page.goto(url, wait_until="domcontentloaded")
+    page.wait_for_timeout(3000)
+    try:
+        LAST_JOB_TEXT[0] = page.inner_text("body")  # job description, used for questions like available hours
+    except Exception:
+        LAST_JOB_TEXT[0] = ""
+    btn = page.get_by_role("button", name=re.compile(r"^\s*apply", re.I)).or_(
+        page.get_by_role("link", name=re.compile(r"^\s*apply", re.I))).first
+    before = len(ctx.pages)
+    try:
+        btn.click(timeout=5000)
+        page.wait_for_timeout(3000)
+        handle_share_dialog(page, share)
+        page.wait_for_timeout(2000)
+    except Exception:
+        pass
+    def real_url(pg):
+        try:
+            return pg.evaluate("location.href")  # live address, not Playwright's cached one
+        except Exception:
+            return pg.url
+
+    def company_tab():
+        for pg in reversed(ctx.pages):
+            u = real_url(pg)
+            if u.startswith("http") and not is_linkedin(u):
+                return pg
+        return None
+
+    # Keep watching the tabs (no Enter needed). Type s + Enter to skip.
+    import select, sys
+    target, told = None, False
+    for i in range(400):  # about 10 minutes
+        target = company_tab()
+        if target is not None:
+            break
+        if i % 4 == 0:
+            print(f"  [{time.strftime('%H:%M:%S')}] tabs:", [real_url(p)[:60] for p in ctx.pages])
+        if i == 8 and not told:
+            told = True
+            print("\n>>> Waiting for the company's site. In Chrome: sign in to LinkedIn if it asks and click Apply.\n"
+                  "    It continues by itself once the company's page opens (type s + Enter to skip).")
+            print("    tabs I see:", [real_url(p)[:70] for p in ctx.pages])
+        try:
+            handle_share_dialog(page, share)
+        except Exception:
+            pass
+        page.wait_for_timeout(1500)
+        if select.select([sys.stdin], [], [], 0)[0] and sys.stdin.readline().strip().lower() == "s":
+            return None, None
+    if target is None:
+        return None, None
+    print("  company site:", real_url(target)[:90])
+    for extra in ctx.pages:
+        if extra is not target and extra is not page:
+            extra.close()
+    return target, real_url(target)
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("url", nargs="?")
+    ap.add_argument("--auto-submit", action="store_true")
+    ap.add_argument("--yes", action="store_true")
+    ap.add_argument("--limit", type=int, default=25)
+    ap.add_argument("--retry", action="store_true", help="work through rows marked retry_later instead of new")
+    a = ap.parse_args()
+
+    profile = yaml.safe_load(open("profile.yaml", encoding="utf-8"))
+    rows = load_rows()
+    if a.url:
+        job = next((r for r in rows if r["url"] == a.url), None)
+        if not job:
+            job = {"firm": "", "title": "", "location": "", "posted": "", "url": a.url,
+                   "status": "new", "notes": "", "found": ""}
+            rows.append(job)
+        jobs = [job]
+    else:
+        want = "retry_later" if a.retry else "new"
+        jobs = [r for r in rows if r["status"] == want][: a.limit]
+    if not jobs:
+        print("Nothing to apply to. Run find_jobs.py first.")
+        return
+
+    with sync_playwright() as p:
+        ctx = p.chromium.launch_persistent_context(
+            "browser-profile", headless=False,
+            args=["--deny-permission-prompts", "--hide-crash-restore-bubble"])  # no location prompts / restore popups
+        page = ctx.pages[0] if ctx.pages else ctx.new_page()
+
+        def _on_dialog(d):
+            # alert()/confirm()/"leave site?" popups freeze every page action until answered
+            print(f"  site popup ({d.type}): {d.message[:80]!r} -> OK")
+            try:
+                d.accept()
+            except Exception:
+                pass
+        ctx.on("page", lambda pg: pg.on("dialog", _on_dialog))
+        for pg in ctx.pages:
+            pg.on("dialog", _on_dialog)
+        for job in jobs:
+            print(f"\n== {job['firm']} | {job['title']} | {job['location']}\n   {job['url']}")
+            if not a.yes:
+                c = input("Apply? [y]es / [s]kip / [q]uit: ").strip().lower()
+                if c == "q":
+                    break
+                if c != "y":
+                    job["status"] = "skipped"
+                    save_rows(rows)
+                    continue
+            try:
+                url, work = job["url"], page
+                if "Easy Apply" in job["notes"]:
+                    page.goto(url)
+                    input("LinkedIn Easy Apply. Do it in the browser if she wants it, then press Enter... ")
+                    job["status"] = "manual"
+                    save_rows(rows)
+                    continue
+                profile["_job_text"] = ""
+                if is_linkedin(url):
+                    work, url = resolve_linkedin(ctx, page, url, profile.get("linkedin_share_profile", True))
+                    profile["_job_text"] = LAST_JOB_TEXT[0]
+                    if not url:
+                        job["status"] = "skipped"
+                        job["notes"] = "skipped at LinkedIn step"
+                        save_rows(rows)
+                        continue
+                    job["notes"] = (job["notes"] + " " + url).strip()
+                if not is_workday(url):
+                    if work.url != url:
+                        work.goto(url, wait_until="domcontentloaded")
+                    try:
+                        profile["_job_text"] += "\n" + work.inner_text("body")
+                    except Exception:
+                        pass
+                    work, url = follow_apply(ctx, work)
+                    print("  landed on:", url[:90])
+                if is_workday(url):
+                    job["status"] = apply_workday(work, url, profile, a.auto_submit)
+                else:
+                    job["status"] = apply_generic(work, profile, a.auto_submit)
+            except Exception as e:
+                print("  error:", e)
+                job["status"], job["notes"] = "error", str(e)[:200]
+            print("  ->", job["status"])
+            save_rows(rows)
+            for extra in ctx.pages[1:]:
+                extra.close()
+            page = ctx.pages[0]
+        ctx.close()
+
+
+if __name__ == "__main__":
+    main()

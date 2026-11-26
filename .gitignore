@@ -1,0 +1,22 @@
+# ---- Personal / secret: NEVER upload ----
+secrets.env
+*.env
+profile.yaml
+accounts.json
+browser-profile/
+
+# ---- Each person's own files ----
+*.pdf
+*.docx
+*.doc
+tracker.csv
+tracker*.xlsx
+~$*
+run.log
+debug_fields.json
+
+# ---- Machine junk ----
+venv/
+__pycache__/
+*.pyc
+.DS_Store

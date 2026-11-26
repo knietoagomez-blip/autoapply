@@ -1,0 +1,941 @@
+"""Fills any standard web application form (Phenom career sites like careers.truist.com, and most others)
+by reading each field's label. Pauses for anything it can't answer, stops at Submit."""
+import re
+from pathlib import Path
+
+from workday import ask_human, answer_for, rules_for, fill_radios
+
+LABEL_JS = """el => {
+  const t = x => (x || '').trim();
+  if (el.id) { const l = document.querySelector(`label[for="${CSS.escape(el.id)}"]`); if (l && t(l.innerText)) return l.innerText; }
+  if (el.getAttribute('aria-label')) return el.getAttribute('aria-label');
+  const lb = el.getAttribute('aria-labelledby');
+  if (lb) { const x = lb.split(' ').map(i => (document.getElementById(i) || {}).innerText || '').join(' '); if (t(x)) return x; }
+  let n = el;
+  for (let i = 0; i < 5; i++) {
+    n = n.parentElement; if (!n) break;
+    const l = n.querySelector('label, legend, [class*="label"]');
+    if (l && !l.contains(el) && t(l.innerText)) return l.innerText;
+  }
+  return el.name || el.placeholder || '';
+}"""
+
+TEXT_FIELDS = [
+    (r"first name|given name", "first_name"),
+    (r"last name|family name|surname", "last_name"),
+    (r"e-?mail", "email"),
+    (r"full (legal )?name|^\s*signature|e-?signature", "full_name"),
+    (r"^(?!.*ext).*(phone|mobile)", "phone"),
+    (r"address( line)? ?1|street", "address1"),
+    (r"\bcity\b", "city"),
+    (r"^(?!.*exten).*(zip|postal)", "postal_code"),
+    (r"school|university|college|institution", "school"),
+    (r"\bgpa\b|grade point|overall result", "gpa"),
+    (r"linked ?in", "linkedin_url"),
+    (r"preferred (first )?name|nick ?name", "first_name"),
+]
+
+PLACEHOLDER = re.compile(r"^\s*(please (select|choose).*|select.*|choose.*|--.*)?\s*$", re.I)
+
+
+TEXT_INPUTS = ('input:not([type]), input[type="text"], input[type="email"], input[type="tel"], '
+               'input[type="search"], input[role="combobox"]')
+
+
+OPTION_SEL = ('[role="option"]:visible, [role="listbox"] li:visible, ul[class*="suggest"] li:visible, '
+              'li[class*="option"]:visible, [class*="list-item"]:visible, [class*="dropdown"] li:visible')
+
+
+def pick_suggestion(page, value, el=None):
+    """Type-ahead boxes show a list after typing. Click the best match; if that doesn't take, use the keyboard."""
+    page.wait_for_timeout(1500)
+    opts = page.locator(OPTION_SEL)
+    n = min(opts.count(), 40)
+    target = None
+    if n:
+        texts = [opts.nth(i).inner_text().strip() for i in range(n)]
+        choice = pick_option([(None, "")] + [(i, t) for i, t in enumerate(texts)], value)
+        if choice is None:
+            words = [w.lower() for w in re.findall(r"[A-Za-z]{4,}", value)]
+            scores = [sum(w in t.lower() for w in words) for t in texts]
+            if words and max(scores) > 0:
+                choice = scores.index(max(scores))
+            else:
+                choice = next((i for i, t in enumerate(texts) if t.lower().startswith("other")), None)
+        if choice is not None:
+            target = opts.nth(choice)
+    if target is not None:
+        try:
+            target.scroll_into_view_if_needed()
+            target.click(timeout=3000)
+            page.wait_for_timeout(600)
+        except Exception:
+            target = None
+    still_open = el is not None and el.get_attribute("aria-expanded") == "true"
+    if target is None or still_open:
+        if el is not None:
+            el.focus()
+        page.keyboard.press("ArrowDown")
+        page.wait_for_timeout(200)
+        page.keyboard.press("Enter")
+        page.wait_for_timeout(600)
+    page.keyboard.press("Tab")  # close the list
+
+
+def is_typeahead(el):
+    return bool(el.get_attribute("role") == "combobox" or el.get_attribute("aria-autocomplete")
+                or el.get_attribute("aria-haspopup") in ("listbox", "true") or el.get_attribute("list"))
+
+
+def ordered_inputs(page):
+    """Postal code first: on Oracle-style forms picking it fills in city/state/county."""
+    els = page.locator(TEXT_INPUTS).all()
+    def rank(el):
+        try:
+            return 0 if re.search(r"postal|zip", el.evaluate(LABEL_JS), re.I) else 1
+        except Exception:
+            return 1
+    return sorted(els, key=rank)
+
+
+def fill_text(page, profile):
+    rules = rules_for(profile)
+    for el in ordered_inputs(page):
+        try:
+            if not el.is_visible() or el.input_value():
+                continue
+            if not (el.get_attribute("id") or el.get_attribute("name")):
+                continue  # helper box inside a dropdown, not a real field
+            if re.search(r"honey|trap|\bbot\b", (el.get_attribute("id") or "") + (el.get_attribute("name") or ""), re.I):
+                continue  # anti-bot trap field: real people never fill it
+            label = el.evaluate(LABEL_JS)
+            value = None
+            for pat, key in TEXT_FIELDS:
+                if re.search(pat, label, re.I) and profile.get(key):
+                    value, field = str(profile[key]), key
+                    break
+            if value is None and is_typeahead(el):      # e.g. State / County type-and-pick boxes
+                value, field = answer_for(label, rules), "rule"
+            if not value:
+                continue
+            el.click()
+            if is_typeahead(el) or field == "school":
+                el.fill(value.split()[0] if field == "school" else value)
+                pick_suggestion(page, value, el)
+            else:
+                el.fill(value)
+        except Exception:
+            pass
+
+
+def fill_textareas(page, profile):
+    rules = profile.get("text_answers", [])
+    for el in page.locator("textarea").all():
+        try:
+            if not el.is_visible() or el.input_value():
+                continue
+            if not (el.get_attribute("id") or el.get_attribute("name")):
+                continue
+            label = el.evaluate(LABEL_JS)
+            ans = answer_for(label, rules)
+            if not ans and re.search(r"hours (you are |you're )?available|indicate (the )?hours|available hours|hours of availability|hours.{0,30}available to work", label, re.I):
+                ans = job_hours(profile.get("_job_text", ""))
+            if not ans and re.search(r"(companies|employers).{0,40}(worked|employed)|reason for leaving|employment history", label, re.I):
+                ans = profile.get("work_history") or "Please see attached resume."
+            if not ans:
+                for pat, key in TEXT_FIELDS:
+                    if key in ("school", "major", "full_name") and re.search(pat, label, re.I) and profile.get(key):
+                        ans = str(profile[key])
+                        break
+            if ans:
+                el.fill(ans)
+        except Exception:
+            pass
+
+
+TIME = r"\d{1,2}(?::\d{2})?\s*(?:a\.?m\.?|p\.?m\.?|noon)?"
+DAYS = r"(?:mon(?:day)?|tue(?:s(?:day)?)?|wed(?:nesday)?|thu(?:rs(?:day)?)?|fri(?:day)?|sat(?:urday)?|sun(?:day)?)"
+def job_hours(text):
+    """Pulls the work schedule out of the job description; a standard week if it says nothing."""
+    t = re.sub(r"\s+", " ", text or "")
+    rng = re.compile(TIME + r"\s*(?:-|\u2013|\u2014|to|until)\s*" + TIME, re.I)
+    for m in rng.finditer(t):
+        if not re.search(r"a\.?m|p\.?m|noon", m.group(0), re.I):
+            continue
+        before = t[max(0, m.start() - 60):m.start()]
+        d = re.search(DAYS + r"\.?\s*(?:-|\u2013|through|thru|to)\s*" + DAYS, before, re.I)
+        days = d.group(0) if d else "Monday-Friday"
+        return f"{days}, {m.group(0).strip()}"
+    m = re.search(r"\b(\d{2})\+?\s*hours (?:per|a|/) ?week", t, re.I)
+    if m:
+        return f"Monday-Friday, 8:00am-5:00pm ({m.group(1)} hours per week)"
+    return "Monday-Friday, 8:00am-5:00pm (flexible to the program's schedule)"
+
+
+def fill_missing_start_dates(page):
+    """A role with no start date on the resume (e.g. incoming) gets this month, in the site's MM/YYYY style."""
+    import datetime
+    for el in page.locator(TEXT_INPUTS).all():
+        try:
+            key = (el.get_attribute("id") or "") + (el.get_attribute("name") or "")
+            if not el.is_visible() or el.input_value() or re.search(r"end ?date", key, re.I):
+                continue
+            if not (re.search(r"start ?date", key, re.I) or re.match(r"\s*(from|start date)\b", el.evaluate(LABEL_JS), re.I)):
+                continue
+            ph = el.get_attribute("placeholder") or ""
+            t = datetime.date.today()
+            val = t.strftime("%m/%d/%Y") if re.search(r"dd", ph, re.I) else t.strftime("%m/%Y")
+            el.click()
+            page.wait_for_timeout(700)
+            cell = page.get_by_text(t.strftime("%b"), exact=True).filter(visible=True)
+            if cell.count():           # month-picker popup: click this month
+                cell.first.click()
+            else:                      # plain text box: type it
+                el.fill(val)
+                el.press("Enter")
+            page.wait_for_timeout(500)
+            page.keyboard.press("Escape")
+        except Exception:
+            pass
+
+
+def check_current_roles(page):
+    """If a job has no end date, tick 'I currently work here' (or similar) for it."""
+    for cb in page.locator('input[type="checkbox"]').all():
+        try:
+            if cb.is_checked():
+                continue
+            label = cb.evaluate(LABEL_JS)
+            if not re.search(r"current(ly)? (work|employ)|present|still (work|employ)", label, re.I):
+                continue
+            to_empty = cb.evaluate("""cb => {
+                let n = cb;
+                for (let i = 0; i < 6; i++) {
+                  n = n.parentElement; if (!n) return false;
+                  const ins = [...n.querySelectorAll('input')].filter(x => x !== cb && x.type !== 'checkbox' && x.offsetParent);
+                  const to = ins.find(x => /to|end/i.test((x.name || '') + (x.id || '') + (x.getAttribute('aria-label') || '')));
+                  if (to) return !to.value;
+                  if (ins.length >= 2) return !ins[ins.length - 1].value;
+                }
+                return false;
+            }""")
+            if to_empty:
+                cb.check(force=True)
+        except Exception:
+            pass
+
+
+DECLINE = re.compile(r"decline|not wish|prefer not|choose not|do not want|don.t wish|not to (self.?)?identify|not to (answer|disclose)", re.I)
+
+
+def pick_option(opts, ans):
+    """Option whose text contains the answer; for numbers like GPA 3.6, the range that contains it.
+    An answer like 'not wish' / 'decline' matches any decline-to-answer wording."""
+    if DECLINE.search(ans):
+        for value, text in opts[1:]:
+            if DECLINE.search(text):
+                return value
+        return None
+    norm = lambda x: re.sub(r"\s+", " ", x.lower().replace("\u2019", "'")).strip()
+    try:
+        num = float(ans)
+    except ValueError:
+        num = None
+    for value, text in opts[1:] if len(opts) > 1 else opts:
+        if num is not None:
+            nums = [float(x) for x in re.findall(r"\d+\.\d+|\d+", text)]
+            if len(nums) == 2 and nums[0] <= num <= nums[1]:
+                return value
+            if len(nums) == 1 and re.search(r"above|\+|or (higher|more)", text, re.I) and num >= nums[0]:
+                return value
+        elif norm(ans) in norm(text):
+            return value
+    return None
+
+
+def fill_selects(page, rules):
+    for sel in page.locator("select").all():
+        try:
+            if not sel.is_visible():
+                continue
+            current = sel.evaluate("s => s.options[s.selectedIndex] ? s.options[s.selectedIndex].text : ''")
+            if not PLACEHOLDER.match(current):
+                continue
+            ans = answer_for(sel.evaluate(LABEL_JS), rules)
+            if not ans:
+                continue
+            opts = sel.evaluate("s => [...s.options].map(o => [o.value, o.text])")
+            choice = pick_option(opts, ans)
+            if choice is not None:
+                sel.select_option(value=choice)
+        except Exception:
+            pass
+
+
+def tick(page, cb):
+    """Check a checkbox even when the site uses a custom one (Oracle, etc.)."""
+    for how in ("check", "label", "js"):
+        try:
+            if how == "check":
+                cb.check(force=True, timeout=3000)
+            elif how == "label":
+                cid = cb.get_attribute("id")
+                if cid:
+                    page.locator(f'label[for="{cid}"]').first.click(timeout=3000)
+            else:
+                cb.evaluate("el => el.click()")
+            page.wait_for_timeout(300)
+            if cb.is_checked():
+                return True
+        except Exception:
+            pass
+    return False
+
+
+GROUP_Q_JS = r"""el => {
+  const own = ((el.labels && el.labels[0]) || el.closest('label') || {}).innerText || '';
+  let n = el;
+  for (let i = 0; i < 10; i++) {
+    n = n.parentElement; if (!n) return '';
+    if (n.querySelectorAll('input[type=checkbox]').length < 2) continue;
+    const lg = n.querySelector('legend');
+    if (lg && lg.innerText.trim()) return lg.innerText.trim();
+    const first = (n.innerText || '').trim().split('\n')[0].trim();
+    // a box holding only the options starts with an option name; keep climbing to reach the question
+    const opts = [...n.querySelectorAll('input[type=checkbox]')].map(c => (((c.labels && c.labels[0]) || c.closest('label') || c.parentElement || {}).innerText || '').trim());
+    if (first && !opts.includes(first) && first !== own.trim()) return first;
+  }
+  return '';
+}"""
+
+# question -> which options to tick (".*" = all of them). profile.yaml checkbox_answers go first.
+CHECK_GROUPS = [
+    (r"type of (employment|position|work)|employment (type|desired)|position type|desired (employment|position)", r"summer|intern"),
+    (r"days.{0,40}available|available.{0,40}days|days of the week", r".*"),
+    (r"shifts?.{0,30}available|available.{0,30}shifts?", r".*"),
+]
+
+
+def fill_checkbox_groups(page, profile):
+    groups = [(r["match"], r["answer"]) for r in profile.get("checkbox_answers", [])] + CHECK_GROUPS
+    for cb in page.locator('input[type="checkbox"]').all():
+        try:
+            if cb.is_checked():
+                continue
+            q = cb.evaluate(GROUP_Q_JS)
+            if not q:
+                continue
+            opt = cb.evaluate(LABEL_JS).strip()
+            for qpat, opat in groups:
+                if re.search(qpat, q, re.I):
+                    if re.search(opat, opt, re.I) and tick(page, cb):
+                        print(f"  ticked: {opt[:40]}  ({q[:50]})")
+                    break
+        except Exception:
+            pass
+
+
+def fill_checkboxes(page, profile):
+    fill_checkbox_groups(page, profile)
+    if not profile.get("accept_terms"):
+        return
+    for cb in page.locator('input[type="checkbox"]').all():
+        try:
+            if cb.is_checked():
+                continue
+            label = cb.evaluate(LABEL_JS)
+            if re.search(r"text message|sms|marketing|newsletter|email updates|talent community|job alert|receive (updates|communications|emails|news)|promotional", label, re.I):
+                continue
+            if re.search(r"agree|certify|acknowledge|attest|terms and conditions|disclaimer", label, re.I):
+                if tick(page, cb):
+                    print("  agreed:", label.strip().splitlines()[0][:60])
+        except Exception:
+            pass
+
+FILE_KIND_JS = """el => {
+  let n = el;
+  for (let i = 0; i < 15; i++) {
+    n = n.parentElement; if (!n) break;
+    const t = (n.innerText || '').toLowerCase();
+    const hits = [t.includes('transcript') && 'transcript', t.includes('cover letter') && 'cover',
+                  (t.includes('resum') || /\bcv\b/.test(t)) && 'resume'].filter(Boolean);
+    if (hits.length === 1) {
+      // widen to this upload's own section (stop before it would include another upload box)
+      let m = n;
+      while (m.parentElement && m.parentElement.querySelectorAll('input[type=file]').length === 1) m = m.parentElement;
+      if (/import (your )?profile|import profile|autofill/i.test(m.innerText || '')) return 'import';
+      return n.getClientRects().length ? hits[0] : 'hidden';
+    }
+    if (hits.length > 1) return 'unclear';
+  }
+  return 'unknown';
+}"""
+
+KIND_PATH = {"transcript": "transcript_path", "cover": "cover_letter_path", "resume": "resume_path"}
+
+
+def upload_files(page, profile, done):
+    """Uploads each kind of file at most once per application (re-uploading a resume makes some sites wipe answers)."""
+    for inp in page.locator('input[type="file"]').all():
+        try:
+            kind = inp.evaluate(FILE_KIND_JS)
+            if kind not in KIND_PATH or kind in done:
+                continue
+            path = profile.get(KIND_PATH[kind])
+            if not path or not Path(path).exists():
+                continue
+            inp.set_input_files(path)
+            done.add(kind)
+            print(f"  uploaded {Path(path).name} ({kind})")
+            page.wait_for_timeout(7000)  # sites parse the file / prefill
+        except Exception:
+            pass
+
+
+def safe_click(page, el):
+    """Click even if a popup/overlay is in the way. Returns True if a click went through."""
+    try:
+        el.click(timeout=5000)
+        return True
+    except Exception:
+        pass
+    try:
+        page.keyboard.press("Escape")
+        for close in page.get_by_role("button", name=re.compile(r"^\s*(close|dismiss|no thanks|×|x)\s*$", re.I)).all():
+            if close.is_visible():
+                close.click(timeout=2000)
+        page.wait_for_timeout(800)
+        el.click(timeout=5000)
+        return True
+    except Exception:
+        pass
+    try:
+        el.click(force=True, timeout=3000)
+        return True
+    except Exception:
+        pass
+    try:
+        el.evaluate("e => e.click()")
+        return True
+    except Exception:
+        return False
+
+
+FIND_BTN_JS = r"""([src, tag]) => {
+  const re = new RegExp(src, 'i');
+  const els = [...document.querySelectorAll('button, [role=button], input[type=submit], input[type=button], a.button, a[class*=btn], a[class*=button]')];
+  const el = els.find(e => e.getClientRects().length && !e.disabled && e.getAttribute('aria-disabled') !== 'true'
+                           && re.test((e.innerText || e.value || '').trim()));
+  if (!el) return false;
+  el.setAttribute('data-autoapply-btn', tag);
+  return true;
+}"""
+_btn_counter = [0]
+
+
+def find_button(page, pattern):
+    """Finds a visible, enabled button by its accessible name, or failing that by the text you see on it."""
+    loc = page.get_by_role("button", name=re.compile(pattern + r"\s*$", re.I))
+    try:
+        for i in range(loc.count()):
+            b = loc.nth(i)
+            if b.is_visible() and b.is_enabled():
+                return b
+    except Exception:
+        pass
+    _btn_counter[0] += 1
+    tag = str(_btn_counter[0])
+    try:
+        if page.evaluate(FIND_BTN_JS, [pattern + r"\s*$", tag]):
+            return page.locator(f'[data-autoapply-btn="{tag}"]').first
+    except Exception:
+        pass
+    return None
+
+def error_count(page):
+    """How many error messages are showing. Compared before/after Next, so permanent hint text doesn't count."""
+    try:
+        return (page.locator('[aria-invalid="true"]:visible').count()
+                + page.get_by_text(ERROR_TEXT).filter(visible=True).count())
+    except Exception:
+        return 0
+
+
+def form_signature(page):
+    """Which step we're on: URL plus the visible field names. Same after Next = didn't advance."""
+    try:
+        names = page.evaluate("""() => [...document.querySelectorAll('input,select,textarea')]
+            .filter(e => e.offsetParent !== null && (e.name || e.id)).map(e => e.name || e.id).sort().join('|')""")
+    except Exception:
+        names = ""
+    return page.url + "#" + names
+
+
+def dump_fields(page):
+    """Writes what the script sees on the page to debug_fields.json, for troubleshooting."""
+    import json
+    try:
+        data = page.evaluate("""(LABEL) => {
+          const lab = eval(LABEL);
+          return [...document.querySelectorAll('input,select,textarea')].filter(e => e.offsetParent !== null && e.type !== 'hidden')
+            .map(e => ({tag: e.tagName, type: e.type, name: e.name, id: e.id, role: e.getAttribute('role'),
+                        label: (lab(e) || '').slice(0, 120), value: (e.value || '').slice(0, 60),
+                        options: e.tagName === 'SELECT' ? [...e.options].slice(0, 15).map(o => o.text) : undefined}));
+        }""", LABEL_JS)
+        files = page.evaluate("""() => [...document.querySelectorAll('input[type=file]')].map(e => {
+            let n = e, ctx = ''; for (let i = 0; i < 10; i++) { n = n.parentElement; if (!n) break;
+              if ((n.innerText || '').trim().length > 15) { ctx = n.innerText.slice(0, 200); break; } }
+            return {id: e.id, name: e.name, accept: e.accept, hidden: e.offsetParent === null, ctx}; })""")
+        buttons = page.evaluate("""() => [...document.querySelectorAll('button,a,label,span,div')]
+            .filter(e => e.offsetParent && /select file|upload|attach|choose file/i.test(e.innerText || '') && (e.innerText || '').length < 40)
+            .map(e => ({tag: e.tagName, text: e.innerText.trim(), cls: e.className.toString().slice(0, 60)}))""")
+        all_buttons = page.evaluate("""() => [...document.querySelectorAll('button,a[role=button],input[type=submit],input[type=button]')]
+            .filter(e => e.getClientRects().length).map(e => (e.innerText || e.value || e.getAttribute('aria-label') || '').trim().slice(0, 40))
+            .filter(Boolean)""")
+        Path("debug_fields.json").write_text(json.dumps({"url": page.url, "buttons": all_buttons[:40], "fields": data, "file_inputs": files,
+                                                         "upload_buttons": buttons[:20]}, indent=1))
+    except Exception as e:
+        Path("debug_fields.json").write_text(f"dump failed: {e}")
+
+
+def pause(page, msg):
+    dump_fields(page)
+    ask_human(msg)
+
+
+def wait_until_stable(page, max_s=12):
+    """Some sites load questions a few seconds after the page appears. Wait until the field list stops changing."""
+    last, same = None, 0
+    for _ in range(max_s * 2):
+        page.wait_for_timeout(500)
+        sig = form_signature(page)
+        same = same + 1 if sig == last else 0
+        last = sig
+        if same >= 3 and "#" in sig and sig.split("#", 1)[1]:
+            return
+
+
+def upload_via_button(page, profile, done):
+    """Sites like Truist hide the file input behind a 'Select File' button. Use the file chooser instead."""
+    tp = profile.get("transcript_path")
+    if "transcript" in done or not tp or not Path(tp).exists():
+        return
+    blocks = page.get_by_text(re.compile(r"transcript", re.I)).filter(visible=True)
+    if not blocks.count() or page.get_by_text(Path(tp).name).count():
+        return
+    btn = page.get_by_text(re.compile(r"^\s*(select|choose|upload|attach) file\s*$", re.I)).filter(visible=True)
+    for i in range(btn.count()):
+        b = btn.nth(i)
+        near = b.evaluate("""el => { let n = el; for (let i = 0; i < 10; i++) { n = n.parentElement; if (!n) break;
+            if (/transcript/i.test(n.innerText || '')) return true; } return false; }""")
+        if not near:
+            continue
+        try:
+            with page.expect_file_chooser(timeout=5000) as fc:
+                b.click()
+            fc.value.set_files(tp)
+            done.add("transcript")
+            page.wait_for_timeout(5000)
+            print(f"  uploaded {Path(tp).name} via Select File")
+        except Exception:
+            pass
+        return
+
+
+AGREE_BTN = re.compile(r"^\s*(i\s+)?(agree|accept)(\s+(and\s+continue|terms.*|&\s*continue))?\s*$", re.I)
+
+
+def click_agree_popups(page, profile):
+    """Terms popups with an AGREE / I Accept button (Oracle etc.). Never touches cookie banners."""
+    if not profile.get("accept_terms"):
+        return
+    btns = page.get_by_role("button", name=AGREE_BTN).or_(page.get_by_role("link", name=AGREE_BTN))
+    for i in range(btns.count()):
+        b = btns.nth(i)
+        try:
+            if not b.is_visible():
+                continue
+            ctx = b.evaluate("""el => { let n = el, t = ''; for (let i = 0; i < 8 && n; i++) { n = n.parentElement;
+                if (n) t = n.innerText || ''; if (t.length > 300) break; } return t.slice(0, 3000); }""")
+            if re.search(r"cookie", ctx, re.I) or not re.search(r"terms|conditions|policy|disclosure|consent|agreement", ctx, re.I):
+                continue
+            b.scroll_into_view_if_needed()
+            b.click(timeout=5000)
+            print("  clicked", b.inner_text().strip(), "on a terms popup")
+            page.wait_for_timeout(1500)
+        except Exception:
+            pass
+
+
+def fix_bad_prefills(page):
+    """Sites remember old answers. Clear a phone extension that's really a full phone number."""
+    for el in page.locator(TEXT_INPUTS).all():
+        try:
+            key = (el.get_attribute("id") or "") + (el.get_attribute("name") or "") + el.evaluate(LABEL_JS)
+            if re.search(r"exten", key, re.I) and len(re.sub(r"\D", "", el.input_value())) > 6:
+                el.fill("")
+                print("  cleared bad phone extension")
+        except Exception:
+            pass
+
+
+DECLINE_COOKIES = re.compile(r"^\s*(i\s+)?(decline|reject( all)?|deny|refuse|only (necessary|essential)|necessary only|essential only|use necessary cookies only|continue without accepting)\s*$", re.I)
+ACCEPT_COOKIES = re.compile(r"^\s*(i\s+)?(consent|accept( all)?( cookies)?|agree|allow( all)?|ok|got it)\s*$", re.I)
+
+
+COOKIE_JS = r"""(mode) => {
+  const decline = /^\s*(i\s+)?(decline|reject( all)?|deny|refuse|only (necessary|essential)|necessary only|essential only|use necessary cookies only|continue without accepting)\s*$/i;
+  const accept = /^\s*(i\s+)?(consent|accept( all)?( cookies)?|agree|allow( all)?|ok|got it)\s*$/i;
+  const re = mode === 'decline' ? decline : accept;
+  const vis = e => e.getClientRects().length > 0;
+  const inCookie = e => { let n = e; for (let i = 0; i < 16 && n; i++) { if (/cookie|consent/i.test((n.className && n.className.toString()) || '') || /cookie/i.test(n.id || '')) return true; n = n.parentElement; if (n && i < 8 && /cookie/i.test(n.innerText || '')) return true; } return false; };
+  const el = [...document.querySelectorAll('button, a, [role=button], input[type=button], input[type=submit]')]
+    .find(e => vis(e) && re.test((e.innerText || e.value || '').trim()) && inCookie(e));
+  if (!el) return null;
+  el.setAttribute('data-autoapply-cookie', '1');
+  return (el.innerText || el.value || '').trim();
+}"""
+
+
+def handle_cookie_banner(page, wait_s=0):
+    """Cookie banners can cover buttons. Click Accept; decline only if there's no accept option.
+    Matches the text you see on the button (not hidden labels). wait_s: keep looking that long for a late banner."""
+    for _ in range(max(1, wait_s * 2)):
+        if _cookie_once(page):
+            return True
+        if wait_s:
+            page.wait_for_timeout(500)
+    return False
+
+
+KNOWN_COOKIE_BTNS = ("#onetrust-accept-btn-handler, #truste-consent-button, #accept-recommended-btn-handler, "
+                     "#CybotCookiebotDialogBodyLevelButtonLevelOptinAllowAll, #CybotCookiebotDialogBodyButtonAccept, "
+                     ".cky-btn-accept, .cc-allow, .cc-btn.cc-dismiss, #didomi-notice-agree-button, "
+                     "button[data-testid='uc-accept-all-button'], #hs-eu-confirmation-button")
+
+
+def _cookie_once(page):
+    try:
+        b = page.locator(KNOWN_COOKIE_BTNS).filter(visible=True).first
+        if b.count():
+            safe_click(page, b)
+            print("  cookie banner: accepted")
+            page.wait_for_timeout(800)
+            return True
+    except Exception:
+        pass
+    for mode in ("accept", "decline"):
+        try:
+            label = page.evaluate(COOKIE_JS, mode)
+            if not label:
+                continue
+            safe_click(page, page.locator('[data-autoapply-cookie="1"]').first)
+            print("  cookie banner:", label)
+            page.wait_for_timeout(800)
+            return True
+        except Exception:
+            pass
+    return False
+
+
+CHOICE_JS = r"""() => {
+  const vis = e => e.getClientRects().length > 0;
+  const short = t => t && t.length <= 40;
+  const isOn = b => b.getAttribute('aria-pressed') === 'true' || b.getAttribute('aria-checked') === 'true'
+                   || b.getAttribute('aria-selected') === 'true' || /\b(selected|active|checked|is-on)\b/i.test(b.className.toString());
+  const btns = [...document.querySelectorAll('button, [role=radio], [role=option][aria-selected], label.pill, [class*=pill]')]
+      .filter(b => vis(b) && short((b.innerText || '').trim()) && !/drop-down|remove value|add another|import|submit|next|cancel|back/i.test((b.innerText || '') + ' ' + (b.getAttribute('aria-label') || '')))
+      .filter((b, _, all) => !all.some(o => o !== b && b.contains(o)));  // keep the actual buttons, not their wrappers
+  const groups = new Map();
+  for (const b of btns) {
+    let n = b.parentElement, box = null;
+    for (let i = 0; i < 6 && n; i++, n = n.parentElement) {
+      const own = [...n.querySelectorAll('button, [role=radio], [class*=pill]')].filter(x => btns.includes(x));
+      const text = (n.innerText || '').trim();
+      const btnText = own.map(x => x.innerText.trim()).join(' ');
+      if (own.length >= 2 && text.length > btnText.length + 8) { box = n; break; }
+    }
+    if (!box) continue;
+    if (!groups.has(box)) groups.set(box, []);
+    groups.get(box).push(b);
+  }
+  const out = [];
+  let gi = 0;
+  for (const [box, list] of groups) {
+    if (list.some(isOn)) continue;
+    const opts = list.map(x => x.innerText.trim());
+    let q = box.innerText;
+    for (const o of opts) q = q.split(o).join(' ');
+    list.forEach((x, i) => x.setAttribute('data-autoapply-choice', gi + '-' + i));
+    out.push({g: gi, q: q.trim().slice(0, 400), opts});
+    gi++;
+  }
+  return out;
+}"""
+
+
+def fill_choice_buttons(page, rules):
+    """Pill-style answers (Yes / No, Bachelor's Degree, 2028 ...) that are buttons instead of dropdowns."""
+    try:
+        groups = page.evaluate(CHOICE_JS)
+    except Exception:
+        return
+    for g in groups:
+        ans = answer_for(g["q"], rules)
+        if not ans:
+            continue
+        idx = pick_option([(None, "")] + [(i, t) for i, t in enumerate(g["opts"])], ans)
+        if idx is None:
+            idx = next((i for i, t in enumerate(g["opts"]) if t.strip().lower() == ans.strip().lower()), None)
+        if idx is None:
+            continue
+        try:
+            safe_click(page, page.locator(f'[data-autoapply-choice="{g["g"]}-{idx}"]').first)
+            page.wait_for_timeout(300)
+        except Exception:
+            pass
+
+
+def fill_all(page, profile, rules, done):
+    handle_cookie_banner(page)
+    fix_bad_prefills(page)
+    upload_files(page, profile, done)
+    upload_via_button(page, profile, done)
+    fill_text(page, profile)
+    fill_selects(page, rules)
+    fill_textareas(page, profile)
+    fill_radios(page, rules)
+    fill_choice_buttons(page, rules)
+    fill_checkboxes(page, profile)
+    check_current_roles(page)
+    fill_missing_start_dates(page)
+    click_agree_popups(page, profile)
+
+
+CODE_PAGE = re.compile(r"verification code|confirm your identity|enter the code|one.?time (pass)?(code|password)|\botp\b|passcode|security code|we sent (you )?a code", re.I)
+SEND_CODE_BTN = re.compile(r"^\s*(get|send|request|email me)( a| the| my)? (one.?time (password|code|passcode)|code|otp|verification code|passcode)\s*$", re.I)
+CODE_INPUTS = ('input[autocomplete="one-time-code"], input[maxlength="1"], input[maxlength="4"], input[maxlength="6"], '
+               'input[maxlength="8"], input[inputmode="numeric"], input[name*="otp" i], input[id*="otp" i], '
+               'input[name*="code" i]:not([name*="zip" i]):not([name*="postal" i]), input[id*="passcode" i], input[placeholder*="code" i]')
+
+
+def is_code_page(page):
+    try:
+        if not CODE_PAGE.search(page.inner_text("body")[:5000]):
+            return False
+        boxes = page.locator(CODE_INPUTS)
+        return any(boxes.nth(i).is_visible() for i in range(min(boxes.count(), 10)))
+    except Exception:
+        return False
+
+
+def handle_code_page(page, profile):
+    """Gets the code from the inbox and enters it. Falls back to asking the person."""
+    import time
+    from codes import fetch_code
+    started = time.time() - 240  # the email was triggered a moment before this page appeared
+    code = fetch_code(started, profile.get("email"))
+    if not code:
+        pause(page, "Enter the verification code from your email in the browser, click Verify, then press Enter here.")
+        return
+    singles = page.locator('input[maxlength="1"]').filter(visible=True)
+    if singles.count() >= len(code):
+        for d, box in zip(code, singles.all()):
+            box.fill(d)
+    else:
+        box = page.locator(CODE_INPUTS).filter(visible=True).first
+        box.click()
+        page.keyboard.type(code, delay=80)
+    page.wait_for_timeout(800)
+    btn = find_button(page, r"^\s*(verify|confirm|submit|continue|next)")
+    if btn:
+        btn.click(timeout=8000)
+    print("  entered verification code")
+    page.wait_for_timeout(4000)
+
+
+CAPTCHA_JS = r"""() => [...document.querySelectorAll('iframe')].some(f =>
+   /hcaptcha\.com.*challenge|recaptcha\/(api2|enterprise)\/bframe|challenges\.cloudflare\.com/i.test(f.src || '')
+   && f.getBoundingClientRect().height > 100 && getComputedStyle(f).visibility !== 'hidden')"""
+
+
+def captcha_showing(page):
+    try:
+        return page.evaluate(CAPTCHA_JS)
+    except Exception:
+        return False
+
+
+EMBED_HOSTS = re.compile(r"icims\.com|taleo\.net|successfactors\.|jobvite\.com|greenhouse\.io/embed|myworkdayjobs\.com|"
+                         r"ultipro\.com|ukg\.net|paylocity\.com|adp\.com|smartrecruiters\.com", re.I)
+
+
+class FramePage:
+    """Lets the form code work inside an iframe: page-style calls go to the frame,
+    keyboard / file chooser / popups still go to the real tab."""
+    def __init__(self, page, frame):
+        self._page, self._frame = page, frame
+
+    def __getattr__(self, name):
+        if name in ("keyboard", "mouse", "expect_file_chooser", "on", "context", "wait_for_timeout", "bring_to_front"):
+            return getattr(self._page, name)
+        try:
+            return getattr(self._frame, name)
+        except AttributeError:
+            return getattr(self._page, name)
+
+
+def embedded_form(page):
+    """iCIMS (and some others) put the whole application inside an iframe. Returns that frame, or None.
+    (Loading the frame on its own doesn't work: iCIMS bounces it back to the outer page.)"""
+    best = None
+    for fr in page.frames:
+        if fr is page.main_frame or not EMBED_HOSTS.search(fr.url or ""):
+            continue
+        try:
+            el = fr.frame_element()
+            box = el.bounding_box()
+            if box and box["height"] > 150 and (best is None or box["height"] > best[1]):
+                best = (fr, box["height"])
+        except Exception:
+            pass
+    return best[0] if best else None
+
+
+def pick_country_code(page, country="United States"):
+    """Custom 'Phone Country Code' dropdowns (iCIMS style): open, search, click the country."""
+    try:
+        box = page.locator('#dropdown.dropdown-select, [role=combobox][aria-label*="Country Code" i]').first
+        if not box.count() or not box.is_visible():
+            return False
+        if re.search(re.escape(country), box.inner_text(), re.I):
+            return True
+        box.click(timeout=3000)
+        page.wait_for_timeout(500)
+        search = page.locator('#countryCode, input.dropdown-search').first
+        if search.count() and search.is_visible():
+            search.fill(country)
+            page.wait_for_timeout(500)
+        opt = page.locator('li[dropdown-result="US"]').first if country == "United States" else \
+              page.locator('li[role=option]').filter(has_text=re.compile(re.escape(country), re.I)).first
+        opt.click(timeout=3000)
+        page.wait_for_timeout(400)
+        ok = bool(re.search(re.escape(country), box.inner_text(), re.I))
+        print("  phone country code:", country if ok else "FAILED")
+        return ok
+    except Exception as e:
+        print("  country code error:", str(e)[:80])
+        return False
+
+
+def apply_generic(page, profile, auto_submit=False):
+    rules = rules_for(profile)
+    if not profile.get("full_name"):
+        profile["full_name"] = f"{profile.get('first_name', '')} {profile.get('last_name', '')}".strip()
+    visited = set()
+    done = set()  # file kinds already uploaded in this application
+    apply_clicks = 0
+    real = page
+    told = False
+    for _ in range(15):
+        page = real
+        wait_until_stable(page)
+        fr = embedded_form(real)
+        if fr is not None:
+            if not told:
+                print("  form is inside a frame, filling it there")
+                told = True
+            page = FramePage(real, fr)
+            wait_until_stable(page)
+        if captcha_showing(page):
+            ask_human("CAPTCHA on screen. Solve it in the browser (don't click anything else).")
+            page.wait_for_timeout(2000)
+        pick_country_code(page, profile.get("phone_country", "United States"))
+        for tel in page.locator('input[autocomplete="tel-national"], input[autocomplete="tel"], input[type="tel"], #phoneNumber').all():
+            try:
+                if tel.is_visible() and not tel.input_value() and profile.get("phone"):
+                    tel.fill(str(profile["phone"]))
+            except Exception:
+                pass
+        try:
+            if re.search(r"too many attempts|maximum number of attempts|try again (later|in \d+)", page.inner_text("body")[:3000], re.I):
+                print("  site says too many attempts, skipping for now")
+                return "retry_later"
+        except Exception:
+            pass
+        send = find_button(page, SEND_CODE_BTN.pattern)
+        if send is not None and "send_code" not in done:
+            fill_all(page, profile, rules, done)  # email box first
+            safe_click(page, send)
+            done.add("send_code")
+            print("  asked the site to email a code:", send.inner_text().strip())
+            page.wait_for_timeout(3000)
+        if is_code_page(page):
+            handle_code_page(page, profile)
+            continue
+        fill_all(page, profile, rules, done)
+        page.wait_for_timeout(1500)
+        fill_all(page, profile, rules, done)  # second pass catches fields revealed by the first
+
+        submit = find_button(page, r"^\s*submit")
+        nxt = find_button(page, r"^\s*(next( step)?|continue|save (and|&) continue|proceed|get started|start( application)?|apply|let.?s go|i acknowledge.*)")
+        if submit and not nxt:
+            if not auto_submit:
+                pause(page, "Review page. Check everything, then click Submit in the browser yourself.")
+                return "reviewed"
+            safe_click(page, submit)
+            page.wait_for_timeout(5000)
+            return "submitted"
+        if not nxt and apply_clicks < 2:
+            ap = find_button(page, r"^\s*apply( now| for this job)?") or next(
+                (l for l in page.get_by_role("link", name=re.compile(r"^\s*apply( now)?\s*$", re.I)).all() if l.is_visible()), None)
+            if ap:
+                apply_clicks += 1
+                print("  back on the job page, clicking Apply again")
+                ap.click(timeout=8000)
+                page.wait_for_timeout(4000)
+                continue
+        if not nxt:
+            # the page may still be switching steps (e.g. right after a code is accepted): wait and look again
+            def snap():
+                try:
+                    return page.url + form_signature(page)
+                except Exception:
+                    return None
+            before, moved = snap(), False
+            for _ in range(10):
+                page.wait_for_timeout(1500)
+                if snap() != before:
+                    moved = True
+                    break
+                nxt = find_button(page, r"^\s*(next( step)?|continue|save (and|&) continue|proceed|get started|start( application)?|let.?s go)")
+                if nxt:
+                    break
+            if moved:
+                print("  page changed, filling the new step")
+                continue
+        if not nxt:
+            pause(page, "Can't find a Next button. Fill what's left and get to the next step yourself.")
+            continue
+        handle_cookie_banner(page)
+        before = form_signature(page)
+        errs_before = error_count(page)
+        if not safe_click(page, nxt):
+            pause(page, "Couldn't click Next (something is covering it). Close any popup, DON'T click Next, then press Enter.")
+            continue
+        moved = False
+        for _ in range(12):  # give the next step up to ~12s to load
+            page.wait_for_timeout(1000)
+            sig = form_signature(page)
+            if sig != before and sig not in visited:
+                moved = True
+                break
+            if error_count(page) > errs_before:
+                break
+        visited.add(before)
+        if moved:
+            page.wait_for_timeout(1500)
+        else:
+            pause(page, "This page has required fields it couldn't fill (see the red messages).\n"
+                      "    Fill them in the browser, DON'T click Next, then press Enter and the script will.")
+    return "stuck"

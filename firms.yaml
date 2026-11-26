@@ -1,0 +1,33 @@
+search:
+  year: "2027"                      # must appear in title or description
+  title_any_of: "summer|intern"
+  locations: []                     # e.g. ["New York", "NJ"]. Empty = anywhere
+  date_posted: "week"               # LinkedIn window: day | week | month
+  linkedin_location: "United States"
+  max_per_query: 100
+  # LinkedIn searches via Apify (needs APIFY_TOKEN)
+  search_queries:
+    - "2027 summer analyst investment banking"
+    - "2027 summer analyst sales and trading"
+    - "2027 summer analyst private equity"
+    - "2027 summer intern private credit"
+    - "2027 summer analyst asset management"
+    - "2027 summer analyst equity research"
+    - "2027 corporate development intern"
+    - "2027 summer analyst corporate banking"
+    - "2027 summer analyst risk management"
+    - "2027 finance summer intern FP&A treasury"
+  # Typed into each Workday firm's search box below
+  queries: ["summer analyst", "2027 intern"]
+
+# Optional: firms to check directly every run (catches postings before aggregators do).
+# Paste each firm's careers URL.
+firms:
+  # - name: Example Bank
+  #   workday: https://EXAMPLE.wd5.myworkdayjobs.com/en-US/External
+  # - name: Example Fund
+  #   greenhouse: exampletoken      # from boards.greenhouse.io/<token>
+  # - name: Example Firm
+  #   lever: examplecompany         # from jobs.lever.co/<company>
+  # - name: Example PE Firm
+  #   careers_page: https://example.com/careers   # any other site, read by Firecrawl (needs FIRECRAWL_API_KEY)

@@ -1,0 +1,73 @@
+# Copy to profile.yaml and fill in. Never commit/share profile.yaml.
+first_name: ""
+last_name: ""
+email: ""            # the email every Workday account gets created with
+phone: ""
+address1: ""
+city: ""
+county: ""                 # some forms ask for county
+state: "New Jersey"
+postal_code: ""
+country: "United States of America"
+school: ""
+major: ""
+degree: "Bachelor"
+resume_path: "resume.pdf"
+
+# true = script ticks the "I certify / I agree" boxes. She's the one certifying, so she decides.
+accept_terms: true
+
+# Standard questions. First regex match wins; answer = text inside the option to pick.
+# Order matters: keep sponsorship above authorized.
+# LinkedIn "Share your profile with the job poster?" popup: true = share (On), false = don't share (Off)
+linkedin_url: ""              # e.g. https://www.linkedin.com/in/yourname (for "LinkedIn profile" boxes)
+phone_country: "United States"
+linkedin_share_profile: true
+
+# ---- Education / application extras ----
+grad_year: 2028                 # spring you graduate (undergrad)
+grad_month: "May"                # month you graduate
+gpa: ""                         # e.g. "3.6"  (picks the matching GPA range on forms)
+major_gpa: ""                   # leave blank to reuse gpa
+relocate: "Yes"
+transcript_path: ""             # e.g. "transcript.pdf" (put the file in this folder)
+cover_letter_path: ""
+
+# Free-text boxes (first match wins)
+text_answers:
+  - match: "relocation preferences"
+    answer: "Open to relocation"
+  - match: "expected (base )?(pay|salary|compensation)|salary expectation|desired (pay|salary)"
+    answer: "Open to the program's standard compensation"
+
+answers:
+  # Background check / conduct questions. Both of you: no record of any kind.
+  - match: "convicted|conviction|pretrial diversion|criminal|felony|misdemeanor|pleaded (guilty|no contest)|arrested|charged with|pending charges|academic (dishonesty|misconduct|integrity)|disciplinary|expelled|suspended from|terminated|fired|dismissed from"
+    answer: "No"
+  - match: "sponsorship|visa"
+    answer: "No"
+  - match: "authori[sz]ed to work"
+    answer: "Yes"
+  - match: "previously (worked|been employed)|former (employee|worker)|currently employed by"
+    answer: "No"
+  - match: "18 years"
+    answer: "Yes"
+  - match: "relative|family member"
+    answer: "No"
+  - match: "non-?compete|restrictive covenant"
+    answer: "No"
+  - match: "how did you hear"
+    answer: "LinkedIn"
+  # Disability self-ID. Neither of you has one.
+  - match: "disabilit"
+    answer: "do not have a disability"
+  # Voluntary self-ID. Her call, edit to whatever she wants. Option wording varies by bank.
+  - match: "gender"
+    answer: "not wish"
+  - match: "hispanic|latino"
+    answer: "not wish"
+  - match: "race|ethnic"
+    answer: "not wish"
+  - match: "veteran"
+    answer: "not wish"
+

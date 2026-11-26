@@ -130,9 +130,12 @@ Open it with `open tracker.csv`. Every job is one row, and the **status** column
 |---|---|
 | new | Not tried yet. `apply.py` picks these up |
 | reviewed | Got to the review page. She decides whether to submit |
+| submitted? | Workday: the review page was gone after the pause, so she probably clicked Submit. Check the firm's site |
 | submitted | Submitted (only with --auto-submit) |
+| check | Workday: clicked Submit but saw no confirmation (only with --auto-submit). Check the firm's site |
 | manual | LinkedIn Easy Apply. Do it by hand |
 | retry_later | Site blocked it for now (e.g. too many code attempts). Run with --retry later |
+| stuck | Ran out of steps before reaching a review page. run.log says where |
 | skipped / error | Skipped, or something broke. The notes column says why |
 
 To redo a job, change its status back to `new` and save.

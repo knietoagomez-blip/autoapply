@@ -147,7 +147,7 @@ td .t a:hover{text-decoration:underline}
 .p-review{background:var(--warn-soft);color:var(--warn);border-color:color-mix(in srgb,var(--warn) 25%,transparent)}
 .p-ineligible{background:var(--grey-soft);color:var(--grey);border-color:var(--line)}
 .p-new{background:var(--info-soft);color:var(--info);border-color:color-mix(in srgb,var(--info) 25%,transparent)}
-.p-reviewed,.p-manual,.p-retry_later{background:var(--warn-soft);color:var(--warn);border-color:color-mix(in srgb,var(--warn) 25%,transparent)}
+.p-reviewed,.p-manual,.p-retry_later,.p-check,.p-submitted\?{background:var(--warn-soft);color:var(--warn);border-color:color-mix(in srgb,var(--warn) 25%,transparent)}
 .p-submitted{background:var(--ok-soft);color:var(--ok);border-color:color-mix(in srgb,var(--ok) 25%,transparent)}
 .p-error{background:var(--bad-soft);color:var(--bad);border-color:color-mix(in srgb,var(--bad) 25%,transparent)}
 .p-skipped{background:var(--grey-soft);color:var(--grey);border-color:var(--line)}
@@ -314,8 +314,8 @@ const P={
 const ic=(k,st="")=>`<svg class="i" viewBox="0 0 24 24" aria-hidden="true" style="${st}">${P[k]}</svg>`;
 
 /* ---------- statuses ---------- */
-const ST={new:"To apply",reviewed:"At review",submitted:"Submitted",manual:"Do by hand",retry_later:"Retry later",error:"Error",skipped:"Skipped"};
-const ATTN=["manual","retry_later","error"];
+const ST={new:"To apply",reviewed:"At review",submitted:"Submitted","submitted?":"Probably submitted",check:"Check if sent",manual:"Do by hand",retry_later:"Retry later",error:"Error",skipped:"Skipped"};
+const ATTN=["submitted?","check","manual","retry_later","error"];
 const TABS=[["all","All"],["new","To apply"],["reviewed","At review"],["submitted","Submitted"],["attn","Needs a hand"],["skipped","Skipped"]];
 /* Only when the profile has require_approval: two more statuses, and "new" without approval shows as review. */
 const GATED_ST={review:"Needs review",ineligible:"Ineligible"};
@@ -323,7 +323,7 @@ const stAll=()=>S.approval?{...ST,...GATED_ST}:ST;
 const tabs=()=>S.approval?[TABS[0],["review","Needs review"],...TABS.slice(1),["ineligible","Ineligible"]]:TABS;
 const view=r=>S.approval&&r.status==="new"&&!r.approved_at?"review":r.status;
 const canApply=r=>!S.approval||!!r.can_apply;
-const applyBlocked=r=>r.status==="submitted"||!canApply(r);
+const applyBlocked=r=>SENT.includes(r.status)||!canApply(r);
 const queued=s=>S.rows.filter(r=>r.status===s&&canApply(r)).length;
 const cnt=k=>k==="all"?S.rows.length:k==="attn"?ATTN.reduce((a,s)=>a+(S.counts[s]||0),0):(S.counts[k]||0);
 const inTab=(r,k)=>k==="all"||view(r)===k||(k==="attn"&&ATTN.includes(r.status));
@@ -478,7 +478,7 @@ function table(list,{full,select}){
   if(!list.length)return `<div class="empty">${S.rows.length?"No jobs match.":"No jobs yet. Press Find jobs."}</div>`;
   return `<div class="tablebox"><table><thead><tr>${select?`<th style="width:36px"><input type="checkbox" id="all" aria-label="Select all shown"></th>`:""}
    <th>Role / firm</th>${full?"<th>Desk</th>":""}<th>Status</th>${full?"<th>Posted</th>":""}<th>Found</th>${full?"<th>Notes</th>":""}<th style="width:40px"></th></tr></thead><tbody>
-  ${list.map(r=>`<tr>${select?`<td><input type="checkbox" data-u="${esc(r.url)}" ${S.selected.has(r.url)?"checked":""} ${(S.approval?SENT.includes(r.status):r.status==="submitted")?"disabled":""} aria-label="Select ${esc(r.firm)}"></td>`:""}
+  ${list.map(r=>`<tr>${select?`<td><input type="checkbox" data-u="${esc(r.url)}" ${S.selected.has(r.url)?"checked":""} ${SENT.includes(r.status)?"disabled":""} aria-label="Select ${esc(r.firm)}"></td>`:""}
    <td><div class="t"><a href="${esc(r.url)}" target="_blank" rel="noopener">${esc(r.title||"(no title)")}</a></div><div class="s">${esc([r.firm,r.location].filter(Boolean).join(" · "))}</div>${whyLine(r)}</td>
    ${full?`<td class="desk">${esc(r.desk)}</td>`:""}<td>${pill(view(r))}</td>${full?`<td class="date">${esc(fmtDate(r.posted))}</td>`:""}<td class="date">${esc(fmtDate(r.found))}</td>
    ${full?`<td class="s notes">${esc(r.notes)}</td>`:""}<td>${rowMenu(r)}</td></tr>`).join("")}

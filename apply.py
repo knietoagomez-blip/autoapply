@@ -32,6 +32,7 @@ from playwright.sync_api import sync_playwright
 
 import answers
 import approval
+import dedupe
 from csvstore import TrackerError
 from tracker import load_rows, save_rows
 from generic import apply_generic, handle_cookie_banner
@@ -45,11 +46,16 @@ def is_linkedin(u):
     return host == "linkedin.com" or host.endswith(".linkedin.com")
 
 
-STATUSES = ("new", "reviewed", "submitted", "manual", "skipped", "error", "retry_later")
+STATUSES = ("new", "reviewed", "submitted", "submitted?", "check", "manual", "skipped", "error", "retry_later",
+            "review", "ineligible")
+# "submitted?" = she pressed Submit herself on the review page, "check" = Submit clicked but no confirmation
+# seen. Both are possibly sent: no run picks them up again (batch takes new, --retry takes retry_later).
+MAPPED_RESULTS = {"stuck": "error:stuck after 15 steps"}
 
 
 def set_result(job, result):
     """Flows return 'status' or 'status:note'. Anything that isn't a tracker status becomes error."""
+    result = MAPPED_RESULTS.get(str(result), result)
     status, _, note = str(result).partition(":")
     if status not in STATUSES:
         status, note = "error", note or f"flow ended as '{result}'"
@@ -65,6 +71,15 @@ def same_posting(rows, job):
         return None
     return next((r for r in rows if r is not job and r["status"] in ("reviewed", "submitted")
                  and (r["firm"].strip().lower(), r["title"].strip().lower()) == key), None)
+
+
+def dedupe_on(gated):
+    """search: dedupe: true in this person's firms.yaml. If it can't be read, on only when approval is on."""
+    try:
+        cfg = yaml.safe_load(paths.ACTIVE.firms.read_text(encoding="utf-8")) if paths.ACTIVE.firms.exists() else {}
+        return bool(((cfg or {}).get("search") or {}).get("dedupe"))
+    except (OSError, yaml.YAMLError, AttributeError):
+        return gated
 
 
 def is_workday(u):
@@ -262,14 +277,17 @@ def main():
               else "Nothing to apply to. Run find_jobs.py first.")
         return
 
-    def save(job):
+    dedupe_mode = dedupe_on(gated)
+
+    def save(job, also=()):
         if not gated:
             save_rows(rows)
             return
         disk = load_rows()  # write only this job's result, so other edits made during the run survive
         target = next((r for r in disk if r["url"] == job["url"]), None)
         if target is not None:
-            target["status"], target["notes"] = job["status"], job["notes"]
+            for k in ("status", "notes", *also):
+                target[k] = job.get(k, "")
             save_rows(disk)
 
     with sync_playwright() as p:
@@ -295,12 +313,33 @@ def main():
                     print(f"Not applying ({why}): {job['url']}")
                     continue
             print(f"\n== {job['firm']} | {job['title']} | {job['location']}\n   {job['url']}")
-            twin = same_posting(rows, job)
+            if dedupe_mode:
+                kind, twin = dedupe.already_handled(job, rows)
+                if kind == "same":
+                    print(f"  this job is already '{twin['status']}' at {twin['url']}, skipping")
+                    job["status"] = "skipped"
+                    job["notes"] = (job["notes"] + f" | same job as {twin['url']}").strip(" |")
+                    save(job)
+                    print("  ->", job["status"])
+                    continue
+                if kind == "possible":
+                    print(f"  same firm and title already '{twin['status']}' for {twin['location']} ({twin['url']})")
+                    note = f"possible duplicate of {twin['url']}"
+                    job["possible_duplicate_of"] = twin["url"]
+                    job["notes"] = (job["notes"] + " | " + note).strip(" |")
+                    if gated:  # a person decides: back to review, approval taken back
+                        job["status"], job["approved_at"] = "review", ""
+                    else:
+                        job["status"] = "skipped"
+                    save(job, also=("approved_at", "possible_duplicate_of"))
+                    print("  ->", job["status"])
+                    continue
+            twin = None if dedupe_mode else same_posting(rows, job)
             if twin and not a.url:
                 print(f"  same posting already at '{twin['status']}' for {twin['location']}, skipping this location")
                 job["status"] = "skipped"
                 job["notes"] = (job["notes"] + f" | duplicate of {twin['location']} ({twin['url']})").strip(" |")
-                save_rows(rows)
+                save(job)
                 print("  ->", job["status"])
                 continue
             if not a.yes:

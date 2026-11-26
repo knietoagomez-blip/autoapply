@@ -35,8 +35,13 @@ ROOT = Path(__file__).resolve().parent
 PROFILES = ROOT / "profiles"
 PAGE = ROOT / "webapp" / "index.html"
 ROOT_NAME = "_root"  # stands for the old single-person layout (files in the repo root)
-STATUSES = ["new", "reviewed", "submitted", "manual", "skipped", "error", "retry_later"]
+STATUSES = ["new", "reviewed", "submitted", "submitted?", "check", "manual", "skipped", "error", "retry_later"]
 GATED_STATUSES = ["review", "ineligible"]  # only used when require_approval is on
+
+
+def offered(gated):
+    """Statuses a row may be set to / counted under for this person."""
+    return STATUSES + (GATED_STATUSES if gated else [])
 SECRET_KEYS = ["EMAIL_APP_PASSWORD", "EMAIL_ADDRESS", "EMAIL_IMAP_HOST", "WORKDAY_PASSWORD",
                "APIFY_TOKEN", "FIRECRAWL_API_KEY"]
 TOKEN = secrets.token_urlsafe(24)  # the page gets it; other websites can't, so they can't drive the app
@@ -234,7 +239,7 @@ class Run:
             self.job = m.group(1)
             self._clear_pause()
             self.emit("job", {"job": self.job})
-        m = re.match(r"-> (\w+)", s)
+        m = re.match(r"-> ([\w?]+)", s)
         if m:
             self.results.append({"job": self.job, "status": m.group(1)})
             self.emit("result", {"job": self.job, "status": m.group(1)})
@@ -358,7 +363,7 @@ def needs_approval(name):
 def tracker(name):
     rows = load_rows(tracker_file(name))
     gated = needs_approval(name)
-    counts = {s: 0 for s in STATUSES + (GATED_STATUSES if gated else [])}
+    counts = {s: 0 for s in offered(gated)}
     for r in rows:
         status = r["status"]
         if gated:
@@ -393,7 +398,7 @@ def change_many(name, urls, action):
 
 def set_status(name, url, status, note=None):
     gated = needs_approval(name)
-    if status not in STATUSES + (GATED_STATUSES if gated else []):
+    if status not in offered(gated):
         raise ValueError("Unknown status")
     if gated and status == "new":
         raise ValueError("This profile requires approval. Use Approve to put a job in To apply.")

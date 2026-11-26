@@ -16,7 +16,7 @@ import dedupe
 import eligibility
 
 REPO = Path(__file__).resolve().parent
-BASE = "db168a8"
+BASE = "eca0917"
 SHARED = yaml.safe_load((REPO / "firms.yaml").read_text())["search"]
 
 ELIGIBILITY = {"graduation": "2028-05", "internship_years": [2027], "fulltime_start_from": "2028-06"}

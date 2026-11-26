@@ -17,7 +17,7 @@ import generic
 import workday
 
 REPO = Path(__file__).resolve().parent
-BASE = "db168a8"
+BASE = "eca0917"
 
 RULES = [  # made-up answers, shaped like a real profile.yaml
     {"match": r"preferred name", "answer": "No"},

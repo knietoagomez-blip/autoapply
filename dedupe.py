@@ -110,3 +110,33 @@ def same_job_rows(rows, url):
     """Every row that is this URL's job for certain, however its URL is written."""
     wanted, req = canonical_url(url), requisition(url)
     return [r for r in rows if canonical_url(r.get("url")) == wanted or (req and requisition(r.get("url")) == req)]
+
+
+# statuses that mean a job got to the review page or further (apply.py's duplicate check at run time)
+HANDLED = ("reviewed", "submitted", "submitted?", "check")
+
+
+def already_handled(job, rows):
+    """At run time, before applying: ('same' | 'possible', the other row) or (None, None).
+    same      another row is this job for certain (cleaned URL or requisition ID) and is in HANDLED
+    possible  another HANDLED row has the same employer and title (a multi-location posting is often one
+              requisition). Different requisition IDs from one system are never a match. Once a person
+              re-approves this row, the same other row doesn't flag it again (possible_duplicate_of)."""
+    others = [r for r in rows if r is not job and r.get("url") != job.get("url") and r.get("status") in HANDLED]
+    for r in same_job_rows(others, job.get("url")):
+        return "same", r
+    firm, title = employer(job.get("firm")), _plain(job.get("title"))
+    if not firm or not title:
+        return None, None
+    req = requisition(job.get("url"))
+    cleared = (job.get("possible_duplicate_of") or "").strip()
+    for r in others:
+        if employer(r.get("firm")) != firm or _plain(r.get("title")) != title:
+            continue
+        other = requisition(r.get("url"))
+        if req and other and req[0] == other[0]:
+            continue  # one system, two requisition IDs: two jobs
+        if cleared and r.get("url") == cleared:
+            continue
+        return "possible", r
+    return None, None

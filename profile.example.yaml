@@ -10,8 +10,10 @@ state: "New Jersey"
 postal_code: ""
 country: "United States of America"
 school: ""
+school_start: ""           # year you started college, e.g. 2024
 major: ""
 degree: "Bachelor"
+degree_full: ""            # full degree name for degree lists, e.g. "Bachelor of Science"
 resume_path: "resume.pdf"
 
 # true = script ticks the "I certify / I agree" boxes. She's the one certifying, so she decides.
@@ -23,6 +25,23 @@ accept_terms: true
 linkedin_url: ""              # e.g. https://www.linkedin.com/in/yourname (for "LinkedIn profile" boxes)
 phone_country: "United States"
 linkedin_share_profile: true
+
+# Languages. level: highest = tick "I am fluent" and pick the top proficiency offered
+languages:
+  - {language: "", level: highest}
+
+# true = delete autofilled work entries that aren't listed under "experience" below
+remove_unlisted_experience: false
+
+# Work history. On Workday the script corrects the dates of entries that match by title and company.
+experience:
+  - title: ""
+    company: ""
+    location: ""
+    from: ""               # MM/YYYY
+    to: ""                 # MM/YYYY, leave blank if current
+    current: false         # true = "I currently work here"
+    description: ""        # Role Description text, blank = leave that box empty
 
 # ---- Education / application extras ----
 grad_year: 2028                 # spring you graduate (undergrad)

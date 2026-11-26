@@ -4,7 +4,7 @@ import re
 from pathlib import Path
 import paths
 
-from workday import ask_human, answer_for, rules_for, fill_radios
+from workday import ask_human, answer_for, rules_for, fill_radios, best_option
 
 LABEL_JS = """el => {
   const t = x => (x || '').trim();
@@ -242,14 +242,15 @@ def pick_option(opts, ans):
         num = float(ans)
     except ValueError:
         num = None
-    for value, text in opts[1:] if len(opts) > 1 else opts:
-        if num is not None:
-            nums = [float(x) for x in re.findall(r"\d+\.\d+|\d+", text)]
-            if len(nums) == 2 and nums[0] <= num <= nums[1]:
-                return value
-            if len(nums) == 1 and re.search(r"above|\+|or (higher|more)", text, re.I) and num >= nums[0]:
-                return value
-        elif norm(ans) in norm(text):
+    usable = opts[1:] if len(opts) > 1 else opts
+    if num is None:
+        k = best_option([norm(text) for _, text in usable], norm(ans))  # whole words: "male" never hits "female"
+        return None if k is None else usable[k][0]
+    for value, text in usable:
+        nums = [float(x) for x in re.findall(r"\d+\.\d+|\d+", text)]
+        if len(nums) == 2 and nums[0] <= num <= nums[1]:
+            return value
+        if len(nums) == 1 and re.search(r"above|\+|or (higher|more)", text, re.I) and num >= nums[0]:
             return value
     return None
 

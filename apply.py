@@ -30,6 +30,8 @@ paths.ACTIVE.load_secrets()
 print(f"Profile: {paths.ACTIVE.label()}")
 from playwright.sync_api import sync_playwright
 
+import approval
+from csvstore import TrackerError
 from tracker import load_rows, save_rows
 from generic import apply_generic, handle_cookie_banner
 from workday import apply_workday, ask_human
@@ -227,8 +229,21 @@ def main():
                          "Pass full links that start with https://. (Leave out notes like '# retries ...'.)")
     paths.ACTIVE.lock()
     profile = paths.ACTIVE.load_profile()
+    try:
+        gated = approval.required(profile)
+    except ValueError as e:
+        raise SystemExit(str(e))
+    if gated and a.auto_submit:
+        raise SystemExit("require_approval is on for this profile, so --auto-submit is not allowed.")
     rows = load_rows()
-    if a.url:
+    mode = "url" if a.url else "retry" if a.retry else "batch"
+    if gated:  # --yes only skips the y/s/q question; it never counts as approval
+        jobs, refused = approval.select(rows, mode, a.url or None)
+        for u, why in refused:
+            print(f"Not applying ({why}): {u}")
+        if not a.url:
+            jobs = jobs[: a.limit]
+    elif a.url:
         jobs = []
         for u in a.url:
             job = next((r for r in rows if r["url"] == u), None)
@@ -241,8 +256,19 @@ def main():
         want = "retry_later" if a.retry else "new"
         jobs = [r for r in rows if r["status"] == want][: a.limit]
     if not jobs:
-        print("Nothing to apply to. Run find_jobs.py first.")
+        print("Nothing approved to apply to. Approve jobs in the web app (python web.py)." if gated
+              else "Nothing to apply to. Run find_jobs.py first.")
         return
+
+    def save(job):
+        if not gated:
+            save_rows(rows)
+            return
+        disk = load_rows()  # write only this job's result, so other edits made during the run survive
+        target = next((r for r in disk if r["url"] == job["url"]), None)
+        if target is not None:
+            target["status"], target["notes"] = job["status"], job["notes"]
+            save_rows(disk)
 
     with sync_playwright() as p:
         ctx = p.chromium.launch_persistent_context(
@@ -261,6 +287,11 @@ def main():
         for pg in ctx.pages:
             pg.on("dialog", _on_dialog)
         for job in jobs:
+            if gated:  # check again right before each job, against the file as it is now
+                why = approval.refusal(load_rows(), job["url"], mode)
+                if why:
+                    print(f"Not applying ({why}): {job['url']}")
+                    continue
             print(f"\n== {job['firm']} | {job['title']} | {job['location']}\n   {job['url']}")
             twin = same_posting(rows, job)
             if twin and not a.url:
@@ -276,7 +307,7 @@ def main():
                     break
                 if c != "y":
                     job["status"] = "skipped"
-                    save_rows(rows)
+                    save(job)
                     continue
             try:
                 url, work = job["url"], page
@@ -284,7 +315,7 @@ def main():
                     page.goto(url)
                     input("LinkedIn Easy Apply. Do it in the browser if she wants it, then press Enter... ")
                     job["status"] = "manual"
-                    save_rows(rows)
+                    save(job)
                     continue
                 profile["_job_text"] = ""
                 if is_linkedin(url):
@@ -293,7 +324,7 @@ def main():
                     if work is None:
                         job["status"] = "skipped"
                         job["notes"] = "posting closed on LinkedIn" if url == "closed" else "skipped at LinkedIn step"
-                        save_rows(rows)
+                        save(job)
                         continue
                     job["notes"] = (job["notes"] + " " + url).strip()
                 if not is_workday(url):
@@ -313,7 +344,7 @@ def main():
                 print("  error:", e)
                 job["status"], job["notes"] = "error", str(e)[:200]
             print("  ->", job["status"])
-            save_rows(rows)
+            save(job)
             for extra in ctx.pages[1:]:
                 extra.close()
             page = ctx.pages[0]
@@ -321,4 +352,8 @@ def main():
 
 
 if __name__ == "__main__":
-    main()
+    try:
+        main()
+    except TrackerError as e:
+        print(f"\nTracker problem: {e}")  # printed, not raised, so it also lands in run.log and the web log
+        sys.exit(1)

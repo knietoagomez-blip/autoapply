@@ -144,6 +144,8 @@ td .t a:hover{text-decoration:underline}
 .desk{font-family:var(--f-mono);font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:.06em}
 .date{color:var(--muted);font-variant-numeric:tabular-nums;white-space:nowrap}
 .pill{display:inline-block;font-size:12.5px;padding:3px 11px;border-radius:7px;white-space:nowrap;border:1px solid transparent}
+.p-review{background:var(--warn-soft);color:var(--warn);border-color:color-mix(in srgb,var(--warn) 25%,transparent)}
+.p-ineligible{background:var(--grey-soft);color:var(--grey);border-color:var(--line)}
 .p-new{background:var(--info-soft);color:var(--info);border-color:color-mix(in srgb,var(--info) 25%,transparent)}
 .p-reviewed,.p-manual,.p-retry_later{background:var(--warn-soft);color:var(--warn);border-color:color-mix(in srgb,var(--warn) 25%,transparent)}
 .p-submitted{background:var(--ok-soft);color:var(--ok);border-color:color-mix(in srgb,var(--ok) 25%,transparent)}
@@ -272,7 +274,7 @@ textarea.yaml{width:100%;min-height:560px;font-family:var(--f-mono);font-size:12
 const TOKEN="__TOKEN__";
 const COLORS=["#c0503f","#5b6f8f","#7d5a86","#4f7a5a","#a0703a","#8a4a5e"];
 const S={people:[],person:localGet("person"),screen:"overview",filter:"all",sort:"found",q:"",selected:new Set(),
-  rows:[],counts:{},profile:null,ptab:"basics",run:null,log:[],es:null,draft:null,test:null};
+  rows:[],counts:{},approval:false,trackerError:"",profile:null,ptab:"basics",run:null,log:[],es:null,draft:null,test:null};
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 function localGet(k){try{return localStorage.getItem("aa_"+k)}catch(e){return null}}
@@ -315,26 +317,39 @@ const ic=(k,st="")=>`<svg class="i" viewBox="0 0 24 24" aria-hidden="true" style
 const ST={new:"To apply",reviewed:"At review",submitted:"Submitted",manual:"Do by hand",retry_later:"Retry later",error:"Error",skipped:"Skipped"};
 const ATTN=["manual","retry_later","error"];
 const TABS=[["all","All"],["new","To apply"],["reviewed","At review"],["submitted","Submitted"],["attn","Needs a hand"],["skipped","Skipped"]];
+/* Only when the profile has require_approval: two more statuses, and "new" without approval shows as review. */
+const GATED_ST={review:"Needs review",ineligible:"Ineligible"};
+const stAll=()=>S.approval?{...ST,...GATED_ST}:ST;
+const tabs=()=>S.approval?[TABS[0],["review","Needs review"],...TABS.slice(1),["ineligible","Ineligible"]]:TABS;
+const view=r=>S.approval&&r.status==="new"&&!r.approved_at?"review":r.status;
+const canApply=r=>!S.approval||!!r.can_apply;
+const applyBlocked=r=>r.status==="submitted"||!canApply(r);
+const queued=s=>S.rows.filter(r=>r.status===s&&canApply(r)).length;
 const cnt=k=>k==="all"?S.rows.length:k==="attn"?ATTN.reduce((a,s)=>a+(S.counts[s]||0),0):(S.counts[k]||0);
-const inTab=(r,k)=>k==="all"||r.status===k||(k==="attn"&&ATTN.includes(r.status));
-const pill=s=>`<span class="pill p-${esc(s)}">${esc(ST[s]||s)}</span>`;
+const inTab=(r,k)=>k==="all"||view(r)===k||(k==="attn"&&ATTN.includes(r.status));
+const pill=s=>`<span class="pill p-${esc(s)}">${esc(stAll()[s]||s)}</span>`;
 const MON=["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
 function fmtDate(s){const m=/^(\d{4})-(\d{2})-(\d{2})/.exec(s||"");return m?`${MON[+m[2]-1]} ${+m[3]}, ${m[1]}`:(s||"")}
 function daysAgo(s){const m=/^(\d{4})-(\d{2})-(\d{2})/.exec(s||"");if(!m)return 1e9;return (Date.now()-new Date(+m[1],+m[2]-1,+m[3]))/864e5}
 const deskRank=d=>({front:0,middle:1}[(d||"").toLowerCase()]??2);
 /* Best new jobs first: front office, then most recently found. */
-const bestNew=()=>S.rows.filter(r=>r.status==="new").sort((a,b)=>deskRank(a.desk)-deskRank(b.desk)||(b.found||"").localeCompare(a.found||""));
+const bestNew=()=>S.rows.filter(r=>r.status==="new"&&canApply(r)).sort((a,b)=>deskRank(a.desk)-deskRank(b.desk)||(b.found||"").localeCompare(a.found||""));
 
 /* ---------- loading ---------- */
 async function loadPeople(){
   try{const j=await api("/api/people");S.people=j.people;}catch(e){toast(e.message,true);return}
   if(!S.people.find(p=>p.name===S.person))S.person=S.people[0]?.name||null;
   renderSide();
+  const problem=me()?.tracker_error||"";
+  if(problem!==S.trackerError){await loadTracker().catch(()=>{});if(!menuOpen())render()}  // appears, changes or gets fixed
 }
-async function loadTracker(){if(!S.person)return;const j=await api("/api/tracker");S.rows=j.rows;S.counts=j.counts}
+const setTracker=j=>{S.rows=j.rows;S.counts=j.counts;S.approval=!!j.approval};
+async function loadTracker(){if(!S.person)return;
+  try{setTracker(await api("/api/tracker"));S.trackerError=""}
+  catch(e){S.rows=[];S.counts={};S.selected.clear();S.trackerError=e.message}}
 async function loadProfile(){if(!S.person)return;S.profile=await api("/api/profile");S.draft=null}
 async function switchPerson(n){
-  S.person=n;localSet("person",n);S.selected.clear();S.profile=null;S.test=null;
+  S.person=n;localSet("person",n);S.selected.clear();S.approval=false;S.profile=null;S.test=null;
   await Promise.all([loadTracker(),loadProfile()]).catch(e=>toast(e.message,true));
   connect();render();
 }
@@ -443,7 +458,7 @@ document.addEventListener("keydown",e=>{if((e.metaKey||e.ctrlKey)&&e.key.toLower
 function sortRows(list){
   const by={found:(a,b)=>(b.found||"").localeCompare(a.found||"")||(b.posted||"").localeCompare(a.posted||""),
     firm:(a,b)=>(a.firm||"").localeCompare(b.firm||""),
-    status:(a,b)=>Object.keys(ST).indexOf(a.status)-Object.keys(ST).indexOf(b.status),
+    status:(a,b)=>Object.keys(stAll()).indexOf(view(a))-Object.keys(stAll()).indexOf(view(b)),
     desk:(a,b)=>deskRank(a.desk)-deskRank(b.desk)}[S.sort]||(()=>0);
   return [...list].sort(by);
 }
@@ -451,18 +466,19 @@ function rowMenu(r){
   const busy=running();
   return `<details class="more"><summary aria-label="More for ${esc(r.firm)}">${ic("dots")}</summary><div class="menu">
     <a href="${esc(r.url)}" target="_blank" rel="noopener">Open posting ${ic("ext","width:15px;height:15px")}</a>
-    <button data-one="${esc(r.url)}" ${busy||r.status==="submitted"?"disabled":""}>Apply to this one ${ic("arrow","width:15px;height:15px")}</button><hr>
+    ${S.approval?`<button data-approve="${esc(r.url)}" ${busy||SENT.includes(r.status)||r.status==="ineligible"||(r.status==="new"&&r.approved_at)?"disabled":""}>Approve ${ic("check","width:15px;height:15px")}</button>`:""}
+    <button data-one="${esc(r.url)}" ${busy||applyBlocked(r)?"disabled":""}>Apply to this one ${ic("arrow","width:15px;height:15px")}</button><hr>
     <div class="s" style="padding:4px 10px">Set status${busy?" (after the run)":""}</div>
-    ${Object.entries(ST).map(([k,l])=>`<button data-st="${esc(r.url)}" data-v="${k}" ${busy?"disabled":""} class="${r.status===k?"cur":""}">${l}${r.status===k?ic("check","width:15px;height:15px"):""}</button>`).join("")}
+    ${Object.entries(stAll()).filter(([k])=>!(S.approval&&k==="new")).map(([k,l])=>`<button data-st="${esc(r.url)}" data-v="${k}" ${busy?"disabled":""} class="${view(r)===k?"cur":""}">${l}${view(r)===k?ic("check","width:15px;height:15px"):""}</button>`).join("")}
   </div></details>`;
 }
 function table(list,{full,select}){
   if(!list.length)return `<div class="empty">${S.rows.length?"No jobs match.":"No jobs yet. Press Find jobs."}</div>`;
   return `<div class="tablebox"><table><thead><tr>${select?`<th style="width:36px"><input type="checkbox" id="all" aria-label="Select all shown"></th>`:""}
    <th>Role / firm</th>${full?"<th>Desk</th>":""}<th>Status</th>${full?"<th>Posted</th>":""}<th>Found</th>${full?"<th>Notes</th>":""}<th style="width:40px"></th></tr></thead><tbody>
-  ${list.map(r=>`<tr>${select?`<td><input type="checkbox" data-u="${esc(r.url)}" ${S.selected.has(r.url)?"checked":""} ${r.status==="submitted"?"disabled":""} aria-label="Select ${esc(r.firm)}"></td>`:""}
+  ${list.map(r=>`<tr>${select?`<td><input type="checkbox" data-u="${esc(r.url)}" ${S.selected.has(r.url)?"checked":""} ${(S.approval?SENT.includes(r.status):r.status==="submitted")?"disabled":""} aria-label="Select ${esc(r.firm)}"></td>`:""}
    <td><div class="t"><a href="${esc(r.url)}" target="_blank" rel="noopener">${esc(r.title||"(no title)")}</a></div><div class="s">${esc([r.firm,r.location].filter(Boolean).join(" · "))}</div></td>
-   ${full?`<td class="desk">${esc(r.desk)}</td>`:""}<td>${pill(r.status)}</td>${full?`<td class="date">${esc(fmtDate(r.posted))}</td>`:""}<td class="date">${esc(fmtDate(r.found))}</td>
+   ${full?`<td class="desk">${esc(r.desk)}</td>`:""}<td>${pill(view(r))}</td>${full?`<td class="date">${esc(fmtDate(r.posted))}</td>`:""}<td class="date">${esc(fmtDate(r.found))}</td>
    ${full?`<td class="s notes">${esc(r.notes)}</td>`:""}<td>${rowMenu(r)}</td></tr>`).join("")}
   </tbody></table></div>`;
 }
@@ -470,21 +486,37 @@ function bindTable(){
   document.querySelectorAll("[data-u]").forEach(c=>c.onchange=()=>{c.checked?S.selected.add(c.dataset.u):S.selected.delete(c.dataset.u);render()});
   const all=$("#all");if(all)all.onchange=e=>{document.querySelectorAll("[data-u]:not(:disabled)").forEach(c=>e.target.checked?S.selected.add(c.dataset.u):S.selected.delete(c.dataset.u));render()};
   document.querySelectorAll("[data-st]").forEach(b=>b.onclick=async()=>{
-    try{const j=await api("/api/status",{url:b.dataset.st,status:b.dataset.v});S.rows=j.rows;S.counts=j.counts;toast("Saved");loadPeople();render()}catch(e){toast(e.message,true);render()}});
+    try{setTracker(await api("/api/status",{url:b.dataset.st,status:b.dataset.v}));toast("Saved");loadPeople();render()}catch(e){toast(e.message,true);render()}});
+  document.querySelectorAll("[data-approve]").forEach(b=>b.onclick=()=>approveJobs([b.dataset.approve]));
   document.querySelectorAll("[data-one]").forEach(b=>b.onclick=()=>begin("/api/apply",{urls:[b.dataset.one]}));
   document.querySelectorAll("[data-f]:not([data-s])").forEach(b=>b.onclick=()=>{S.filter=b.dataset.f;render()});
   const so=$("#sort");if(so)so.onchange=()=>{S.sort=so.value;render()};
   document.querySelectorAll("details.more").forEach(d=>d.ontoggle=()=>{if(d.open)document.querySelectorAll("details.more[open]").forEach(o=>{if(o!==d)o.open=false})});
 }
 const sortSel=()=>`<select class="sel" id="sort" aria-label="Sort">${[["found","Newest found"],["desk","Front office first"],["firm","Firm A to Z"],["status","Status"]].map(([k,l])=>`<option value="${k}" ${S.sort===k?"selected":""}>${l}</option>`).join("")}</select>`;
-const tabsBar=()=>`<div class="tabsbar">${TABS.map(([k,l])=>`<button class="tab ${S.filter===k?"on":""}" data-f="${k}">${l}<span class="c">${cnt(k)}</span></button>`).join("")}</div>`;
+const SENT=["submitted","submitted?","check"];
+const picked=()=>S.rows.filter(r=>S.selected.has(r.url));
+async function changeMany(path,body){
+  try{const j=await api(path,body);setTracker(j);S.selected.clear();
+    toast(`${j.done} updated${j.refused.length?`, ${j.refused.length} left alone (${j.refused[0].why})`:""}`,!!j.refused.length);loadPeople();render()}
+  catch(e){toast(e.message,true);render()}
+}
+function approveJobs(urls){
+  const one=urls.length===1&&S.rows.find(r=>r.url===urls[0]);
+  if(!confirm(`Approve ${one?`"${one.title||one.url}"${one.firm?" at "+one.firm:""}`:urls.length+" jobs"}?\n\nThe next apply run may open ${one?"it":"them"} in Chrome and fill in the application. Runs started here stop at the review page.`))return;
+  changeMany("/api/approve",{urls});
+}
+const tabsBar=()=>`<div class="tabsbar">${tabs().map(([k,l])=>`<button class="tab ${S.filter===k?"on":""}" data-f="${k}">${l}<span class="c">${cnt(k)}</span></button>`).join("")}</div>`;
 const actionBtns=()=>{const busy=running();return `<button class="btn" id="find" ${busy?"disabled":""}>${ic("search")}Find jobs</button>
-  <button class="btn primary" id="next5" ${busy||!S.counts.new?"disabled":""}>${ic("plus")}Apply to next ${Math.min(5,S.counts.new||5)}</button>`};
+  <button class="btn primary" id="next5" ${busy||!ready()?"disabled":""}>${ic("plus")}Apply to next ${Math.min(5,ready()||5)}</button>`};
+const ready=()=>S.approval?queued("new"):(S.counts.new||0);
 function bindActions(){
   $("#find")&&($("#find").onclick=()=>begin("/api/find",{}));
   $("#next5")&&($("#next5").onclick=()=>begin("/api/apply",{limit:5}));
   $("#retry")&&($("#retry").onclick=()=>begin("/api/apply",{retry:true,limit:25}));
-  $("#go")&&($("#go").onclick=()=>{const urls=[...S.selected];S.selected.clear();begin("/api/apply",{urls})});
+  $("#go")&&($("#go").onclick=()=>{const urls=S.approval?picked().filter(r=>!applyBlocked(r)).map(r=>r.url):[...S.selected];S.selected.clear();if(urls.length)begin("/api/apply",{urls})});
+  $("#bulkApprove")&&($("#bulkApprove").onclick=()=>approveJobs(picked().map(r=>r.url)));
+  document.querySelectorAll("[data-mark]").forEach(b=>b.onclick=()=>changeMany("/api/mark",{urls:picked().map(r=>r.url),status:b.dataset.mark}));
   $("#cont")&&($("#cont").onclick=post("/api/continue"));
   $("#skip")&&($("#skip").onclick=post("/api/skip"));
   $("#stop")&&($("#stop").onclick=post("/api/stop"));
@@ -515,7 +547,7 @@ function vOverview(){
     <div class="head"><div><h2>Your applications</h2><p class="sub">Every job in the tracker, in one place.</p></div>${sortSel()}</div>
     ${tabsBar()}
     ${table(list.slice(0,6),{})}
-    ${list.length?`<div class="tfoot"><span class="s">Showing ${Math.min(6,list.length)} of ${list.length} ${S.filter==="all"?"jobs":"in "+TABS.find(t=>t[0]===S.filter)[1].toLowerCase()}</span>
+    ${list.length?`<div class="tfoot"><span class="s">Showing ${Math.min(6,list.length)} of ${list.length} ${S.filter==="all"?"jobs":"in "+tabs().find(t=>t[0]===S.filter)[1].toLowerCase()}</span>
      <button class="link" data-s="apps">View all applications ${ic("arrow")}</button></div>`:""}
    </div>
    <div class="side-col">${upNext()}${fits()}</div>
@@ -556,13 +588,17 @@ function filtered(){
   const q=S.q.toLowerCase().trim();
   return sortRows(S.rows.filter(r=>inTab(r,S.filter)&&(!q||(r.firm+" "+r.title+" "+r.location+" "+r.desk+" "+r.notes).toLowerCase().includes(q))));
 }
-function selBar(){const sel=[...S.selected].filter(u=>S.rows.some(r=>r.url===u)),busy=running();
+function selBar(){const sel=(S.approval?picked().filter(r=>!applyBlocked(r)):[...S.selected].filter(u=>S.rows.some(r=>r.url===u))),busy=running();
   return `<button class="btn primary" id="go" ${sel.length&&!busy?"":"disabled"}>${ic("arrow")}Apply to ${sel.length||""} selected</button>`}
+function reviewBar(){if(!S.approval)return"";const n=picked().length,off=n&&!running()?"":"disabled";
+  return `<button class="btn" id="bulkApprove" ${off}>${ic("check")}Approve ${n||""} selected</button>
+   <button class="btn" data-mark="ineligible" ${off}>Mark ineligible</button><button class="btn" data-mark="skipped" ${off}>Mark skipped</button>
+   <button class="btn" data-mark="review" ${off}>Move to review</button>`}
 function runBanner(){return running()?`<div class="needs done"><div class="what"><h2>A run is going.</h2><p>Statuses update when it ends.</p></div><button class="btn" data-s="run">Open live run</button></div>`:""}
 function vApps(){
   const list=filtered();
   return `<div class="hero"><div><h1>Applications.</h1><p class="sub">Every row in ${esc(label(me()))}'s tracker. Tick jobs and press Apply: Chrome opens on this computer, fills each form, and stops on the review page.</p></div>
-   <div class="row">${S.counts.retry_later?`<button class="btn" id="retry" ${running()?"disabled":""}>Retry ${S.counts.retry_later} later</button>`:""}${selBar()}</div></div>
+   <div class="row">${(S.approval?queued("retry_later"):S.counts.retry_later)?`<button class="btn" id="retry" ${running()?"disabled":""}>Retry ${S.approval?queued("retry_later"):S.counts.retry_later} later</button>`:""}${reviewBar()}${selBar()}</div></div>
   ${runBanner()}
   <div class="panel apps"><div class="head"><div><h2>All jobs</h2><p class="sub">${S.q?`Matching “${esc(S.q)}”. `:""}Use the ⋯ menu to change a status or apply to one job.</p></div>${sortSel()}</div>
    ${tabsBar()}${table(list,{full:true,select:true})}
@@ -572,10 +608,11 @@ function vApps(){
 /* ---------- Discover ---------- */
 function vDiscover(){
   const q=S.q.toLowerCase().trim(),busy=running();
-  const list=bestNew().filter(r=>!q||(r.firm+" "+r.title+" "+r.location).toLowerCase().includes(q));
+  const found=S.approval?sortRows(S.rows.filter(r=>["review","new"].includes(view(r)))):bestNew();
+  const list=found.filter(r=>!q||(r.firm+" "+r.title+" "+r.location).toLowerCase().includes(q));
   const last=S.rows.map(r=>r.found).filter(Boolean).sort().pop();
   const week=S.rows.filter(r=>daysAgo(r.found)<=7).length;
-  return `<div class="hero"><div><h1>Discover jobs.</h1><p class="sub">Searches LinkedIn (through Apify) and any firm career pages in firms.yaml for Summer 2027 front- and middle-office internships. Only new postings are added, marked “To apply”.</p></div>
+  return `<div class="hero"><div><h1>Discover jobs.</h1><p class="sub">Searches LinkedIn (through Apify) and any firm career pages in firms.yaml for Summer 2027 front- and middle-office internships. Only new postings are added, marked ${S.approval?"“Needs review”. Approve them on the Applications page":"“To apply”"}.</p></div>
    <div class="row"><button class="btn primary" id="find" ${busy?"disabled":""}>${ic("search")}Find new jobs</button></div></div>
   ${runBanner()}
   <div class="stats" style="grid-template-columns:repeat(3,minmax(0,1fr))">
@@ -584,7 +621,7 @@ function vDiscover(){
    <div class="stat" style="cursor:default"><span class="k">Last search${ic("search")}</span><span class="v"><span class="n" style="font-size:22px">${last?esc(fmtDate(last)):"Never"}</span></span></div>
   </div>
   <div class="panel apps"><div class="head"><div><h2>New jobs</h2><p class="sub">Tick the ones you want, or apply to the next five.</p></div>
-   <div class="row"><button class="btn" id="next5" ${busy||!S.counts.new?"disabled":""}>Apply to next ${Math.min(5,S.counts.new||5)}</button>${selBar()}</div></div>
+   <div class="row"><button class="btn" id="next5" ${busy||!ready()?"disabled":""}>Apply to next ${Math.min(5,ready()||5)}</button>${selBar()}</div></div>
    <div style="height:18px"></div>${table(list,{full:true,select:true})}</div>`;
 }
 
@@ -694,7 +731,7 @@ function render(){
   if(qi.value!==S.q)qi.value=S.q;
   if(!S.person){$("#view").innerHTML=`<div><h1>Welcome.</h1><p class="sub">There are no profiles yet. In Terminal run <span class="kbd">python new_profile.py NAME</span>, fill in profiles/NAME/profile.yaml, then reload this page.</p></div>`;return}
   const V={overview:[vOverview,bindTable],apps:[vApps,bindTable],discover:[vDiscover,bindTable],run:[vRun,bindRun],profile:[vProfile,bindProfile],help:[vHelp,()=>{}]}[S.screen];
-  $("#view").innerHTML=V[0]();
+  $("#view").innerHTML=(S.trackerError?`<div class="needs" id="trackerError" role="alert"><div class="what"><h2>This tracker can't be opened.</h2><p>${esc(S.trackerError)}</p></div></div>`:"")+V[0]();
   V[1]();bindActions();
 }
 (async()=>{await loadPeople();if(S.person)await switchPerson(S.person);else render();

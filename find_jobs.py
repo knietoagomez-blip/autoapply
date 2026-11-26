@@ -19,6 +19,7 @@ else:  # --profile all: only the shared keys (Apify, Firecrawl) are needed
     from envfile import load_secrets
     load_secrets(paths.ROOT / "secrets.env", skip=paths.PERSONAL_KEYS)
 
+import approval
 from classify import categorize
 from tracker import load_rows, save_rows
 
@@ -161,12 +162,28 @@ def fetch_all(cfg):
     return batches
 
 
+def status_for_new_rows(person):
+    """"review" if this person requires approval, or if their profile can't be read to find out."""
+    if not person.profile.exists():
+        return "new"
+    try:
+        prof = yaml.safe_load(person.profile.read_text(encoding="utf-8")) or {}
+        if not isinstance(prof, dict):
+            raise ValueError("it isn't a list of key: value lines")
+        return "review" if approval.required(prof) else "new"
+    except (OSError, ValueError, yaml.YAMLError) as e:
+        print(f"WARNING: couldn't read {person.profile}: {' '.join(str(e).split())}\n"
+              f"WARNING: new jobs for {person.label()} are marked 'review' (not 'new') for this run.")
+        return "review"
+
+
 def add_to_tracker(person, batches, s):
     pid = person.run_holder()
     if pid:
         # apply.py holds the whole tracker in memory and rewrites it, so rows added now would be lost
         print(f"  skipped: an apply run is going for {person.label()} (pid {pid}). Run find_jobs again after it ends.")
         return
+    first_status = status_for_new_rows(person)
     rows = load_rows(person.tracker)
     seen = {r["url"] for r in rows}
     new = 0
@@ -180,7 +197,7 @@ def add_to_tracker(person, batches, s):
                 continue
             seen.add(j["url"])
             j = {k: v for k, v in j.items() if k != "desc"}
-            rows.append({**j, "firm": j.get("firm") or firm_name, "desk": desk, "status": "new",
+            rows.append({**j, "firm": j.get("firm") or firm_name, "desk": desk, "status": first_status,
                          "notes": j.get("notes", ""), "found": date.today().isoformat()})
             added += 1
         new += added

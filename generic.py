@@ -6,6 +6,7 @@ import paths
 
 import answers
 import profile_fields
+import essays
 from workday import ask_human, answer_for, fill_radios, best_option, signature as step_heading
 from workday import SOURCE_QUESTION, best_sources, word_re
 import workday
@@ -412,10 +413,18 @@ def fill_textareas(page, profile):
                 value, key = profile_field(label, profile)
                 if key in ("school", "major", "full_name", "honors", "coursework", "skills", "locations_ranked"):
                     ans = value
+            if not ans and essays.configured(profile):
+                near = el.evaluate(NEAR_TEXT_JS)  # "0/500 characters" counters sit next to the box
+                ans = essays.answer_for(f"{label} {near}", profile, el.get_attribute("maxlength"))
+                if ans is None and essays.looks_like_essay(label):
+                    essays.hold(label)
             if ans:
                 el.fill(ans)
         except Exception:
             pass
+
+
+NEAR_TEXT_JS = r"""el => { const p = el.parentElement; return p ? (p.innerText || '').slice(0, 300) : ''; }"""
 
 
 TIME = r"\d{1,2}(?::\d{2})?\s*(?:a\.?m\.?|p\.?m\.?|noon)?"
@@ -996,6 +1005,7 @@ def fill_all(page, profile, rules, done):
     click_agree_popups(page, profile)
     # nothing is held unless profile_answers_first is on
     answers.ask_held(page, pause, lambda: (page.url, step_heading(page)))
+    essays.ask_held(page, pause, lambda: (page.url, step_heading(page)))  # only with essays: in profile.yaml
 
 
 CODE_PAGE = re.compile(r"verification code|confirm your identity|enter the code|one.?time (pass)?(code|password)|\botp\b|passcode|security code|we sent (you )?a code", re.I)
@@ -1167,6 +1177,7 @@ OUTCOME_STATUS = {"confirmed": "submitted", "already": "skipped:already applied"
 
 def apply_generic(page, profile, auto_submit=False):
     answers.reset()
+    essays.reset()
     rules = rules_for(profile)
     if not profile.get("full_name"):
         profile["full_name"] = f"{profile.get('first_name', '')} {profile.get('last_name', '')}".strip()

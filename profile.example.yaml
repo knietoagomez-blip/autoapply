@@ -82,6 +82,19 @@ text_answers:
   - match: "expected (base )?(pay|salary|compensation)|salary expectation|desired (pay|salary)"
     answer: "Open to the program's standard compensation"
 
+# Essays (optional): her own pre-written answers. A question gets the essay whose keywords ALL appear in it
+# (the one with the most keywords wins), cut to the box's word/character limit; "short" is used when the
+# full answer doesn't fit. With at least one essay here, an essay box nothing matches pauses the run
+# so she can write it. Leave as [] to keep essay boxes for her to fill in herself.
+essays: []
+#  - keywords: ["why", "interest"]
+#    answer: "..."
+#    short: "..."                       # optional, for tight limits
+#  - keywords: ["tell us about yourself"]
+#    answer: "..."
+#  - match: "challenge|obstacle|difficult situation"   # a regex instead of keywords
+#    answer: "..."
+
 answers:
   # Background check / conduct questions. Both of you: no record of any kind.
   - match: "convicted|conviction|pretrial diversion|criminal|felony|misdemeanor|pleaded (guilty|no contest)|arrested|charged with|pending charges|academic (dishonesty|misconduct|integrity)|disciplinary|expelled|suspended from|terminated|fired|dismissed from"

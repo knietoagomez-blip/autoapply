@@ -131,21 +131,6 @@ h3{font-size:15px;font-weight:500;margin:0}
 /* overview grid */
 .ov{display:grid;grid-template-columns:minmax(250px,320px) minmax(0,1fr);gap:22px;align-items:start}
 .side-col{display:flex;flex-direction:column;gap:22px}
-.applied-card{padding:22px;background:#e9e5dc;color:#2b2722;border:1px solid rgba(43,39,34,.08);border-radius:var(--radius);box-shadow:inset 0 1px 0 rgba(255,255,255,.65),0 8px 24px rgba(0,0,0,.12)}
-.applied-card .eyebrow{color:#766f65}
-.applied-card h2{font:500 20px/1.25 var(--f-body);letter-spacing:-.025em;margin:8px 0 14px}
-.applied-card .total{display:flex;align-items:baseline;gap:10px;margin-bottom:16px}
-.applied-card .total strong{font-size:42px;line-height:1;font-weight:600;font-variant-numeric:tabular-nums;letter-spacing:-.05em}
-.applied-card .total span{font-size:13px;color:#766f65}
-.applied-breakdown{display:flex;flex-direction:column;gap:11px}
-.applied-metric{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:5px 10px;align-items:center;font-size:12px}
-.applied-metric .label{color:#4d473f;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.applied-metric .value{font:500 12px var(--f-mono);font-variant-numeric:tabular-nums;color:#4d473f}
-.applied-metric .track{grid-column:1/-1;height:6px;border-radius:99px;background:rgba(43,39,34,.1);overflow:hidden}
-.applied-metric .fill{height:100%;width:var(--bar);min-width:0;border-radius:inherit;background:#bd5b4e}
-.applied-metric.good .fill{background:#4f9b70}
-.applied-metric.uncertain .fill{background:#b8873f}
-.applied-empty{margin:14px 0 0;padding-top:12px;border-top:1px solid rgba(43,39,34,.12);font-size:12px;line-height:1.45;color:#766f65}
 
 /* applications panel + table */
 .apps{padding:0;overflow:hidden}
@@ -751,25 +736,6 @@ async function begin(path,body){
 }
 
 /* ---------- Overview ---------- */
-function appliedCard(R){
-  const rows=[
-    {label:"Submitted",value:S.counts.submitted||0,tone:"good"},
-    {label:"Probably submitted",value:S.counts["submitted?"]||0,tone:"uncertain"},
-    {label:"Check if sent",value:S.counts.check||0,tone:"uncertain"},
-    {label:"Interviewing",value:cnt("interviewing"),tone:"good"}
-  ];
-  const total=R.filter(r=>SENT.includes(r.status)||isInt(r)).length;
-  const scale=Math.max(1,...rows.map(r=>r.value));
-  return `<section class="applied-card" aria-labelledby="appliedTitle">
-    <span class="eyebrow">Your progress</span>
-    <h2 id="appliedTitle">Applications sent</h2>
-    <div class="total"><strong>${total}</strong><span>jobs applied to</span></div>
-    <div class="applied-breakdown" aria-label="Application status breakdown">
-      ${rows.map(r=>`<div class="applied-metric ${r.tone}"><span class="label">${r.label}</span><span class="value">${r.value}</span><div class="track" aria-hidden="true"><div class="fill" style="--bar:${Math.round(r.value/scale*100)}%"></div></div></div>`).join("")}
-    </div>
-    ${total?`<p class="applied-empty">Includes jobs marked submitted, probably submitted, check if sent, or interviewing.</p>`:`<p class="applied-empty">Jobs you mark as sent will show up here.</p>`}
-  </section>`;
-}
 const slotBlock=(name,cls)=>{const h=HO.fill(name);return h?`<div class="${cls}">${h}</div>`:""};
 function vOverview(){
   const R=S.rows,week=R.filter(r=>daysAgo(r.found)<=7).length,attn=cnt("attn");
@@ -788,7 +754,7 @@ function vOverview(){
   </div>
   ${slotBlock("overview-after-stats","after-stats")}
   <div class="ov">
-   <div class="side-col">${appliedCard(R)}${upNext()}${HO.fill("overview-side")}${fits()}</div>
+   <div class="side-col">${upNext()}${HO.fill("overview-side")}${fits()}</div>
    <div class="panel apps">
     <div class="head"><div><h2>Your applications</h2><p class="sub">Every job in the tracker, in one place.</p></div>${sortSel()}</div>
     ${tabsBar()}

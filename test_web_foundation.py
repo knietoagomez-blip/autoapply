@@ -109,6 +109,7 @@ class HookTests(Base):
         self.assertEqual(page.title(), "HandsOff")
         self.assertEqual(page.evaluate("document.documentElement.dataset.theme"), "dark")
         self.assertTrue(page.locator("#sideCard").is_hidden())  # no slot content = no gap in the sidebar
+        page.evaluate("HO.slots['overview-after-stats']=[];render()")  # chunk B fills this slot with charts
         self.assertEqual(page.locator(".after-stats").count(), 0)
         self.assertEqual(page.locator(".rowlead").count(), 0)
         page.locator("#theme").click()
@@ -157,7 +158,7 @@ class HookTests(Base):
         page.locator("tbody tr").first.wait_for()
         page.locator("tbody tr").first.locator("summary").click()
         page.locator("#settings").click()
-        self.assertEqual(page.locator("#settingsBody").inner_text(), "Nothing to set yet.")
+        self.assertNotIn("boom", page.locator("#settingsBody").inner_text())
         self.assertEqual(page.locator("tbody tr").count(), 2)
         self.assertEqual(self.errors, [])
         self.assertTrue(any("boom" in m for m in self.logs))  # logged, not swallowed silently
@@ -197,6 +198,7 @@ class HookTests(Base):
 
     def test_settings_dialog_opens_and_shows_the_empty_text(self):
         page = self.open()
+        page.evaluate("HO.slots={};render()")  # features register their own slots; this test is about the empty state
         page.locator("#settings").click()
         self.assertTrue(page.locator("#settingsDlg").evaluate("d=>d.open"))
         self.assertEqual(page.locator("#settingsBody").inner_text(), "Nothing to set yet.")
@@ -214,7 +216,7 @@ class HookTests(Base):
 
     def test_history_helper_is_cached_until_the_tracker_changes(self):
         page = self.open()
-        n = page.evaluate("""async()=>{let c=0;const f=window.fetch;window.fetch=(...a)=>{if(String(a[0]).includes("/api/history"))c++;return f(...a)};
+        n = page.evaluate("""async()=>{HO._h=null;let c=0;const f=window.fetch;window.fetch=(...a)=>{if(String(a[0]).includes("/api/history"))c++;return f(...a)};
           await HO.history();await HO.history();const a=c;await loadTracker();await HO.history();return [a,c]}""")
         self.assertEqual(n, [1, 2])
         h = page.evaluate("HO.history()")

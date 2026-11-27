@@ -1,4 +1,4 @@
-"""Local web app for AutoApply.
+"""Local web app for HandsOff.
 
   python web.py              # opens http://127.0.0.1:8765 in your browser
   python web.py --port 9000  # another port
@@ -36,6 +36,7 @@ from csvstore import load_rows, save_rows
 ROOT = Path(__file__).resolve().parent
 PROFILES = ROOT / "profiles"
 PAGE = ROOT / "webapp" / "index.html"
+FAVICON = ROOT / "webapp" / "favicon.png"
 ROOT_NAME = "_root"  # stands for the old single-person layout (files in the repo root)
 STATUSES = list(csvstore.BASE_STATUSES)  # the one list lives in csvstore.py
 GATED_STATUSES = list(csvstore.GATED_STATUSES)  # only used when require_approval is on
@@ -493,7 +494,7 @@ def import_sheet(name, body):
 # ---------- HTTP ----------
 
 class Handler(BaseHTTPRequestHandler):
-    server_version = "AutoApply"
+    server_version = "HandsOff"
 
     def log_message(self, *a):
         pass
@@ -522,6 +523,8 @@ class Handler(BaseHTTPRequestHandler):
         if u.path in ("/", "/index.html"):
             html = PAGE.read_text(encoding="utf-8").replace("__TOKEN__", TOKEN)
             return self._send(200, html.encode(), "text/html; charset=utf-8")
+        if u.path in ("/favicon.png", "/favicon.ico"):
+            return self._send(200, FAVICON.read_bytes(), "image/png")
         if not self._authed(q):
             return self._send(403, {"error": "bad token, reload the page"})
         name = (q.get("person") or [""])[0]
@@ -653,7 +656,7 @@ def main():
     srv = ThreadingHTTPServer(("127.0.0.1", a.port), Handler)
     srv.daemon_threads = True
     url = f"http://127.0.0.1:{a.port}/"
-    print(f"AutoApply is running at {url}  (Ctrl+C to stop)")
+    print(f"HandsOff is running at {url}  (Ctrl+C to stop)")
     for msg in setup_problems():
         print("  WARNING:", msg)
     if not people():

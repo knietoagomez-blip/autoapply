@@ -1,4 +1,4 @@
-"""Mac launcher (AutoApply.app): install script builds the bundle, launcher starts or reopens the web app."""
+"""Mac launcher (HandsOff.app): install script builds the bundle, launcher starts or reopens the web app."""
 import os
 import plistlib
 import socket
@@ -26,28 +26,44 @@ class MacApp(unittest.TestCase):
         self.bin = Path(self.tmp.name) / "bin"
         self.bin.mkdir()
         self.log = fake_bin(self.bin)
-        self.env = dict(os.environ, PATH=f"{self.bin}:{os.environ['PATH']}")
-        r = subprocess.run(["bash", str(HERE / "install_mac_app.command"), "--dest", str(self.dest), "--no-reveal"],
-                           capture_output=True, text=True, env=self.env)
+        self.env = dict(os.environ, PATH=f"{self.bin}:{os.environ['PATH']}", HOME=self.tmp.name)
+        r = self.install()
         self.assertEqual(r.returncode, 0, r.stderr)
-        self.app = self.dest / "AutoApply.app"
+        self.app = self.dest / "HandsOff.app"
+
+    def install(self):
+        return subprocess.run(["bash", str(HERE / "install_mac_app.command"), "--dest", str(self.dest), "--no-reveal"],
+                              capture_output=True, text=True, env=self.env)
 
     def tearDown(self):
         self.tmp.cleanup()
 
     def launch(self, port):
-        exe = self.app / "Contents" / "MacOS" / "AutoApply"
+        exe = self.app / "Contents" / "MacOS" / "HandsOff"
         return subprocess.run([str(exe)], capture_output=True, text=True, timeout=20,
                               env=dict(self.env, AUTOAPPLY_PORT=str(port)))
 
     def test_bundle_layout(self):
         info = plistlib.loads((self.app / "Contents" / "Info.plist").read_bytes())
-        self.assertEqual(info["CFBundleExecutable"], "AutoApply")
+        self.assertEqual(info["CFBundleExecutable"], "HandsOff")
         self.assertEqual(info["CFBundlePackageType"], "APPL")
-        self.assertEqual(info["CFBundleIconFile"], "AutoApply")
-        self.assertTrue((self.app / "Contents" / "Resources" / "AutoApply.icns").read_bytes().startswith(b"icns"))
-        self.assertTrue(os.access(self.app / "Contents" / "MacOS" / "AutoApply", os.X_OK))
+        self.assertEqual(info["CFBundleIconFile"], "HandsOff")
+        self.assertTrue((self.app / "Contents" / "Resources" / "HandsOff.icns").read_bytes().startswith(b"icns"))
+        self.assertTrue(os.access(self.app / "Contents" / "MacOS" / "HandsOff", os.X_OK))
         self.assertEqual((self.app / "Contents" / "Resources" / "repo_path").read_text().strip(), str(HERE))
+
+    def test_replaces_old_autoapply_app(self):
+        old = self.dest / "AutoApply.app"
+        (old / "Contents" / "Resources").mkdir(parents=True)
+        (old / "Contents" / "Resources" / "repo_path").write_text(str(HERE) + "\n")
+        other = self.dest / "Other.app"  # someone else's app is left alone
+        other.mkdir()
+        r = self.install()
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertFalse(old.exists())
+        self.assertIn("AutoApply.app", r.stdout)
+        self.assertTrue(other.exists())
+        self.assertTrue((self.app / "Contents" / "MacOS" / "HandsOff").exists())
 
     def test_starts_web_app_in_terminal(self):
         with socket.socket() as s:

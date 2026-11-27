@@ -1,6 +1,9 @@
-# AutoApply: context for Claude Code
+# HandsOff: context for Claude Code
 
 Read this first. It replaces a long chat where the system was built.
+
+## Name
+The app is **HandsOff** (renamed from AutoApply, Nov 27, 2026). Use HandsOff in every user-facing text. Unchanged on purpose: the repo and folder name `autoapply`, Python module names, the `AUTOAPPLY_PROFILE` / `AUTOAPPLY_PORT` environment variables and the `data-autoapply-*` page markers in generic.py. Icon artwork: mac/icon-source.png; `python mac/make_icon.py` rebuilds mac/HandsOff.icns, mac/icon.png and webapp/favicon.png.
 
 ## What this is
 A Python + Playwright system that finds **Summer 2027 paid front-office / middle-office finance internships** (IB, S&T, PE, corp dev, banks, AM, credit...) and fills out the applications automatically. Built by Kenny (owner, finance student at Rutgers) for his girlfriend, who will be the real user. Kenny tests on his own Mac with his own profile.
@@ -49,9 +52,9 @@ Only one run per person at a time (same browser-profile/ = "profile already in u
 | codes.py | Reads email verification codes, and (T13) verification links (`fetch_link` / `extract_link`: anchor text like Verify / Confirm / Activate, else verify/confirm/token in the URL; unsubscribe/privacy skipped) from Gmail over IMAP (read-only, app password in secrets.env). generic.py opens the link when a page says "check your email / we sent a verification link" (once per application, else pauses). |
 | envfile.py | Loads secrets.env into env vars (file wins). |
 | paths.py | Active profile + every per-person file path (`paths.ACTIVE.tracker/.accounts/.browser/.run_log/.debug/.firms`, `load_profile()` resolves resume paths against the profile folder, `load_secrets()`). |
-| web.py, webapp/index.html | Local web app. Sidebar: Overview (stat cards, recent jobs, Up next / needs-you card, good fits), Applications (full tracker, bulk apply, per-row status menu), Discover jobs (find_jobs + new rows), Live run (needs-you cards, log), Profile & answers. Person switcher at the bottom of the sidebar. UI labels: new=To apply, reviewed=At review, manual/retry_later/error=Needs a hand. |
+| web.py, webapp/index.html, webapp/favicon.png | Local web app (tab icon served at /favicon.png). Sidebar: Overview (stat cards, recent jobs, Up next / needs-you card, good fits), Applications (full tracker, bulk apply, per-row status menu), Discover jobs (find_jobs + new rows), Live run (needs-you cards, log), Profile & answers. Person switcher at the bottom of the sidebar. UI labels: new=To apply, reviewed=At review, manual/retry_later/error=Needs a hand. |
 | importer.py, import_tracker.py | Import a person's own spreadsheet (.csv/.xlsx, stdlib xlsx reader). Guesses columns from headers, maps each status value to submitted / interviewing / skip (rejected, ghosted... skipped; unknown words added but flagged). Jobs already in the tracker (dedupe.match) are updated, not duplicated; a skipped job still unsent in the tracker becomes skipped. No link = url `import:<hash>`; a link shared by several jobs gets `#import-<hash>`. Web: Applications > Import my sheet (preview, column/status pickers, refused during runs, keeps tracker.before-import-*.csv). |
-| install_mac_app.command, mac/ | Mac launcher, stopgap until T28. Builds `~/Applications/AutoApply.app` (Info.plist, mac/AutoApply.icns, mac/launcher.sh as the executable, repo_path file); clears the quarantine flag and ad-hoc signs it for Gatekeeper. The app opens the page if port 8765 answers, else `open -a Terminal start.command`. mac/make_icon.py redraws the icon (Pillow). test_mac_app.py. |
+| install_mac_app.command, mac/ | Mac launcher, stopgap until T28. Builds `~/Applications/HandsOff.app` (Info.plist, mac/HandsOff.icns, mac/launcher.sh as the executable, repo_path file); removes an old AutoApply.app it finds there or in ~/Applications; clears the quarantine flag and ad-hoc signs it for Gatekeeper. The app opens the page if port 8765 answers, else `open -a Terminal start.command`. mac/make_icon.py redraws the icon (Pillow). test_mac_app.py. |
 | new_profile.py | Creates profiles/<name>/ from templates (chmod 700), or `--from-root` moves the old root files in and splits secrets.env. |
 | profile.yaml | The applicant's answers. `answers:` = dropdown/radio rules, `text_answers:` = text boxes, `checkbox_answers:` optional. profile.example.yaml = blank template for her. |
 | firms.yaml | Search settings + optional firm list. |

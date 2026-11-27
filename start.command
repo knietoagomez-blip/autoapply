@@ -1,5 +1,5 @@
 #!/bin/bash
-# T25: double-click on a Mac to open AutoApply (first time: right-click > Open).
+# T25: double-click on a Mac to open HandsOff (first time: right-click > Open).
 cd "$(dirname "$0")" || exit 1
 if [ ! -f venv/bin/activate ]; then
   echo "No venv yet. In Terminal, run once in this folder:"

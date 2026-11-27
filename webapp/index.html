@@ -3,7 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>AutoApply</title>
+<title>HandsOff</title>
+<link rel="icon" type="image/png" href="/favicon.png">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Newsreader:opsz,wght@6..72,400;6..72,500&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@300;400;500&display=swap">
 <style>
 /* Theme: cream sidebar, dark main area, coral accent, mono headings. Edit these tokens to change the look. */
@@ -268,7 +269,7 @@ textarea.yaml{width:100%;min-height:560px;font-family:var(--f-mono);font-size:12
 <body>
 <div class="shell">
   <aside>
-    <div class="brand"><b>AutoApply</b><span>Summer 2027 internships</span></div>
+    <div class="brand"><b>HandsOff</b><span>Summer 2027 internships</span></div>
     <nav id="nav"></nav>
     <div class="cheer" id="cheer"></div>
     <div>
@@ -443,11 +444,11 @@ function appendLog(){
   if(atBottom)l.scrollTop=l.scrollHeight;
 }
 function alertUser(p){
-  document.title="● Needs you · AutoApply";
-  notify("AutoApply needs you",KIND[p.kind]?.title||"The run is waiting for you");
+  document.title="● Needs you · HandsOff";
+  notify("HandsOff needs you",KIND[p.kind]?.title||"The run is waiting for you");
 }
 function notify(title,body){
-  try{if(document.hidden&&"Notification" in window&&Notification.permission==="granted")new Notification(title,{body})}catch(e){}
+  try{if(document.hidden&&"Notification" in window&&Notification.permission==="granted")new Notification(title,{body,icon:"/favicon.png"})}catch(e){}
 }
 $("#notify").onclick=async()=>{
   if(!("Notification" in window))return toast("This browser can't show alerts.",true);
@@ -484,10 +485,10 @@ function renderSide(){
       ${waiting?'<div class="busy">● needs you</div>':live?'<div class="busy">● running</div>':""}</span></button>`}).join("")
       :`<span class="s" style="padding:8px">No profiles yet. In Terminal: <span class="kbd">python new_profile.py NAME</span></span>`}</div>`;
   $("#who").open=open;
-  $("#crumb").innerHTML=`AutoApply<i>/</i><b>${esc(NAMES[S.screen]||"")}</b>`;
+  $("#crumb").innerHTML=`HandsOff<i>/</i><b>${esc(NAMES[S.screen]||"")}</b>`;
   $("#acct").innerHTML=ic("user")+esc(label(p)||"Profile");
   $(".ibtn .dot")?.remove();if(needs)$("#notify").insertAdjacentHTML("beforeend",'<span class="dot"></span>');
-  if(!needs)document.title="AutoApply";
+  if(!needs)document.title="HandsOff";
 }
 function go(s){S.screen=s;if(s==="profile"&&!S.profile)loadProfile().then(render);render();window.scrollTo(0,0)}
 document.addEventListener("click",e=>{

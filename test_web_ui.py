@@ -42,6 +42,16 @@ class WebUiTests(Base):
         for n in names:
             page.get_by_role("checkbox", name=f"Select {n}", exact=True).check()
 
+    def test_app_name_and_favicon(self):
+        page = self.open([row("A", "new")])
+        self.assertEqual(page.title(), "HandsOff")
+        self.assertEqual(page.locator(".brand b").inner_text(), "HandsOff")
+        r = page.request.get(page.url.split("#")[0].rstrip("/") + "/favicon.png")
+        self.assertEqual(r.status, 200)
+        self.assertEqual(r.headers["content-type"], "image/png")
+        self.assertTrue(r.body().startswith(b"\x89PNG"))
+        self.assertEqual(page.locator('link[rel="icon"]').get_attribute("href"), "/favicon.png")
+
     def test_single_approve_asks_first(self):
         page = self.open([row("a", "review"), row("b", "new")])
         menu = self.menu(page, "a")

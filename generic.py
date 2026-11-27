@@ -9,6 +9,7 @@ import profile_fields
 import essays
 import assessments
 import dates
+import experience
 import file_limits
 from workday import ask_human, answer_for, fill_radios, best_option, signature as step_heading
 from workday import SOURCE_QUESTION, best_sources, word_re
@@ -1015,6 +1016,7 @@ def fill_all(page, profile, rules, done):
     upload_files(page, profile, done)
     upload_via_button(page, profile, done)
     fill_react_selects(page, profile, rules)
+    experience.fill_experience(page, profile, LABEL_JS, done)  # T12: work history entries, before the text fillers
     fill_text(page, profile)
     fill_years(page, profile)
     dates.fill_dates(page, profile, LABEL_JS)  # T11: date boxes and month/day/year dropdowns

@@ -1058,6 +1058,20 @@ def fill_all(page, profile, rules, done):
     answers.ask_held(page, pause, lambda: (page.url, step_heading(page)))
     essays.ask_held(page, pause, lambda: (page.url, step_heading(page)))  # only with essays: in profile.yaml
     file_limits.ask_held(page, pause, lambda: (page.url, step_heading(page)))  # an upload box none of her files fit
+    clear_markers(page)
+
+
+# Working markers set by dates.py, experience.py and richtext.py. Removed after each fill_all so the page
+# is left as the site built it, plus the values typed (test_answers compares pages byte for byte).
+MARKERS = ("data-aa-date", "data-aa-exp", "data-aa-add", "data-aa-rich", "data-aa-tags")
+CLEAR_JS = r"""names => names.forEach(n => document.querySelectorAll('[' + n + ']').forEach(e => e.removeAttribute(n)))"""
+
+
+def clear_markers(page):
+    try:
+        page.evaluate(CLEAR_JS, list(MARKERS))
+    except Exception:
+        pass
 
 
 CODE_PAGE = re.compile(r"verification code|confirm your identity|enter the code|one.?time (pass)?(code|password)|\botp\b|passcode|security code|we sent (you )?a code", re.I)

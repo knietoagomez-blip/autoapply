@@ -296,6 +296,11 @@ class Updater(unittest.TestCase):
 class WebBanner(unittest.TestCase):
     """The web app's /api/update, and its refusal while a run is going."""
 
+    def setUp(self):
+        p = mock.patch.dict(os.environ, {"HANDSOFF_NO_UPDATE": "1"})
+        p.start()
+        self.addCleanup(p.stop)
+
     def test_api_and_busy_refusal(self):
         from test_approval import Base, Web, row
         b = Base()
@@ -315,8 +320,12 @@ class WebBanner(unittest.TestCase):
                 self.assertEqual(code, 400)
                 self.assertIn("run finishes", body["error"])
                 del web.m.RUNS["tester"]
-                code, body = web.call("/api/update", {})  # sandbox isn't a git copy: says so, changes nothing
+                off = {"state": "off", "message": "HandsOff can't update itself because this folder wasn't set up with git."}
+                with mock.patch.object(web.m.updater, "update", return_value=off) as up:
+                    code, body = web.call("/api/update", {})
                 self.assertEqual(code, 400)
+                self.assertIn("set up with git", body["error"])
+                up.assert_called_once()
             finally:
                 web.close()
         finally:

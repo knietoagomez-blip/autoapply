@@ -358,10 +358,10 @@ class PageTests(Base):
             r["title"] = f"Role {i}"
         return out
 
-    def test_monograms_by_default_and_nothing_is_requested(self):
-        page = self.open(self.rows())
+    def test_site_icons_are_requested_by_default_and_tiles_remain_as_fallback(self):
+        page = self.open(self.rows(), handler=lambda route: route.fulfill(status=404, body="{}", content_type="application/json"))
         page.wait_for_timeout(300)
-        self.assertEqual(self.logo_requests, [])
+        self.assertEqual(len(self.logo_requests), 2)
         tiles = page.locator("tbody .flogo")
         self.assertEqual(tiles.count(), 4)
         texts = {t.inner_text() for t in tiles.all()}
@@ -389,7 +389,7 @@ class PageTests(Base):
         page = self.open([row("A", "new")])
         page.locator("#settings").click()
         box = page.locator("#logosOpt")
-        self.assertFalse(box.is_checked())
+        self.assertTrue(box.is_checked())
         self.assertIn("Only the firm's web address is contacted", page.locator("#settingsBody").inner_text())
 
     def test_on_asks_once_per_firm_and_shows_the_icon(self):

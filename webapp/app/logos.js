@@ -2,9 +2,10 @@
    Settings, the firm's own site icon is fetched by the local server (GET /api/logo) and shown on the tile.
    The page never contacts a website itself, and asks for each firm once per page load. */
 (()=>{
-const KEY="logos";                       // localStorage aa_logos = "1" when real logos are on
+const KEY="logos";                       // localStorage aa_logos = "0" only when icons are off
 const COLORS=8;
-const on=()=>{try{return localGet(KEY)==="1"}catch(e){return false}};
+// New browsers fetch firm site icons by default. An explicit "0" in Settings keeps them off.
+const on=()=>{try{return localGet(KEY)!=="0"}catch(e){return true}};
 const words=n=>(String(n||"").match(/[\p{L}\p{N}]+/gu)||[]).filter(w=>!/^(of|the|and|inc|llc|co)$/i.test(w));
 /* "Goldman Sachs" -> GS, "Truist" -> T */
 const monogram=n=>{const w=words(n);return w.length?(w.length>1?w[0][0]+w[1][0]:w[0][0]).toUpperCase():"#"};
@@ -54,7 +55,7 @@ HO.on("render",want);
 HO.on("person",()=>{for(const[k,v]of[...got])if(v==="")got.delete(k)});  // another tracker may know the firm's site
 HO.slot("settings",()=>`<fieldset><legend>Firm logos</legend>
   <label class="logoopt"><input type="checkbox" id="logosOpt" ${on()?"checked":""}> Show each firm's own site icon</label>
-  <p class="s">Off by default: every job shows a letter tile. When on, HandsOff downloads each firm's own site icon from that firm's website. Only the firm's web address is contacted; nothing about you is sent.</p></fieldset>`,40);
+  <p class="s">On by default. HandsOff downloads each firm's own site icon from that firm's website when available. Only the firm's web address is contacted; nothing about you is sent. A letter tile stays in place when no icon is found.</p></fieldset>`,40);
 HO.on("settings-open",()=>{const c=document.getElementById("logosOpt");if(!c)return;
   c.onchange=()=>{localSet(KEY,c.checked?"1":"0");if(c.checked)want();else stop();
     document.querySelectorAll(".flogo img").forEach(i=>i.remove());if(!c.checked)render()}});

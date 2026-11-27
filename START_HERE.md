@@ -192,7 +192,7 @@ These are all in the web app (`python web.py`). Everything here is optional, run
 
 **This week card.** The sidebar shows how many applications you sent this week against a weekly goal (Settings > Weekly goal, 1 to 50, default 5), your day streak, and what comes next: the next job to apply to, "Running now", or "Needs you". If something closes this week it says so.
 
-**Charts (Overview).** "Applications over time" shows the last 12 weeks: bars for jobs sent, a line for jobs found. "Status breakdown" is one bar split by status; click a legend row to open Applications on that tab. A "sent" date is the day HandsOff first saw the job as sent. Jobs imported from a sheet, or already sent before this feature existed, use the date they were found instead. Dates are kept in `profiles/NAME/status_history.json` on your computer. Your first real send gets confetti (and a note at 10, 25 and 50 sent). Turn it off in Settings > Celebrations.
+**Overview pipeline and charts.** The pipeline shows counts for To apply, At review (or Needs review when approval is on), Submitted, and Interviewing; click a stage to open its Applications filter. The charts can be collapsed to bring the job list higher on screen. Expand them to see 12-week sent/found trends and the status breakdown; click a legend row to open that Applications filter. A "sent" date is the day HandsOff first saw the job as sent. Jobs imported from a sheet, or already sent before this feature existed, use the date they were found instead. Dates are kept in `profiles/NAME/status_history.json` on your computer. Your first real send gets confetti (and a note at 10, 25 and 50 sent). Turn it off in Settings > Celebrations.
 
 **Firm logos.** Every job has a small tile with the firm's letters (Goldman Sachs is GS). That works offline and sends nothing anywhere. Settings > Firm logos is off by default. Turn it on and HandsOff downloads each firm's own site icon, straight from that firm's website, with no cookies and nothing about you. The firm can see that your internet address asked for its icon, which is why it is opt-in. No logo service is ever used. Icons are saved in `logo-cache/` (not uploaded to GitHub).
 
@@ -206,7 +206,15 @@ These are all in the web app (`python web.py`). Everything here is optional, run
 
 **Retry.** "Retry N" on Overview and Applications (and "Try again" in a job's menu) reruns jobs with status error or retry_later, up to 25 at a time, oldest first. It asks first, opens Chrome and stops at each review page. Needs a hand jobs (manual), "submitted?" and "check" are never included, because they may already be sent or need you.
 
-**Closing dates.** When a posting says "apply by" or "application deadline", HandsOff saves the date when it finds the job. A "Closes Dec 4" tag shows on the row, amber within 7 days and red within 2. Most postings have no date, and then nothing shows. Set or change one yourself from a job's menu > Set closing date (yours is never overwritten). Overview has a Closing soon card, and you get one reminder a day if something closes within 3 days.
+**Closing dates.** When a posting says "apply by" or "application deadline", HandsOff saves the date when it finds the job. A relative tag such as "Closes in 3 days" shows on the row, amber within 7 days and red within 2. Most postings have no date, and then nothing shows. Set or change one yourself from a job's menu > Set closing date (yours is never overwritten). Overview has a Closing soon card, and you get one reminder a day if something closes within 3 days.
+
+**Application details.** Use the information button at the end of a job row to open its detail drawer. It includes status, posting link, closing date, notes, and a local timeline of status changes made in this browser.
+
+**Command palette and focus mode.** Press `Ctrl/Cmd+K` to jump to a screen, open Settings, change theme, or switch focus mode. Focus mode hides the sidebar while keeping the top controls and an Exit focus button available. `/` still focuses job search.
+
+**Compact rows and Settings.** Choose Compact rows above the Applications list, or in Settings > Workflow, to fit more jobs on screen. Settings categories filter Appearance, Workflow, and Alerts, and the Save/Close buttons stay visible while you scroll.
+
+**Live run progress.** The Live run page shows a four-step progress rail and highlights when the automation is active, finished, or waiting for you. The top bar shows the time of the last tracker or run activity.
 
 **Keyboard shortcuts.** Press `?` anywhere to see them. They do nothing while you type in a box.
 
@@ -216,6 +224,7 @@ These are all in the web app (`python web.py`). Everything here is optional, run
 | `/` or Ctrl/Cmd+K | Search jobs |
 | `t` | Switch light and dark |
 | `g` then `o` / `a` / `d` / `r` / `p` | Go to Overview / Applications / Discover jobs / Live run / Profile |
+| `Ctrl/Cmd+K` | Open the command palette |
 | `j` / `k` | Next / previous job |
 | `x` | Tick the job |
 | `o` or Enter | Open the posting |

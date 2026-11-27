@@ -1,0 +1,6 @@
+.focus-toggle{height:36px;padding:0 12px;border:1px solid var(--line);border-radius:10px;background:var(--panel);color:var(--muted);font-size:12px;cursor:pointer;transition:all .16s}
+.focus-toggle:hover,.focus-toggle[aria-pressed=true]{color:var(--accent);border-color:color-mix(in srgb,var(--accent) 40%,var(--line));background:var(--accent-soft)}
+body.focus-mode .shell{grid-template-columns:minmax(0,1fr)}body.focus-mode aside{display:none}body.focus-mode main{min-height:100vh}
+body.focus-mode .wrap{max-width:1480px}body.focus-mode .top{position:sticky;top:0;z-index:10;padding:10px 0;background:color-mix(in srgb,var(--bg) 86%,transparent);backdrop-filter:blur(14px)}
+body.focus-mode .focus-toggle{color:var(--accent);border-color:color-mix(in srgb,var(--accent) 40%,var(--line));background:var(--accent-soft)}
+@media(prefers-reduced-motion:reduce){.focus-toggle{transition:none}}

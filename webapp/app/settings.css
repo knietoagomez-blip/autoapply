@@ -1,0 +1,6 @@
+#settingsDlg #settingsBody{padding-bottom:8px}
+#settingsDlg>.row:last-child{position:sticky;bottom:-22px;z-index:2;margin:14px -22px -22px!important;padding:14px 22px;background:linear-gradient(180deg,color-mix(in srgb,var(--panel) 80%,transparent),var(--panel) 24%);border-top:1px solid var(--line);border-radius:0 0 var(--radius) var(--radius)}
+.settings-nav{position:sticky;top:-22px;z-index:1;display:flex;gap:6px;overflow-x:auto;padding:10px 0;background:var(--panel)}
+.settings-tab{border:1px solid transparent;border-radius:9px;background:transparent;color:var(--muted);padding:7px 12px;font:500 12px var(--f-body);cursor:pointer;white-space:nowrap}
+.settings-tab:hover{background:var(--panel2);color:var(--ink)}.settings-tab.on{background:var(--accent-soft);border-color:color-mix(in srgb,var(--accent) 35%,transparent);color:var(--accent)}
+#settingsDlg fieldset[hidden]{display:none}

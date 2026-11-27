@@ -54,6 +54,8 @@ class Charts(Base):
             page.add_init_script(init)
         page.goto(web.base)
         page.locator(".stats").wait_for()
+        if page.locator(".chart-toggle").count():
+            page.locator(".chart-toggle").click()
         self.web_, self.box_ = web, box
         return page
 

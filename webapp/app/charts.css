@@ -1,5 +1,12 @@
 /* Overview charts: applications over time + status breakdown. Tokens only, so both themes work. */
-.charts{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr);gap:22px;margin:0 0 22px}
+.chart-suite{border:1px solid var(--glass-line);border-radius:var(--radius);overflow:hidden;background:linear-gradient(110deg,color-mix(in srgb,var(--panel) 84%,var(--info) 16%),var(--panel))}
+.chart-suite-head{display:flex;justify-content:space-between;align-items:center;gap:14px;padding:13px 18px}
+.chart-suite-head>div{display:flex;align-items:baseline;gap:12px;flex-wrap:wrap}.chart-suite-summary{font:11px var(--f-mono);color:var(--muted)}
+.chart-toggle{display:inline-flex;align-items:center;gap:10px;background:transparent;border:1px solid var(--line);color:var(--ink);border-radius:9px;padding:7px 11px;font-size:12px;cursor:pointer}
+.chart-toggle:hover{border-color:var(--accent);color:var(--accent)}.chart-toggle span{font:14px var(--f-mono);color:var(--accent)}
+.chart-content[hidden]{display:none}.chart-content.open{animation:chartIn .22s var(--ease) both}
+@keyframes chartIn{from{opacity:0;transform:translateY(-5px)}to{opacity:1;transform:none}}
+.charts{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr);gap:16px;padding:0 12px 12px}
 @media (max-width:1000px){.charts{grid-template-columns:1fr}}
 .chart-card{position:relative;min-width:0}
 .chart-card h2{margin:6px 0 4px}
@@ -11,8 +18,8 @@
 .wk-chart{width:100%;height:auto;display:block;overflow:visible}
 .wk-chart .grid{stroke:var(--line);stroke-width:1}
 .wk-chart .ax{fill:var(--muted);font:11px var(--f-mono)}
-.wk-chart .now{fill:var(--panel2)}
-.wk-chart .wbar{fill:var(--ok);opacity:.85}
+.wk-chart .now{fill:color-mix(in srgb,var(--info) 8%,var(--panel));stroke:color-mix(in srgb,var(--info) 20%,transparent);stroke-width:1}
+.wk-chart .wbar{fill:url(#sentGlow);opacity:.95;filter:drop-shadow(0 0 4px color-mix(in srgb,var(--ok) 24%,transparent))}
 .wk-chart .wk.on .wbar,.wk-chart .wk:hover .wbar,.wk-chart .wk:focus .wbar{opacity:1}
 .wk-chart .wk{outline:none;cursor:default}
 .wk-chart .wk:focus-visible .hit{stroke:var(--accent);stroke-width:2}
@@ -36,3 +43,4 @@
 .sb-leg i{width:10px;height:10px;border-radius:3px;background:var(--c)}
 .sb-leg .n,.sb-leg .p{font-family:var(--f-mono);font-size:12px;color:var(--muted);font-variant-numeric:tabular-nums}
 .sb-int{margin:10px 0 0;font-size:12.5px;color:var(--muted)}
+@media(prefers-reduced-motion:reduce){.chart-content.open{animation:none}}

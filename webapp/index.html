@@ -31,6 +31,14 @@ const HO = {
 <script src="/app/retry.js"></script>
 <script src="/app/deadlines.js"></script>
 <script src="/app/keys.js"></script>
+<script src="/app/pipeline.js"></script>
+<script src="/app/settings.js"></script>
+<script src="/app/details.js"></script>
+<script src="/app/runconsole.js"></script>
+<script src="/app/activity.js"></script>
+<script src="/app/density.js"></script>
+<script src="/app/focus.js"></script>
+<script src="/app/palette.js"></script>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Newsreader:opsz,wght@6..72,400;6..72,500&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@300;400;500&display=swap">
 <style>
 /* HandsOff wordmark: Montserrat ExtraBold, bundled in webapp/fonts so it works offline (SIL OFL, see OFL.txt). */
@@ -349,6 +357,15 @@ dialog.note::backdrop{-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px
 <link rel="stylesheet" href="/app/retry.css">
 <link rel="stylesheet" href="/app/deadlines.css">
 <link rel="stylesheet" href="/app/keys.css">
+<link rel="stylesheet" href="/app/pipeline.css">
+<link rel="stylesheet" href="/app/settings.css">
+<link rel="stylesheet" href="/app/details.css">
+<link rel="stylesheet" href="/app/runconsole.css">
+<link rel="stylesheet" href="/app/activity.css">
+<link rel="stylesheet" href="/app/density.css">
+<link rel="stylesheet" href="/app/focus.css">
+<link rel="stylesheet" href="/app/palette.css">
+<link rel="stylesheet" href="/app/visual.css">
 </head>
 <body>
 <div class="shell">
@@ -368,7 +385,7 @@ dialog.note::backdrop{-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px
     <div class="top">
       <div class="crumb" id="crumb"></div><div class="sp"></div>
       <label class="searchbox"><svg class="i" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
-        <input id="q" placeholder="Search firm, role, city" aria-label="Search jobs"><kbd>⌘K</kbd></label>
+        <input id="q" placeholder="Search firm, role, city" aria-label="Search jobs"><kbd>/</kbd></label>
       <button class="ibtn" id="notify" title="Turn on alerts" aria-label="Turn on alerts"><svg class="i" viewBox="0 0 24 24"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 8 3 8H3s3-1 3-8M10 20a2 2 0 0 0 4 0"/></svg></button>
       <button class="btn" data-s="profile" id="acct"></button>
     </div>
@@ -619,7 +636,9 @@ const PAGE=150;
 /* slot row-lead: wrap the cell in a flex row only when a feature adds something in front */
 const lead=(r,full,main)=>{const h=HO.fill("row-lead",{row:r,full});return h?`<div class="rowlead">${h}<div class="rowmain">${main}</div></div>`:main};
 function table(all,{full,select}){
-  if(!all.length)return `<div class="empty">${S.rows.length?"No jobs match.":"No jobs yet. Press Find jobs."}</div>`;
+  if(!all.length)return S.rows.length
+    ?`<div class="empty-state"><span class="empty-signal">${ic("search")}</span><h3>No applications in this view</h3><p>Clear the current search and filters to see your full tracker.</p><button class="btn" type="button" data-clear-view>Clear filters</button></div>`
+    :`<div class="empty-state"><span class="empty-signal">${ic("search")}</span><h3>Your pipeline starts here</h3><p>Find a focused set of roles, review them, and keep every next step in one place.</p><button class="btn primary" type="button" data-s="discover">Explore jobs ${ic("arrow")}</button></div>`;
   const cap=full?(S.limit||PAGE):all.length,list=all.slice(0,cap),more=all.length-list.length;
   return `<div class="tablebox"><table><thead><tr>${select?`<th style="width:36px"><input type="checkbox" id="all" aria-label="Select all shown"></th>`:""}
    <th>Role / firm</th>${full?"<th>Desk</th>":""}<th>Status</th>${full?"<th>Posted</th>":""}<th>Found</th>${full?"<th>Run notes</th>":""}<th style="width:40px"></th></tr></thead><tbody>
@@ -641,6 +660,7 @@ function bindTable(){
   document.querySelectorAll("[data-one]").forEach(b=>b.onclick=()=>begin("/api/apply",{urls:[b.dataset.one]}));
   document.querySelectorAll("[data-f]:not([data-s])").forEach(b=>b.onclick=()=>{S.filter=b.dataset.f;render()});
   const so=$("#sort");if(so)so.onchange=()=>{S.sort=so.value;render()};
+  document.querySelectorAll("[data-clear-view]").forEach(b=>b.onclick=()=>{S.filter="all";S.q="";const q=$("#q");if(q)q.value="";render()});
   document.querySelectorAll("details.more").forEach(d=>d.ontoggle=()=>{if(!d.open)return;
     document.querySelectorAll("details.more[open]").forEach(o=>{if(o!==d)o.open=false});
     placeMenu(d)});

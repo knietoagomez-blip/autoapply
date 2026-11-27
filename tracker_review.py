@@ -30,8 +30,7 @@ import approval
 import csvstore
 import dedupe
 
-KNOWN = ("new", "reviewed", "submitted", "submitted?", "check", "manual", "skipped", "error", "retry_later",
-         "review", "ineligible")
+KNOWN = csvstore.STATUSES
 REJECTED = re.compile(r"reject|declin|not (moving|selected)|closed|withdrawn", re.I)
 REPORT_COLS = ["line", "firm", "title", "location", "url", "status", "proposed", "note", "why", "sure"]
 

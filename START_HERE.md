@@ -136,6 +136,25 @@ Never share this file.
 - **firms (optional):** add a firm's careers link to check it directly every run.
   `firms.watchlist.yaml` has 27 checked boards (Blackstone, KKR, Houlihan Lokey, Apollo...) ready to copy in. `ATS_MAP.md` says which firms can't be read directly and come in through LinkedIn instead.
 
+#### Adding firms from the watchlist (step by step)
+`firms.watchlist.yaml` has 27 checked boards (Blackstone, KKR, Houlihan Lokey, Apollo...). Nothing in it runs until you copy it into a person's own file.
+1. Give the person their own search file if they don't have one: `cp firms.yaml profiles/NAME/firms.yaml`. With no `profiles/NAME/firms.yaml`, the shared root `firms.yaml` is used.
+2. Open `firms.watchlist.yaml` and copy the firms you want (the `- name:` line plus the lines under it) into the `firms:` list of `profiles/NAME/firms.yaml`. Keep the two-space indent.
+3. Firms marked `# big` (CIBC, KeyBank, Howden...) list every job they have worldwide. Keep their `queries:` line, or add one like `queries: ["2027 summer", "intern"]`. Without it they hit `workday_max_results` and print a NOTE.
+4. Check the plan without spending anything: `python find_jobs.py --profile NAME --estimate`.
+5. Run it: `python find_jobs.py --profile NAME`. New jobs land in that person's tracker as `new`.
+
+Example `profiles/NAME/firms.yaml` firms list:
+```yaml
+firms:
+  - name: Blackstone
+    workday: https://blackstone.wd1.myworkdayjobs.com/en-US/Blackstone_Campus_Careers
+  - name: CIBC                      # big
+    workday: https://cibc.wd3.myworkdayjobs.com/search
+    queries: ["2027 summer", "intern"]
+```
+A firm that isn't on the watchlist and isn't Workday, Greenhouse or Lever (see `ATS_MAP.md`) still comes in through the LinkedIn `search_queries`, or add it as `careers_page:` (needs FIRECRAWL_API_KEY). `--profile all` searches once per distinct firms.yaml, so people who share a file don't double the cost.
+
 ---
 
 ## 4. The tracker (tracker.csv)

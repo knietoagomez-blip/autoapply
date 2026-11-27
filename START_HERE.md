@@ -86,6 +86,7 @@ open -e profile.yaml
 | resume_path | Her resume's file name. Put the PDF in this folder |
 | transcript_path | Her transcript's file name, same folder. Blank if none |
 | cover_letter_path | Optional, same folder |
+| resume_alt_paths, transcript_alt_paths, cover_letter_alt_paths | Optional lists of other versions, e.g. ["resume.docx", "resume_small.pdf"]. When an upload box says "PDF only" or "1MB max" and the main file doesn't fit, the first one that fits is used. If none fits, the run pauses so she uploads one herself |
 | accept_terms | true = ticks "I agree / I certify" boxes. She's the one certifying |
 | linkedin_share_profile | true = shares her LinkedIn profile when applying, false = doesn't |
 | linkedin_url | Her LinkedIn profile link, for "LinkedIn profile" boxes |

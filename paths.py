@@ -89,6 +89,10 @@ class Person:
         for k in ("resume_path", "transcript_path", "cover_letter_path"):
             if prof.get(k):
                 prof[k] = self.file(prof[k])
+        for k in ("resume_alt_paths", "transcript_alt_paths", "cover_letter_alt_paths"):  # file_limits.py
+            alts = prof.get(k)
+            if alts:
+                prof[k] = [self.file(x) for x in ([alts] if isinstance(alts, str) else alts) if x]
         return prof
 
     def load_secrets(self):

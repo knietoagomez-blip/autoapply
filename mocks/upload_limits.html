@@ -1,0 +1,7 @@
+<!doctype html><html><body><form>
+<div class="field"><label>Resume</label><p>PDF only. Maximum file size 1 MB.</p><input type="file" id="resume" name="resume"></div>
+<div class="field"><label>Transcript</label><input type="file" id="transcript" name="transcript" accept=".docx,.doc"></div>
+<div class="field"><label>Cover letter</label><span>Max 5 MB</span><input type="file" id="cover" name="cover"></div>
+</form>
+<script>window.got = {}; document.querySelectorAll('input[type=file]').forEach(i => i.addEventListener('change', () => { window.got[i.id] = i.files[0] ? i.files[0].name : ''; }));</script>
+</body></html>

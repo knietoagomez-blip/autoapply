@@ -1,1 +1,6 @@
-/* celebrate: styles for its own chunk. */
+/* First-application celebration: confetti canvas + toast. */
+#confetti{position:fixed;inset:0;width:100vw;height:100vh;pointer-events:none;z-index:50}
+.celebrate-toast{position:fixed;left:50%;bottom:28px;transform:translate(-50%,10px);z-index:51;display:flex;align-items:center;gap:10px;background:var(--panel);color:var(--ink);border:1px solid var(--accent);border-radius:var(--radius);padding:14px 20px;font-size:14px;font-weight:500;box-shadow:0 12px 32px rgba(0,0,0,.3);opacity:0;transition:opacity .3s,transform .4s;pointer-events:none;max-width:calc(100vw - 32px)}
+.celebrate-toast.show{opacity:1;transform:translate(-50%,0)}
+.celebrate-toast::before{content:"";width:10px;height:10px;border-radius:50%;background:var(--accent);flex:none}
+@media (prefers-reduced-motion:reduce){.celebrate-toast{transition:none}}

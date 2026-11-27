@@ -8,5 +8,6 @@ if not exist venv\Scripts\activate.bat (
   exit /b 1
 )
 call venv\Scripts\activate.bat
-python web.py
-pause
+rem web.py updates HandsOff before it starts (updater.py), which can change this file while it runs.
+rem One bracketed line is read in full first, so the rest of the old file is never read after that.
+(python web.py & pause & exit /b)

@@ -7,6 +7,7 @@ import paths
 import answers
 import profile_fields
 import essays
+import richtext
 import assessments
 import dates
 import experience
@@ -140,6 +141,8 @@ RS_JS = r"""el => {
       && !c.querySelector('[class*="value-container"], [class*="ValueContainer"]')) return null;
   return !!c.querySelector('[class*="single-value"], [class*="singleValue"], [class*="multi-value"], [class*="multiValue"]');
 }"""
+RS_MULTI_JS = r"""el => { const c = el.closest('[class*="__control"], [class*="-control"]');
+  return !!(c && c.querySelector('[class*="value-container--is-multi"], [class*="ValueContainer--isMulti"], [class*="--is-multi"]')); }"""
 RS_OPTIONS = ('[class*="__menu"] [class*="__option"]:visible, [class*="-menu"] [class*="-option"]:visible, '
               '[role="listbox"] [role="option"]:visible')
 
@@ -258,6 +261,13 @@ def fill_react_selects(page, profile, rules):
             if not el.is_visible() or rs_state(el) is not False:
                 continue
             label = clean(el.evaluate(LABEL_JS))
+            many, _ = richtext.multi_values(label, profile) if el.evaluate(RS_MULTI_JS) else ([], None)
+            if many:  # T22: multi-select, one pick per value
+                got = [v for v in many if pick_react_select(page, el, v, label, None)]
+                if len(got) < len(many) and label not in warned:
+                    print(f"  not in the list for '{label[:60]}': " + ", ".join(v for v in many if v not in got))
+                    warned.add(label)
+                continue
             asked = guarded_question(el, label) if isinstance(rules, answers.ProfileFirst) else None
             key = None
             if asked:
@@ -357,6 +367,8 @@ def fill_text(page, profile):
         try:
             if not el.is_visible() or el.input_value() or rs_state(el) is not None:
                 continue  # React dropdowns: fill_react_selects
+            if el.get_attribute("data-aa-tags") is not None and richtext.multi_values(el.evaluate(LABEL_JS), profile)[0]:
+                continue  # tag box: richtext.fill_tag_inputs typed one tag per value
             if not (el.get_attribute("id") or el.get_attribute("name")) and not asks_the_person(el, rules):
                 continue  # helper box inside a dropdown, not a real field
             if re.search(r"honey|trap|\bbot\b", (el.get_attribute("id") or "") + (el.get_attribute("name") or ""), re.I):
@@ -426,6 +438,18 @@ def fill_textareas(page, profile):
                 el.fill(ans)
         except Exception:
             pass
+
+
+def rich_answer(label, near, profile):
+    """What fill_textareas would type into a box with this label, for rich-text editors (T22). None = leave it."""
+    ans = answer_for(label, profile.get("text_answers", []))
+    if not ans and re.search(r"(companies|employers).{0,40}(worked|employed)|reason for leaving|employment history", label, re.I):
+        ans = profile.get("work_history") or "Please see attached resume."
+    if not ans and essays.configured(profile):
+        ans = essays.answer_for(f"{label} {near}", profile)
+        if ans is None and essays.looks_like_essay(label):
+            essays.hold(label)
+    return ans or None
 
 
 NEAR_TEXT_JS = r"""el => { const p = el.parentElement; return p ? (p.innerText || '').slice(0, 300) : ''; }"""
@@ -1016,12 +1040,14 @@ def fill_all(page, profile, rules, done):
     upload_files(page, profile, done)
     upload_via_button(page, profile, done)
     fill_react_selects(page, profile, rules)
+    richtext.fill_tag_inputs(page, profile, LABEL_JS)  # T22: "type and press Enter" tag boxes, before fill_text
     experience.fill_experience(page, profile, LABEL_JS, done)  # T12: work history entries, before the text fillers
     fill_text(page, profile)
     fill_years(page, profile)
     dates.fill_dates(page, profile, LABEL_JS)  # T11: date boxes and month/day/year dropdowns
     fill_selects(page, rules)
     fill_textareas(page, profile)
+    richtext.fill_rich(page, lambda label, near: rich_answer(label, near, profile))  # T22: editors that aren't textareas
     fill_radios(page, rules)
     fill_choice_buttons(page, rules)
     fill_checkboxes(page, profile)

@@ -11,7 +11,8 @@ import sys, time
 
 
 class _Tee:
-    """Everything printed also goes to run.log, so a stuck run can be diagnosed."""
+    """Everything printed also goes to run.log, so a stuck run can be diagnosed.
+    Until start_log() it goes to memory: a run refused by the lock must not wipe the running one's log."""
     def __init__(self, s, f): self.s, self.f = s, f
     def write(self, x):
         self.s.write(x); self.f.write(x); self.f.flush()
@@ -19,9 +20,18 @@ class _Tee:
     def __getattr__(self, n): return getattr(self.s, n)
 
 
+import io
 import paths
-_log = open(paths.ACTIVE.run_log, "w", encoding="utf-8")
-sys.stdout = _Tee(sys.stdout, _log)
+sys.stdout = _Tee(sys.stdout, io.StringIO())
+
+
+def start_log():
+    """Call after paths.ACTIVE.lock(): open run.log fresh and copy in what was printed so far."""
+    early = sys.stdout.f.getvalue()
+    log = open(paths.ACTIVE.run_log, "w", encoding="utf-8")
+    log.write(early)
+    log.flush()
+    sys.stdout.f = log
 import re
 
 import yaml
@@ -244,6 +254,7 @@ def main():
         raise SystemExit(f"Not a job link: {', '.join(bad)}\n"
                          "Pass full links that start with https://. (Leave out notes like '# retries ...'.)")
     paths.ACTIVE.lock()
+    start_log()
     profile = paths.ACTIVE.load_profile()
     try:
         gated = approval.required(profile)

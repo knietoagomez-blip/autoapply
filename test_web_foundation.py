@@ -92,7 +92,7 @@ class HookTests(Base):
     def open(self, rows=None, init=None):
         box = self.box(rows or [row("A", "new"), row("B", "submitted")], setting="")
         web = self.web(box)
-        page = self.browser.new_page(viewport={"width": 1440, "height": 900})
+        page = self.browser.new_page(viewport={"width": 1440, "height": 900}, color_scheme="dark")
         self.addCleanup(page.close)
         self.errors, self.logs = [], []
         page.on("pageerror", lambda e: self.errors.append(str(e)))
@@ -108,12 +108,12 @@ class HookTests(Base):
         page = self.open()
         self.assertEqual(page.title(), "HandsOff")
         self.assertEqual(page.evaluate("document.documentElement.dataset.theme"), "dark")
-        self.assertTrue(page.locator("#sideCard").is_hidden())  # no slot content = no gap in the sidebar
+        self.assertIn("This week", page.locator("#sideCard").text_content())  # chunk A's card (the only side-card slot)
         self.assertEqual(page.locator(".after-stats").count(), 0)
         self.assertEqual(page.locator(".rowlead").count(), 0)
         page.locator("#theme").click()
         self.assertEqual(page.evaluate("document.documentElement.dataset.theme"), "light")
-        self.assertIn("Dark main area", page.locator("#theme").inner_text())
+        self.assertIn("Light mode", page.locator("#theme").inner_text())
         self.assertEqual(self.errors, [])
 
     def test_every_slot_shows_where_it_belongs(self):
@@ -157,7 +157,8 @@ class HookTests(Base):
         page.locator("tbody tr").first.wait_for()
         page.locator("tbody tr").first.locator("summary").click()
         page.locator("#settings").click()
-        self.assertEqual(page.locator("#settingsBody").inner_text(), "Nothing to set yet.")
+        self.assertIn("Appearance", page.locator("#settingsBody").inner_text())  # the others' slots still show
+        self.assertNotIn("boom", page.locator("#settingsBody").inner_text())
         self.assertEqual(page.locator("tbody tr").count(), 2)
         self.assertEqual(self.errors, [])
         self.assertTrue(any("boom" in m for m in self.logs))  # logged, not swallowed silently
@@ -195,11 +196,11 @@ class HookTests(Base):
         self.assertTrue(page.locator("#settingsDlg").evaluate("d=>!d.open"))
         self.assertEqual(self.errors, [])
 
-    def test_settings_dialog_opens_and_shows_the_empty_text(self):
+    def test_settings_dialog_opens_and_closes(self):
         page = self.open()
         page.locator("#settings").click()
         self.assertTrue(page.locator("#settingsDlg").evaluate("d=>d.open"))
-        self.assertEqual(page.locator("#settingsBody").inner_text(), "Nothing to set yet.")
+        self.assertIn("Appearance", page.locator("#settingsBody").inner_text())  # chunk A's settings fill it now
         page.locator("#setClose").click()
         self.assertTrue(page.locator("#settingsDlg").evaluate("d=>!d.open"))
         names = page.locator(".sidelink").evaluate_all("els=>els.map(e=>e.textContent.trim())")

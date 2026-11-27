@@ -56,12 +56,12 @@ aside{background:var(--side);color:var(--side-ink);padding:30px 18px 18px;displa
 .brand:hover .logo .burst{transform:scale(.9)}
 nav{display:flex;flex-direction:column;gap:4px}
 nav button{all:unset;white-space:nowrap;cursor:pointer;display:flex;align-items:center;gap:12px;padding:11px 14px;border-radius:12px;color:var(--side-ink);font-size:15px}
-nav button:hover{background:rgba(0,0,0,.04)}
+nav button:hover{background:var(--side-hover)}
 nav button.on{background:var(--side-on);color:var(--side-accent);font-weight:500}
 nav button:focus-visible{outline:2px solid var(--side-accent)}
 nav .n{margin-left:auto;font-size:11.5px;font-family:var(--f-mono);background:var(--side-line);color:var(--side-muted);padding:1px 8px;border-radius:8px}
-nav .n.hot{background:var(--side-accent);color:#fff}
-.cheer{margin-top:auto;background:#e6e5d8;border-radius:16px;padding:18px;color:var(--side-ink)}
+nav .n.hot{background:var(--side-accent);color:var(--side-hot-ink)}
+.cheer{margin-top:auto;background:var(--side-card);border-radius:16px;padding:18px;color:var(--side-ink)}
 .cheer h4{margin:0 0 8px;font-family:var(--f-brand);font-weight:400;font-size:23px;line-height:1.25}
 .cheer p{margin:0;font-size:12.5px;color:var(--side-muted);line-height:1.5}
 .sidelink{all:unset;cursor:pointer;display:flex;align-items:center;gap:10px;padding:6px 12px;font-size:13.5px;color:var(--side-muted);border-radius:8px}
@@ -69,11 +69,11 @@ nav .n.hot{background:var(--side-accent);color:#fff}
 .who{border-top:1px solid var(--side-line);padding-top:12px;position:relative}
 .who>summary{list-style:none;cursor:pointer;display:flex;align-items:center;gap:10px;padding:6px 10px;border-radius:10px}
 .who>summary::-webkit-details-marker{display:none}
-.who>summary:hover{background:rgba(0,0,0,.04)}
+.who>summary:hover{background:var(--side-hover)}
 .who .lab{font-size:10.5px;letter-spacing:.12em;text-transform:uppercase;color:var(--side-muted)}
 .who .nm{font-weight:500;font-size:15px}
 .who .chev{margin-left:auto;color:var(--side-muted)}
-.who .menu{position:absolute;bottom:58px;left:0;right:0;background:#fbf9f5;border:1px solid var(--side-line);border-radius:12px;padding:6px;box-shadow:0 8px 28px rgba(40,30,20,.18);display:flex;flex-direction:column;gap:2px}
+.who .menu{position:absolute;bottom:58px;left:0;right:0;background:var(--side-menu);border:1px solid var(--side-line);border-radius:12px;padding:6px;box-shadow:0 8px 28px rgba(40,30,20,.18);display:flex;flex-direction:column;gap:2px}
 .person{all:unset;cursor:pointer;display:flex;align-items:center;gap:10px;padding:8px 10px;border-radius:9px}
 .person:hover,.person.on{background:var(--side-on)}
 .person .meta{font-size:12px;color:var(--side-muted)}

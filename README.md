@@ -76,7 +76,7 @@ Optional: list specific firms in `firms.yaml` to check their career sites direct
 Role filter lives in `classify.py`: front office (IB, S&T, research, PE, VC, HF, credit, AM, corp dev, corporate banking) and middle office (risk, treasury, product control, valuation, FP&A, compliance, strategy). Ops, tech, audit, accounting, Associate/MBA, full-time and unpaid postings get dropped.
 
 ## Web app extras
-Settings and tools in the web app, all optional: a light, dark or system theme, a "This week" goal card, Overview charts, firm logos (letter tiles by default, real icons only if you turn them on), bulk actions with Undo, saved views, CSV export, desktop alerts, one-click Retry, closing-date tags and reminders, and keyboard shortcuts. Details are in [START_HERE.md](START_HERE.md#web-app-extras).
+Settings and tools in the web app, all optional: a light, dark or system theme, a "This week" goal card, Overview charts, firm logos (real site icons when available, with letter tiles as a fallback), bulk actions with Undo, saved views, CSV export, desktop alerts, one-click Retry, closing-date tags and reminders, and keyboard shortcuts. Details are in [START_HERE.md](START_HERE.md#web-app-extras).
 
 Shortcuts (press `?` in the app for the full list): `g` then `o` / `a` / `d` / `r` / `p` go to a screen, `j` / `k` move through jobs, `x` ticks, `o` opens the posting, `n` note, `i` interviewing, `/` search, `t` theme, `c` continue a paused run.
 

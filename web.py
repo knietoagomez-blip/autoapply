@@ -31,6 +31,7 @@ import answers
 import approval
 import csvstore
 import importer
+import updater
 from csvstore import load_rows, save_rows
 
 ROOT = Path(__file__).resolve().parent
@@ -550,6 +551,8 @@ class Handler(BaseHTTPRequestHandler):
                 return self._send(200, tracker(name))
             if u.path == "/api/profile":
                 return self._send(200, profile_info(name))
+            if u.path == "/api/update":
+                return self._send(200, {"note": UPDATE["note"], "available": UPDATE["available"]})
             if u.path == "/api/debug":
                 f = folder(name) / "debug_fields.json"
                 return self._send(200, {"text": f.read_text(encoding="utf-8") if f.exists() else ""})
@@ -602,6 +605,11 @@ class Handler(BaseHTTPRequestHandler):
                 return self._send(413, {"error": "That's too big to send. Imports can be up to 5 MB."})
             body = json.loads(self.rfile.read(size) or b"{}")
             name = body.get("person", "")
+            if u.path == "/api/update":
+                return self._send(200, update_now())
+            if u.path == "/api/update/dismiss":
+                UPDATE["note"] = None
+                return self._send(200, {"ok": True})
             if u.path == "/api/find":
                 return self._send(200, start(name, "find", body).state())
             if u.path == "/api/apply":
@@ -641,6 +649,55 @@ class Handler(BaseHTTPRequestHandler):
         return self._send(404, {"error": "not found"})
 
 
+# ---------- updates (see updater.py) ----------
+
+NOTE_STATES = ("updated", "updated_pkgs", "branch", "dirty", "ahead", "failed", "pkgs_failed", "no_venv", "no_access")
+UPDATE = {"note": None, "available": False, "checked": None}  # what the page's banner shows
+CHECK_EVERY = 30 * 60  # seconds between background checks for a newer main
+SERVER = {}  # the running server, so an update from the page can restart it
+
+
+def set_note(res):
+    """Keep a start-up result the person should see (not 'up to date' or 'no internet')."""
+    UPDATE["note"] = res.get("message") if res and res.get("state") in NOTE_STATES else None
+
+
+def watch_for_updates(stop):
+    """Background: every CHECK_EVERY seconds, fetch main and say if a clean update is waiting."""
+    while not stop.wait(60 if UPDATE["checked"] is None else CHECK_EVERY):
+        res = updater.check()
+        UPDATE["checked"] = time.time()
+        if res["state"] not in ("offline", "failed", "no_access"):  # keep the last answer while offline
+            UPDATE["available"] = res["state"] == "available"
+
+
+def update_now():
+    """The page's Update button: refused during a run; on success the server restarts itself."""
+    busy = [n for n, r in RUNS.items() if not r.done]
+    if busy:
+        raise ValueError("Wait until the run finishes (or stop it), then update.")
+    res = updater.update()
+    if res["state"] not in ("updated", "updated_pkgs"):
+        UPDATE["available"] = False
+        raise ValueError(res.get("message") or "HandsOff couldn't update itself this time.")
+    UPDATE["available"] = False
+    srv = SERVER.get("srv")
+    if srv:
+        SERVER["restart"] = res
+        threading.Timer(0.5, srv.shutdown).start()  # after this reply has gone out
+    return {"restarting": bool(srv), "message": res["message"]}
+
+
+def restart(note=None, open_browser=False):
+    """Run web.py again (new code, same arguments). It won't update again or open another tab."""
+    args = [a for a in sys.argv[1:] if a != "--no-open"] + ([] if open_browser else ["--no-open"])
+    env = dict(os.environ, HANDSOFF_UPDATED="1", HANDSOFF_UPDATE_NOTE=note or "")
+    cmd = [sys.executable, str(ROOT / "web.py"), *args]
+    if os.name == "nt":  # no real exec on Windows: run it in this console and pass its exit code on
+        sys.exit(subprocess.call(cmd, env=env))
+    os.execve(sys.executable, cmd, env)
+
+
 def setup_problems():
     """T25: plain-English reasons the runs would fail, checked before the server starts."""
     out = []
@@ -659,8 +716,23 @@ def main():
     ap.add_argument("--port", type=int, default=8765)
     ap.add_argument("--no-open", action="store_true")
     a = ap.parse_args()
-    srv = ThreadingHTTPServer(("127.0.0.1", a.port), Handler)
+    srv = ThreadingHTTPServer(("127.0.0.1", a.port), Handler)  # first, so a second copy stops here
     srv.daemon_threads = True
+    if os.environ.get("HANDSOFF_UPDATED"):  # this start came from an update: show its result
+        os.environ.pop("HANDSOFF_UPDATED")
+        UPDATE["note"] = os.environ.pop("HANDSOFF_UPDATE_NOTE", "") or None
+    else:
+        print("Checking for updates...", flush=True)
+        res = updater.update()
+        if res.get("message"):
+            print(res["message"])
+        if res["state"] in ("updated", "updated_pkgs"):
+            srv.server_close()
+            restart(res["message"], open_browser=not a.no_open)
+        set_note(res)
+    SERVER["srv"] = srv
+    stop = threading.Event()
+    threading.Thread(target=watch_for_updates, args=(stop,), daemon=True).start()
     url = f"http://127.0.0.1:{a.port}/"
     print(f"HandsOff is running at {url}  (Ctrl+C to stop)")
     for msg in setup_problems():
@@ -674,8 +746,13 @@ def main():
     except KeyboardInterrupt:
         pass
     finally:
+        stop.set()
         for r in RUNS.values():
             r.stop()
+    if SERVER.get("restart"):  # the page's Update button: start the new version on the same port
+        srv.server_close()
+        print(SERVER["restart"]["message"], "Restarting...")
+        restart(SERVER["restart"]["message"])
 
 
 if __name__ == "__main__":

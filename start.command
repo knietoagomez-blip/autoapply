@@ -7,4 +7,5 @@ if [ ! -f venv/bin/activate ]; then
   read -r -p "Press Enter to close." _; exit 1
 fi
 source venv/bin/activate
-python web.py
+# web.py first updates HandsOff to the newest version when it safely can (updater.py).
+exec python web.py

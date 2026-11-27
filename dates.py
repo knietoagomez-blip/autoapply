@@ -111,7 +111,8 @@ SCAN_JS = r"""(LABEL) => {
   const near = el => { let n = el; for (let i = 0; i < 5 && n.parentElement; i++) { n = n.parentElement;
       if (n.querySelectorAll('input,select,textarea').length > 3) break; }
     const lg = el.closest('fieldset') && el.closest('fieldset').querySelector('legend');
-    return ((lg ? lg.innerText + ' ' : '') + (n.innerText || '')).slice(0, 300); };
+    if (lg && lg.innerText.trim()) return lg.innerText.slice(0, 300);  // the group's own question
+    return (n.innerText || '').slice(0, 300); };
   document.querySelectorAll('input,select').forEach((el, i) => {
     if (el.offsetParent === null || el.disabled) return;
     el.setAttribute('data-aa-date', i);
@@ -131,6 +132,14 @@ SCAN_JS = r"""(LABEL) => {
 }"""
 
 
+def question_date(label, near, profile):
+    """The label decides when it names a date we know (or one we must not fill, like date of birth);
+    otherwise the text around the field (a fieldset legend, a heading) does."""
+    if NOT_Q.search(str(label or "")):
+        return None
+    return wanted(label, profile) or wanted(near, profile)
+
+
 def fill_dates(page, profile, label_js):
     """Fills the date fields this profile can answer. Returns how many it filled."""
     try:
@@ -140,10 +149,9 @@ def fill_dates(page, profile, label_js):
     n = 0
     for it in items:
         try:
-            question = f"{it['label']} {it['near']}"
             el = page.locator(f'[data-aa-date="{it["id"]}"]').first
             if it["tag"] == "SELECT":
-                d = wanted(question, profile)
+                d = question_date(it["label"], it["near"], profile)
                 v = option_for(it["part"], d, it["options"]) if d else None
                 if v is not None:
                     el.select_option(value=v)
@@ -151,7 +159,7 @@ def fill_dates(page, profile, label_js):
                 continue
             if it["type"] not in ("date", "month") and not looks_like_date_box(it["placeholder"], it["label"]):
                 continue
-            d = wanted(f"{it['label']} {it['near'][:120]}", profile)
+            d = question_date(it["label"], "", profile) if it["label"].strip() else question_date("", it["near"][:120], profile)
             if not d:
                 continue
             if it["type"] == "date":

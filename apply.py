@@ -44,6 +44,7 @@ import answers
 import approval
 import dedupe
 import firm_limits
+import stdin_peek
 import csvstore
 from csvstore import TrackerError
 from tracker import load_rows, save_rows
@@ -211,7 +212,6 @@ def resolve_linkedin(ctx, page, url, share=True):
         return None
 
     # Keep watching the tabs (no Enter needed). Type s + Enter to skip.
-    import select, sys
     target, told = None, False
     for i in range(400):  # about 10 minutes
         target = company_tab()
@@ -229,7 +229,7 @@ def resolve_linkedin(ctx, page, url, share=True):
         except Exception:
             pass
         page.wait_for_timeout(1500)
-        if select.select([sys.stdin], [], [], 0)[0] and sys.stdin.readline().strip().lower() == "s":
+        if stdin_peek.skip_typed():
             return None, None
     if target is None:
         return None, None

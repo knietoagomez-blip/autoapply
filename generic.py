@@ -6,6 +6,7 @@ import paths
 
 import answers
 from workday import ask_human, answer_for, rules_for, fill_radios, best_option, signature as step_heading
+from workday import SOURCE_QUESTION, best_sources, word_re
 
 LABEL_JS = """el => {
   const t = x => (x || '').trim();
@@ -29,11 +30,13 @@ TEXT_FIELDS = [
     (r"full (legal )?name|^\s*signature|e-?signature", "full_name"),
     (r"^(?!.*ext).*(phone|mobile)", "phone"),
     (r"address( line)? ?1|street", "address1"),
+    (r"mailing address|full address|home address|current address|permanent address|^\W*address\W*$", "_full_address"),
     (r"\bcity\b", "city"),
     (r"^(?!.*exten).*(zip|postal)", "postal_code"),
     (r"school|university|college|institution", "school"),
     (r"\bgpa\b|grade point|overall result", "gpa"),
     (r"linked ?in", "linkedin_url"),
+    (r"^\W*(discipline|major|field of study|area of study)\W*$", "major"),
     (r"preferred (first )?name|nick ?name", "first_name"),
 ]
 
@@ -89,6 +92,196 @@ def is_typeahead(el):
                 or el.get_attribute("aria-haspopup") in ("listbox", "true") or el.get_attribute("list"))
 
 
+# school / major only from a short label like "School*": "Are you attending university on an F-1 visa?" is a question
+SHORT_ONLY = {"school", "major"}
+
+
+def full_address(profile):
+    tail = " ".join(str(profile.get(k) or "") for k in ("state", "postal_code")).strip()
+    parts = [str(profile.get(k) or "").strip() for k in ("address1", "city")] + [tail]
+    return ", ".join(x for x in parts if x)
+
+
+def profile_field(label, profile):
+    """(value, key) from TEXT_FIELDS for this label, or (None, None)."""
+    for pat, key in TEXT_FIELDS:
+        if not re.search(pat, label, re.I):
+            continue
+        if key in SHORT_ONLY and ("?" in label or len(" ".join(label.split())) > 40):
+            continue
+        value = full_address(profile) if key == "_full_address" else profile.get(key)
+        if value:
+            return str(value), key
+    return None, None
+
+
+# ---------- React-style dropdowns (Greenhouse job-boards, many others): an <input role=combobox> inside a
+# "...__control" box. The answer is picked from the list; the typed text never counts and the input stays
+# empty after a pick, so "chosen" is read from the single-value box instead. ----------
+
+RS_CONTROL = '[class*="__control"], [class*="-control"]'
+RS_JS = r"""el => {
+  const c = el.closest('[class*="__control"], [class*="-control"]');
+  if (!c || c === el || el.getAttribute('role') !== 'combobox') return null;
+  // react-select v5 wraps its input in a data-value box; older ones have a value container
+  if (!(el.parentElement && el.parentElement.hasAttribute('data-value'))
+      && !c.querySelector('[class*="value-container"], [class*="ValueContainer"]')) return null;
+  return !!c.querySelector('[class*="single-value"], [class*="singleValue"], [class*="multi-value"], [class*="multiValue"]');
+}"""
+RS_OPTIONS = ('[class*="__menu"] [class*="__option"]:visible, [class*="-menu"] [class*="-option"]:visible, '
+              '[role="listbox"] [role="option"]:visible')
+
+# "School*", "Discipline*", "Country": answered from the profile, everything else from the answer rules
+PICK_FIELDS = [
+    (r"^\W*(school|university|college|institution)( name)?\W*$", "school"),
+    (r"^\W*(discipline|major|field of study|area of study|concentration)\W*$", "major"),
+    (r"^\W*(country|country of residence)\W*$", "country"),
+]
+SOURCE_PREFS = [["LinkedIn"], ["job board", "job boards", "job site", "job posting", "online job"],
+                ["internet", "online", "website"], ["other"]]
+US = re.compile(r"^\s*(united states( of america)?|u\.?s\.?a?\.?|america)\s*$", re.I)
+
+
+def rs_state(el):
+    """True = a choice is shown, False = empty React dropdown, None = not a React dropdown."""
+    try:
+        return el.evaluate(RS_JS)
+    except Exception:
+        return None
+
+
+def clean(t):
+    return " ".join(str(t).replace("–", "-").replace("—", "-").split())
+
+
+def choose(texts, value, label):
+    """Index of the option to pick, or None."""
+    if not texts:
+        return None
+    if SOURCE_QUESTION.search(label) or re.search(r"\bsource\b|referred by|where did you (hear|find|see)", label, re.I):
+        top = best_sources(texts, [[value]] + SOURCE_PREFS)
+        if top:
+            return texts.index(top[0])
+    if US.match(value):
+        for cand in ("United States", "United States of America", "USA", "US"):
+            rx = word_re(cand)
+            starts = [i for i, t in enumerate(texts) if rx.match(clean(t))]
+            if starts:
+                return min(starts, key=lambda i: len(texts[i]))  # "United States", not "... Minor Outlying Islands"
+    k = pick_option([(None, "")] + [(i, clean(t)) for i, t in enumerate(texts)], clean(value))
+    if k is not None:
+        return k
+    words = [w.lower() for w in re.findall(r"[A-Za-z]{4,}", value)]
+    if len(words) >= 2:  # "Rutgers University-New Brunswick" vs "Rutgers University - New Brunswick"
+        scores = [sum(w in t.lower() for w in words) for t in texts]
+        best = max(scores)
+        if best >= 2 and scores.count(best) == 1:
+            return scores.index(best)
+    return None
+
+
+def search_terms(value, key):
+    first = value.split()[0] if value.split() else value
+    if US.match(value):
+        return ["United States", "United"]
+    if key == "school":
+        return [first, value]
+    return [value, first] if first != value else [value]
+
+
+def shown(page):
+    opts = page.locator(RS_OPTIONS)
+    return opts, [clean(opts.nth(i).inner_text()) for i in range(min(opts.count(), 200))]
+
+
+def pick_react_select(page, el, value, label, key):
+    """Open the list, click the closest option; type a short search only if it isn't shown. True if chosen."""
+    el.click()
+    page.wait_for_timeout(700)
+    opts, texts = shown(page)
+    k = choose(texts, value, label)
+    if k is None:
+        for q in search_terms(value, key):
+            el.fill(q)
+            page.wait_for_timeout(1500)  # school/discipline lists load from the server
+            opts, texts = shown(page)
+            k = choose(texts, value, label)
+            if k is not None:
+                break
+    if k is None:
+        el.fill("")
+        page.keyboard.press("Escape")
+        return False
+    try:
+        opts.nth(k).scroll_into_view_if_needed(timeout=2000)
+        opts.nth(k).click(timeout=3000)
+    except Exception:
+        el.focus()
+        for _ in range(k + 1):
+            page.keyboard.press("ArrowDown")
+        page.keyboard.press("Enter")
+    page.wait_for_timeout(500)
+    return bool(rs_state(el))
+
+
+def fill_react_selects(page, profile, rules):
+    warned = profile.setdefault("_rs_warned", set())
+    for el in page.locator('input[role="combobox"]').all():
+        try:
+            if not el.is_visible() or rs_state(el) is not False:
+                continue
+            label = clean(el.evaluate(LABEL_JS))
+            asked = guarded_question(el, label) if isinstance(rules, answers.ProfileFirst) else None
+            key = None
+            if asked:
+                value = guarded_answer(asked, rules)
+                if not value:
+                    answers.hold(asked)
+                    continue
+            else:
+                value = next((profile.get(k) for pat, k in PICK_FIELDS if re.search(pat, label, re.I)), None)
+                key = next((k for pat, k in PICK_FIELDS if re.search(pat, label, re.I)), None)
+                if not value:
+                    value = answer_for(label, rules)
+            if not value:
+                if label not in warned:
+                    print(f"  no answer for dropdown: {label[:80]}")
+                    warned.add(label)
+                continue
+            if not pick_react_select(page, el, str(value), label, key) and label not in warned:
+                print(f"  couldn't pick '{value}' in dropdown: {label[:80]}")
+                warned.add(label)
+        except Exception:
+            pass
+
+
+YEAR_EDU_JS = r"""el => { let n = el;
+  for (let i = 0; i < 6 && n; i++) { n = n.parentElement;
+    if (n && [...n.querySelectorAll('label')].some(l => /^\s*(school|university|college)\b/i.test(l.innerText))) return true; }
+  return false; }"""
+
+
+def fill_years(page, profile):
+    """Education start/end year number boxes (Greenhouse). End = grad_year, start = school_start or grad_year - 4."""
+    grad = str(profile.get("grad_year") or "")
+    start = str(profile.get("school_start") or (int(grad) - 4 if grad.isdigit() else ""))
+    for el in page.locator('input[type="number"]').all():
+        try:
+            if not el.is_visible() or el.input_value() or not el.evaluate(YEAR_EDU_JS):
+                continue
+            label = el.evaluate(LABEL_JS)
+            if re.search(r"(end|graduation|grad)\b.{0,15}year", label, re.I):
+                value = grad
+            elif re.search(r"start\b.{0,15}year", label, re.I):
+                value = start
+            else:
+                continue
+            if value:
+                el.fill(value)
+        except Exception:
+            pass
+
+
 def ordered_inputs(page):
     """Postal code first: on Oracle-style forms picking it fills in city/state/county."""
     els = page.locator(TEXT_INPUTS).all()
@@ -129,8 +322,8 @@ def fill_text(page, profile):
     rules = rules_for(profile)
     for el in ordered_inputs(page):
         try:
-            if not el.is_visible() or el.input_value():
-                continue
+            if not el.is_visible() or el.input_value() or rs_state(el) is not None:
+                continue  # React dropdowns: fill_react_selects
             if not (el.get_attribute("id") or el.get_attribute("name")) and not asks_the_person(el, rules):
                 continue  # helper box inside a dropdown, not a real field
             if re.search(r"honey|trap|\bbot\b", (el.get_attribute("id") or "") + (el.get_attribute("name") or ""), re.I):
@@ -148,11 +341,7 @@ def fill_text(page, profile):
                 else:
                     answers.hold(asked)
                 continue
-            value = None
-            for pat, key in TEXT_FIELDS:
-                if re.search(pat, label, re.I) and profile.get(key):
-                    value, field = str(profile[key]), key
-                    break
+            value, field = profile_field(label, profile)
             if value is None and is_typeahead(el):      # e.g. State / County type-and-pick boxes
                 value, field = answer_for(label, rules), "rule"
             if not value:
@@ -192,10 +381,9 @@ def fill_textareas(page, profile):
             if not ans and re.search(r"(companies|employers).{0,40}(worked|employed)|reason for leaving|employment history", label, re.I):
                 ans = profile.get("work_history") or "Please see attached resume."
             if not ans:
-                for pat, key in TEXT_FIELDS:
-                    if key in ("school", "major", "full_name") and re.search(pat, label, re.I) and profile.get(key):
-                        ans = str(profile[key])
-                        break
+                value, key = profile_field(label, profile)
+                if key in ("school", "major", "full_name"):
+                    ans = value
             if ans:
                 el.fill(ans)
         except Exception:
@@ -767,7 +955,9 @@ def fill_all(page, profile, rules, done):
     fix_bad_prefills(page)
     upload_files(page, profile, done)
     upload_via_button(page, profile, done)
+    fill_react_selects(page, profile, rules)
     fill_text(page, profile)
+    fill_years(page, profile)
     fill_selects(page, rules)
     fill_textareas(page, profile)
     fill_radios(page, rules)

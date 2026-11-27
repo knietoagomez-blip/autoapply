@@ -577,6 +577,22 @@ print("@@" + json.dumps(out, sort_keys=True))
 '''
 
 
+# Fields the base filled wrongly and later fixes changed on purpose: (form kind, field id)
+INTENDED = {
+    # "...referred you (school or university contact)" got the School name: School now needs a short label
+    ("generic", "ref_name"),
+}
+
+
+def drop_intended(data):
+    out = json.loads(data)
+    for form in out["forms"]:
+        for kind, key in INTENDED:
+            if form["kind"] == kind:
+                form["values"].pop(key, None)
+    return json.dumps(out, sort_keys=True)
+
+
 class UnchangedWhenOffTests(unittest.TestCase):
     def dump(self, code_dir):
         r = subprocess.run([sys.executable, "-B", "-c", DUMP, str(code_dir), str(REPO)],
@@ -596,7 +612,7 @@ class UnchangedWhenOffTests(unittest.TestCase):
                 (new / f.name).write_bytes(f.read_bytes())
             self.assertFalse((old / "answers.py").exists())
             a, b = self.dump(old), self.dump(new)
-        self.assertEqual(a[1].encode(), b[1].encode())  # rules, answers and every filled page, byte for byte
+        self.assertEqual(drop_intended(a[1]).encode(), drop_intended(b[1]).encode())  # byte for byte
         self.assertEqual(a[0], b[0])                    # and what was printed
         got = json.loads(b[1])
         self.assertEqual(len(got["forms"]), 8)

@@ -59,10 +59,28 @@ class WebUiTests(Base):
         self.assertEqual(r.status, 200)
         self.assertEqual(r.headers["content-type"], "font/woff2")
         self.assertTrue(r.body().startswith(b"wOF2"))
-        for f in ("logo-cloud.png", "logo-burst.png"):  # sidebar logo, cut out of the icon
-            r = page.request.get(page.url.split("#")[0].rstrip("/") + "/" + f)
-            self.assertEqual((r.status, r.headers["content-type"]), (200, "image/png"))
+        for part in ("cloud", "burst"):  # sidebar logo, cut out of the icon and inlined (no server route needed)
+            mask = page.eval_on_selector(f".brand .logo .{part}", "e => getComputedStyle(e).webkitMaskImage || getComputedStyle(e).maskImage")
+            self.assertIn("data:image/png;base64", mask)
         self.assertTrue(page.locator(".brand .logo").is_visible())
+        self.assertNotIn("internships", page.locator(".brand").inner_text().lower())
+
+    def test_headline_rotates(self):
+        self.sandbox = self.box([row("A", "new")])
+        web = self.web(self.sandbox)
+        page = self.browser.new_page()
+        self.addCleanup(page.close)
+        page.clock.install()
+        page.goto(web.base)
+        h = page.locator("#headline")
+        h.wait_for()
+        seen = [h.inner_text()]
+        for _ in range(10):
+            page.clock.run_for(10500)
+            seen.append(h.inner_text())
+        self.assertEqual(len(set(seen[:10])), 10)  # ten different lines, one every 10 seconds
+        self.assertEqual(seen[10], seen[0])  # then it starts over
+        self.assertTrue(all(t.endswith(".") for t in seen))
         page.evaluate("document.fonts.ready")
         self.assertTrue(page.evaluate('document.fonts.check(\'800 33px "HandsOff Brand"\')'))
         self.assertEqual(page.request.get(page.url.split("#")[0].rstrip("/") + "/fonts/../web.py").status, 403)

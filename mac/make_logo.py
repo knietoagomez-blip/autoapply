@@ -1,10 +1,14 @@
 """Cuts the HandsOff cloud logo out of mac/icon-source.png for the web app sidebar (no black square).
 
-Writes two alpha masks, webapp/logo-cloud.png (the white cloud) and webapp/logo-burst.png (the coral arrows
-and sparks). The page paints them with CSS mask-image, so the colors follow the theme tokens
-(--brand-ink for the cloud, --brand-coral for the burst) and the cloud stays visible on the cream sidebar.
+Makes two alpha masks, the white cloud and the coral arrows + sparks, and writes them into
+webapp/index.html as data: URLs (the `.logo .cloud{--m:...}` and `.logo .burst{--m:...}` lines), so the logo
+needs no extra file or server route. The page paints them with CSS mask-image, so the colors follow the theme
+tokens (--brand-ink for the cloud, --brand-coral for the burst) and the cloud stays visible on the cream sidebar.
 Run after changing the artwork: python mac/make_logo.py  (needs Pillow + numpy)
 """
+import base64
+import io
+import re
 from pathlib import Path
 
 import numpy as np
@@ -12,8 +16,8 @@ from PIL import Image
 
 HERE = Path(__file__).resolve().parent
 SRC = HERE / "icon-source.png"
-OUT = HERE.parent / "webapp"
-SIZE = 192  # 3x the 64px it's shown at, sharp on Retina
+PAGE = HERE.parent / "webapp" / "index.html"
+SIZE = 160  # 3x the 64px it's shown at, sharp on Retina
 
 
 def masks(src):
@@ -34,16 +38,25 @@ def crop_box(w, c, pad=0.04):
     return [round(cx - side / 2), round(cy - side / 2), round(cx + side / 2), round(cy + side / 2)]
 
 
-def to_png(alpha, box, path):
+def data_url(alpha, box):
     im = Image.fromarray((alpha * 255).astype("uint8"), "L").crop(box).resize((SIZE, SIZE), Image.LANCZOS)
     out = Image.new("LA", im.size, 0)
     out.putalpha(im)
-    out.save(path, optimize=True)
+    buf = io.BytesIO()
+    out.save(buf, "PNG", optimize=True)
+    return "data:image/png;base64," + base64.b64encode(buf.getvalue()).decode()
+
+
+def write_page(cloud, burst):
+    html = PAGE.read_text(encoding="utf-8")
+    for part, url in (("cloud", cloud), ("burst", burst)):
+        html, n = re.subn(r'(\.logo \.%s\{--m:url\(")[^"]*("\))' % part, lambda m: m.group(1) + url + m.group(2), html)
+        assert n == 1, f".logo .{part} line not found in {PAGE}"
+    PAGE.write_text(html, encoding="utf-8")
 
 
 if __name__ == "__main__":
     w, c = masks(Image.open(SRC))
     box = crop_box(w, c)
-    to_png(w, box, OUT / "logo-cloud.png")
-    to_png(c, box, OUT / "logo-burst.png")
-    print("wrote", OUT / "logo-cloud.png", "and", OUT / "logo-burst.png")
+    write_page(data_url(w, box), data_url(c, box))
+    print("wrote the logo into", PAGE)

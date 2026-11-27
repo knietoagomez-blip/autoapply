@@ -1,6 +1,6 @@
-# AutoApply: Master Guide
+# HandsOff: Master Guide
 
-Everything lives in this folder: `Desktop/autoapply`.
+Everything lives in this folder: `Desktop/autoapply` (the app used to be called AutoApply; the folder keeps its old name).
 
 ---
 
@@ -17,13 +17,14 @@ You know it worked when the prompt starts with `(venv)`.
 
 ## 2. The commands
 
-**Easiest: the web app.** Run `python web.py`. It opens AutoApply in your browser (http://127.0.0.1:8765) with a person switcher, the job list, a live view of each run, and the profile editor. When a run needs you (CAPTCHA, email code, review page) the page shows a "Needs you" card: do the step in Chrome, then press its button instead of Enter. Keep the Terminal window open while you use it. Everything below still works from Terminal too.
+**Easiest: the web app.** Run `python web.py`. It opens HandsOff in your browser (http://127.0.0.1:8765) with a person switcher, the job list, a live view of each run, and the profile editor. When a run needs you (CAPTCHA, email code, review page) the page shows a "Needs you" card: do the step in Chrome, then press its button instead of Enter. Keep the Terminal window open while you use it. Everything below still works from Terminal too.
 No Terminal needed: double-click `start.command` (Mac; the first time, right-click > Open) or `start.bat` (Windows). It activates the venv and starts the web app, and says what to install if the venv is missing. If a run drops its live log (Wi-Fi, laptop sleep), the page reconnects by itself and picks up where it stopped. Long job lists show 150 rows at a time, with a "Show more" button.
 
-**App icon on a Mac (Launchpad / Dock).** Once, double-click `install_mac_app.command` in this folder (the first time, right-click > Open > Open), or in Terminal run `bash install_mac_app.command`. It makes `AutoApply.app` in your Applications folder (`~/Applications`) with its own icon. From then on, open AutoApply from Launchpad, Spotlight or Applications. To keep it in the Dock: open it, then right-click its Dock icon > Options > Keep in Dock.
-- Clicking it opens a Terminal window running the web app and opens the page. Close that window (or Ctrl+C) to stop AutoApply. If it's already running, the icon just opens the page again.
-- If macOS says it "can't be opened": right-click `AutoApply.app` > Open > Open, once. Still blocked: System Settings > Privacy & Security > Open Anyway.
+**App icon on a Mac (Launchpad / Dock).** Once, double-click `install_mac_app.command` in this folder (the first time, right-click > Open > Open), or in Terminal run `bash install_mac_app.command`. It makes `HandsOff.app` in your Applications folder (`~/Applications`) with its own icon. From then on, open HandsOff from Launchpad, Spotlight or Applications. To keep it in the Dock: open it, then right-click its Dock icon > Options > Keep in Dock.
+- Clicking it opens a Terminal window running the web app and opens the page. Close that window (or Ctrl+C) to stop HandsOff. If it's already running, the icon just opens the page again.
+- If macOS says it "can't be opened": right-click `HandsOff.app` > Open > Open, once. Still blocked: System Settings > Privacy & Security > Open Anyway.
 - It remembers where this folder is. If you move the folder, run `install_mac_app.command` again. To remove the app, drag it to the Trash.
+- Had the old `AutoApply.app`? Running `install_mac_app.command` again removes it and puts `HandsOff.app` in its place. If the old icon was in your Dock, drag it out and keep HandsOff instead.
 - This is a stopgap until the full desktop app (roadmap T28). Windows users keep using `start.bat` for now.
 
 **Cleaning up a tracker.** `python tracker_review.py --profile NAME` lists what it would fix: duplicate rows, rows that match applications you already sent, and (with `require_approval: true`) jobs that were never approved. It changes nothing. Pass `--confirmed applied.csv` (columns: firm, title, date, outcome, optional location/url/req_id) to match against applications you already sent. Add `--apply` to back up `tracker.csv` and apply only the sure changes; the possible ones stay a list in `tracker_review.csv` for you to decide.

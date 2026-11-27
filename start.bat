@@ -1,5 +1,5 @@
 @echo off
-rem T25: double-click on Windows to open AutoApply.
+rem T25: double-click on Windows to open HandsOff.
 cd /d "%~dp0"
 if not exist venv\Scripts\activate.bat (
   echo No venv yet. Run once in this folder:

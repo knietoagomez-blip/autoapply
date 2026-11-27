@@ -1,4 +1,6 @@
-# AutoApply: Summer 2027 finance internships
+# HandsOff: Summer 2027 finance internships
+
+<img src="mac/icon.png" alt="HandsOff icon" width="96">
 
 Finds Summer 2027 paid front-office and middle-office finance internships (IB, S&T, PE, corp dev, AM, credit, risk...) and fills out the applications in a visible browser. It makes or signs into accounts, uploads the resume and transcript, answers the standard questions from your profile, and pauses for CAPTCHAs, email codes, review pages and anything it can't answer. It never submits unless you pass `--auto-submit`.
 

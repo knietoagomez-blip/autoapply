@@ -183,6 +183,50 @@ Open it with `open tracker.csv`. Every job is one row, and the **status** column
 
 To redo a job, change its status back to `new` and save.
 
+## Web app extras
+
+These are all in the web app (`python web.py`). Everything here is optional, runs on your own computer and never submits anything.
+
+**Theme.** Settings > Appearance: System (follows your computer, the default), Light or Dark. The whole app changes, sidebar included. The link in the sidebar flips between light and dark in one click.
+
+**This week card.** The sidebar shows how many applications you sent this week against a weekly goal (Settings > Weekly goal, 1 to 50, default 5), your day streak, and what comes next: the next job to apply to, "Running now", or "Needs you". If something closes this week it says so.
+
+**Charts (Overview).** "Applications over time" shows the last 12 weeks: bars for jobs sent, a line for jobs found. "Status breakdown" is one bar split by status; click a legend row to open Applications on that tab. A "sent" date is the day HandsOff first saw the job as sent. Jobs imported from a sheet, or already sent before this feature existed, use the date they were found instead. Dates are kept in `profiles/NAME/status_history.json` on your computer. Your first real send gets confetti (and a note at 10, 25 and 50 sent). Turn it off in Settings > Celebrations.
+
+**Firm logos.** Every job has a small tile with the firm's letters (Goldman Sachs is GS). That works offline and sends nothing anywhere. Settings > Firm logos is off by default. Turn it on and HandsOff downloads each firm's own site icon, straight from that firm's website, with no cookies and nothing about you. The firm can see that your internet address asked for its icon, which is why it is opt-in. No logo service is ever used. Icons are saved in `logo-cache/` (not uploaded to GitHub).
+
+**Bulk actions.** Tick jobs on Applications, then Skip, Mark sent or Retry later. Mark sent asks for a second click. A message offers Undo for 8 seconds. Not available during a run, and jobs already sent can't be skipped or retried this way.
+
+**Saved views.** Above the table, "+ Save this view" keeps the current tab, search and sort under a name (up to 12). The three starter views are "Front office to apply", "Needs a hand" and "Sent". Views live in this browser only, so each computer has its own.
+
+**Export CSV.** Applications > Export CSV saves this view or every job as a spreadsheet file named `handsoff-NAME-DATE.csv`. It opens in Excel or Sheets. Cells that start with `=`, `+`, `-` or `@` get a leading `'` so a posting title can't run as a formula.
+
+**Desktop alerts.** Settings > Desktop alerts: press Turn on, and allow notifications when the browser asks. You get an alert when a run needs you, when a run finishes, and when a job is closing soon, but only while the tab is hidden or the window isn't in front. Pick which kinds you want. If you blocked them, allow notifications for 127.0.0.1 in your browser's site settings (in Chrome or Edge, click the icon left of the address and set Notifications to Allow). On Mac, also check System Settings > Notifications lets your browser show alerts; on Windows, check Focus assist isn't hiding them.
+
+**Retry.** "Retry N" on Overview and Applications (and "Try again" in a job's menu) reruns jobs with status error or retry_later, up to 25 at a time, oldest first. It asks first, opens Chrome and stops at each review page. Needs a hand jobs (manual), "submitted?" and "check" are never included, because they may already be sent or need you.
+
+**Closing dates.** When a posting says "apply by" or "application deadline", HandsOff saves the date when it finds the job. A "Closes Dec 4" tag shows on the row, amber within 7 days and red within 2. Most postings have no date, and then nothing shows. Set or change one yourself from a job's menu > Set closing date (yours is never overwritten). Overview has a Closing soon card, and you get one reminder a day if something closes within 3 days.
+
+**Keyboard shortcuts.** Press `?` anywhere to see them. They do nothing while you type in a box.
+
+| Key | Does |
+|---|---|
+| `?` | Show the shortcut sheet |
+| `/` or Ctrl/Cmd+K | Search jobs |
+| `t` | Switch light and dark |
+| `g` then `o` / `a` / `d` / `r` / `p` | Go to Overview / Applications / Discover jobs / Live run / Profile |
+| `j` / `k` | Next / previous job |
+| `x` | Tick the job |
+| `o` or Enter | Open the posting |
+| `m` | Open the job's menu |
+| `n` | Add or edit the note |
+| `i` | Mark or unmark interviewing |
+| `1` to `7` | Switch tab |
+| `c` | Continue a paused run (never submits) |
+| Esc | Close menus and dialogs |
+
+---
+
 ---
 
 ## 5. Handing it to her (one-time cleanup)

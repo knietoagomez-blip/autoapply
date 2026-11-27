@@ -59,6 +59,10 @@ class WebUiTests(Base):
         self.assertEqual(r.status, 200)
         self.assertEqual(r.headers["content-type"], "font/woff2")
         self.assertTrue(r.body().startswith(b"wOF2"))
+        for f in ("logo-cloud.png", "logo-burst.png"):  # sidebar logo, cut out of the icon
+            r = page.request.get(page.url.split("#")[0].rstrip("/") + "/" + f)
+            self.assertEqual((r.status, r.headers["content-type"]), (200, "image/png"))
+        self.assertTrue(page.locator(".brand .logo").is_visible())
         page.evaluate("document.fonts.ready")
         self.assertTrue(page.evaluate('document.fonts.check(\'800 33px "HandsOff Brand"\')'))
         self.assertEqual(page.request.get(page.url.split("#")[0].rstrip("/") + "/fonts/../web.py").status, 403)

@@ -7,6 +7,7 @@ import paths
 import answers
 import profile_fields
 import essays
+import assessments
 import file_limits
 from workday import ask_human, answer_for, fill_radios, best_option, signature as step_heading
 from workday import SOURCE_QUESTION, best_sources, word_re
@@ -1219,7 +1220,12 @@ def apply_generic(page, profile, auto_submit=False):
         out = page_outcome(page)
         if out:
             print(f"  page says: {out}")
-            return OUTCOME_STATUS[out]
+            return assessments.submitted_note(page_text(page)) if out == "confirmed" else OUTCOME_STATUS[out]
+        asmt = assessments.on_assessment(real.url, page_text(page), real_fields(page),
+                                         find_button(page, assessments.START_BTN) is not None)
+        if asmt:
+            print(f"  assessment page ({asmt}): leaving it for you, marked manual")
+            return assessments.manual_result(asmt)
         pick_country_code(page, profile.get("phone_country", "United States"))
         for tel in page.locator('input[autocomplete="tel-national"], input[autocomplete="tel"], input[type="tel"], #phoneNumber').all():
             try:
@@ -1257,7 +1263,7 @@ def apply_generic(page, profile, auto_submit=False):
         if submit and not nxt:
             if not auto_submit:
                 pause(page, "Review page. Check everything, then click Submit in the browser yourself.")
-                return "submitted" if page_outcome(page) == "confirmed" else "reviewed"
+                return assessments.submitted_note(page_text(page)) if page_outcome(page) == "confirmed" else "reviewed"
             safe_click(page, submit)
             page.wait_for_timeout(5000)
             return "submitted"

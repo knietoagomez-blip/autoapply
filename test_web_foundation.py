@@ -43,12 +43,12 @@ class AppFileTests(Base):
                   "/app/THEME.js", "/app/.env", "/app/theme.js/x"):
             self.assertIn(get(web, p)[0], (403, 404), p)
 
-    def test_route_table_needs_token_and_unbuilt_routes_say_not_available(self):
+    def test_route_table_needs_token_and_routes_check_their_input(self):
         web = self.web(self.box([row("A", "new")]))
         self.assertEqual(get(web, "/api/history?person=tester")[0], 403)  # no token
         self.assertEqual(web.call("/api/bulk", {"urls": [], "action": "skip"})[0], 400)  # real since T39
-        code, j = web.call("/api/logo")
-        self.assertEqual((code, j["error"]), (400, "Not available yet."))
+        code, j = web.call("/api/logo")  # real since T38: it wants a firm
+        self.assertEqual((code, j["error"]), (400, "Which firm?"))
 
 
 class ClosesTests(Base):

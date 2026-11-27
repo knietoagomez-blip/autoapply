@@ -60,9 +60,22 @@ def text_field(label, profile):
     return None, None
 
 
+ALTERNATES = {}  # T17: top-ranked location -> the next ones, tried by generic.pick_option when it isn't listed
+
+
+def ranked(profile, key):
+    v = (profile or {}).get(key)
+    vals = v if isinstance(v, (list, tuple)) else [v]
+    return [str(x).strip() for x in vals if x not in (None, "") and str(x).strip()]
+
+
 def rules(profile):
     """Dropdown / radio answer rules, in the same shape as workday.rules_for(). Blank keys add nothing."""
     p = profile or {}
+    locs = ranked(p, "locations_ranked")
+    ALTERNATES.clear()
+    for i, loc in enumerate(locs):
+        ALTERNATES[loc.casefold()] = locs[i + 1:]
     out = [
         {"match": r"class (year|standing)|year in (school|college)|academic (year|standing|level)|current (year|class) (in|at)|student (status|standing|classification)",
          "answer": first(p, "class_year")},
@@ -70,7 +83,12 @@ def rules(profile):
          "answer": first(p, "citizenship_status")},
         {"match": r"pronoun", "answer": first(p, "pronouns")},
         {"match": r"^\s*minor\s*\*?\s*$", "answer": first(p, "minor")},
-        {"match": r"(preferred|desired|first choice).{0,20}(office |work )?location|location preference", "answer": first(p, "locations_ranked")},
+        {"match": r"(second|2nd) (choice|preference).{0,20}location|location.{0,10}(choice|preference)?\s*(#\s*)?2\b",
+         "answer": locs[1] if len(locs) > 1 else ""},
+        {"match": r"(third|3rd) (choice|preference).{0,20}location|location.{0,10}(choice|preference)?\s*(#\s*)?3\b",
+         "answer": locs[2] if len(locs) > 2 else ""},
+        {"match": r"(preferred|desired|first choice).{0,20}(office |work )?location|location preference|location.{0,10}(choice|preference)?\s*(#\s*)?1\b",
+         "answer": first(p, "locations_ranked")},
     ]
     return [r for r in out if r["answer"]]
 

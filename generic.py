@@ -520,6 +520,12 @@ def pick_option(opts, ans):
     usable = opts[1:] if len(opts) > 1 else opts
     if num is None:
         k = best_option([norm(text) for _, text in usable], norm(ans))  # whole words: "male" never hits "female"
+        if k is None:  # T17: her first-choice location isn't listed, try the next one she ranked
+            for alt in profile_fields.ALTERNATES.get(str(ans).strip().casefold(), []):
+                k = best_option([norm(text) for _, text in usable], norm(alt))
+                if k is not None:
+                    print(f"  {ans} isn't listed, picked her next choice: {alt}")
+                    break
         return None if k is None else usable[k][0]
     for value, text in usable:
         nums = [float(x) for x in re.findall(r"\d+\.\d+|\d+", text)]

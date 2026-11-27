@@ -106,6 +106,8 @@ open -e profile.yaml
 
 **text_answers:** same idea, but for typed boxes like salary expectations.
 
+**essays (optional):** her own pre-written answers for essay boxes ("Why are you interested in...", "Tell us about yourself"). Each one has `keywords` (every word must be in the question) or a `match` regex, an `answer`, and an optional `short` version for tight limits. Answers are cut to the box's word or character limit, ending on a full sentence. Once at least one essay is set, an essay box with no match pauses the run so she can write it herself. `essays: []` = essay boxes are left for her, as before.
+
 **checkbox_answers (optional):** for "select all that apply" questions. The built-in defaults are:
 - Type of employment: Summer / Internship
 - Days available: every day

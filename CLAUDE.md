@@ -38,6 +38,7 @@ Only one run per person at a time (same browser-profile/ = "profile already in u
 | workday.py | Workday-specific flow (automation-id selectors), plus shared helpers: `rules_for(profile)` (the built-in answer rules, ORDER MATTERS, first regex match wins), `answer_for`, `fill_radios` (RADIO_JS groups radios by fieldset or by name), `ask_human`. |
 | generic.py | Universal form filler (Phenom, Oracle Recruiting Cloud, iCIMS, others). See below. |
 | profile_fields.py | Optional profile keys (T5): middle_name, pronouns, class_year, minor, honors, coursework, sat_score, act_score, skills, locations_ranked, available_from, citizenship_status. Blank = unused. `text_field()` for text boxes (after TEXT_FIELDS), `rules()` for dropdowns/radios; generic.rules_for() = workday.rules_for() + these, last. Workday flow doesn't use them yet. |
+| essays.py | Saved essay answers (T6). `essays:` in profile.yaml: `keywords` (all must appear; most keywords wins) or `match` regex, `answer`, optional `short`. Cut to maxlength / "N words" / "N characters" (label or the counter next to the box), at a sentence end. generic.fill_textareas uses it after text_answers and the built-ins; with essays set, an unmatched essay-looking box is held and fill_all pauses once per step (essays.ask_held). No essays = no change. |
 | codes.py | Reads email verification codes from Gmail over IMAP (read-only, app password in secrets.env). |
 | envfile.py | Loads secrets.env into env vars (file wins). |
 | paths.py | Active profile + every per-person file path (`paths.ACTIVE.tracker/.accounts/.browser/.run_log/.debug/.firms`, `load_profile()` resolves resume paths against the profile folder, `load_secrets()`). |
@@ -71,9 +72,8 @@ wait_until_stable -> if the form is in an iframe (EMBED_HOSTS: iCIMS, Taleo, Suc
 - CI: `.github/workflows/tests.yml` runs every `test_*.py` headless on each PR and push to main (about 20 minutes). Keep it green; add a test with each fix.
 
 ## Next up
-The roadmap is GitHub issue #3 ("Roadmap"), task IDs T1 to T33. Jeremy owns workday.py (T1, T2, T7, T30); check with him before editing it.
-1. T6: essays, pre-written answers matched by keyword; pause when no match.
-2. From QUESTION_BANK.md: date pickers, "add another" outside Workday, verification by email LINK, file size limits.
+The roadmap is GitHub issue #3 ("Roadmap"), task IDs T1 to T33. Jeremy owns workday.py (T1, T2, T7, T30, T34); check with him before editing it.
+1. From QUESTION_BANK.md: date pickers, "add another" outside Workday, verification by email LINK, file size limits.
 
 ## Setting someone up
 Each person's answers stay in their own `profiles/<name>/` on their machine, never in the repo. `python new_profile.py <name>` (or `kenny --from-root` to migrate old root files), fill profile.yaml + secrets.env, add resume/transcript, run `find_jobs.py --profile <name>`.

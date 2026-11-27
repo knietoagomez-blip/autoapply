@@ -39,8 +39,6 @@ PAGE = ROOT / "webapp" / "index.html"
 FAVICON = ROOT / "webapp" / "favicon.png"
 STATIC = {  # fixed list of files the page loads, all local so the app works offline
     "/fonts/montserrat-800.woff2": (ROOT / "webapp" / "fonts" / "montserrat-800.woff2", "font/woff2"),  # wordmark
-    "/logo-cloud.png": (ROOT / "webapp" / "logo-cloud.png", "image/png"),  # sidebar logo masks (mac/make_logo.py)
-    "/logo-burst.png": (ROOT / "webapp" / "logo-burst.png", "image/png"),
 }
 ROOT_NAME = "_root"  # stands for the old single-person layout (files in the repo root)
 STATUSES = list(csvstore.BASE_STATUSES)  # the one list lives in csvstore.py

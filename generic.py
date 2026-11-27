@@ -194,24 +194,35 @@ def shown(page):
     return opts, [clean(opts.nth(i).inner_text()) for i in range(min(opts.count(), 200))]
 
 
-def pick_react_select(page, el, value, label, key):
-    """Open the list, click the closest option; type a short search only if it isn't shown. True if chosen."""
+def loose_pick(texts, value):
+    """First option that contains value (for school_fallback: plain "Rutgers" takes any Rutgers campus)."""
+    v = clean(value).lower()
+    return next((i for i, t in enumerate(texts) if v and v in t.lower()), None)
+
+
+def pick_react_select(page, el, value, label, key, loose=False):
+    """Open the list, click the closest option; type a short search only if it isn't shown. True if chosen.
+    loose=True also takes the first option containing value when nothing matches closely."""
     el.click()
     page.wait_for_timeout(700)
     opts, texts = shown(page)
     k = choose(texts, value, label)
+    if k is None and loose:
+        k = loose_pick(texts, value)
     if k is None:
         for q in search_terms(value, key):
             el.fill(q)
             page.wait_for_timeout(1500)  # school/discipline lists load from the server
             opts, texts = shown(page)
             k = choose(texts, value, label)
+            if k is None and loose:
+                k = loose_pick(texts, value)
             if k is not None:
                 break
     if k is None:
         first = value.split()[0].lower() if value.split() else ""
         near = [t for t in texts if first and first in t.lower()][:5]
-        if near:  # several close options and no way to tell which: say what the profile should say
+        if near and not loose:  # several close options and no way to tell which: say what the profile should say
             print(f"  '{value}' matches several options, set the full name in profile.yaml: " + " | ".join(near))
         el.fill("")
         page.keyboard.press("Escape")
@@ -252,7 +263,13 @@ def fill_react_selects(page, profile, rules):
                     print(f"  no answer for dropdown: {label[:80]}")
                     warned.add(label)
                 continue
-            if not pick_react_select(page, el, str(value), label, key) and label not in warned:
+            ok = pick_react_select(page, el, str(value), label, key)
+            fallback = profile.get("school_fallback") if key == "school" else None
+            if not ok and fallback:
+                ok = pick_react_select(page, el, str(fallback), label, key, loose=True)
+                if ok:
+                    print(f"  '{value}' not in the School list, picked a '{fallback}' option instead")
+            if not ok and label not in warned:
                 print(f"  couldn't pick '{value}' in dropdown: {label[:80]}")
                 warned.add(label)
         except Exception:

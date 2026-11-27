@@ -68,6 +68,14 @@ class Greenhouse(unittest.TestCase):
         chosen, _ = self.run_form(school="Rutgers")  # Camden, Newark and New Brunswick all match
         self.assertNotIn("school--0", chosen)
 
+    def test_school_fallback_when_campus_not_listed(self):
+        chosen, _ = self.run_form(school="Rutgers Piscataway", school_fallback="Rutgers")  # no such option
+        self.assertTrue(chosen.get("school--0", "").startswith("Rutgers, the State University of New Jersey"))
+
+    def test_school_fallback_not_used_when_campus_listed(self):
+        chosen, _ = self.run_form(school_fallback="Rutgers")
+        self.assertEqual(chosen["school--0"], "Rutgers, the State University of New Jersey - New Brunswick")
+
     def test_short_labels_only_for_school(self):
         p = dict(PROFILE)
         self.assertEqual(generic.profile_field("School*", p), (p["school"], "school"))

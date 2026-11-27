@@ -23,6 +23,7 @@ else:  # --profile all: only the shared keys (Apify, Firecrawl) are needed
 
 import approval
 import dedupe
+import deadlines
 import eligibility
 from classify import categorize, profile_settings, tier
 from tracker import load_rows, save_rows
@@ -286,10 +287,11 @@ def add_to_tracker(person, batches, s):
                 status = "review"
             if "eligibility" in extra:
                 tally[extra["eligibility"]] = tally.get(extra["eligibility"], 0) + 1
+            closes = deadlines.find_close_date(j.get("desc") or "", j.get("posted") or "")  # T41
             j = {k: v for k, v in j.items() if k not in ("desc", "_detail")}
             rows.append({**j, "firm": j.get("firm") or firm_name, "desk": desk, "status": status,
                          "notes": " ".join(x for x in (j.get("notes", ""), flag) if x),
-                         "found": date.today().isoformat(), **extra})
+                         "found": date.today().isoformat(), **extra, **({"closes": closes} if closes else {})})
             added += 1
         new += added
         print(f"  {label}: {added} new")

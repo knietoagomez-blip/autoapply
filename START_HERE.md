@@ -91,6 +91,13 @@ open -e profile.yaml
 | linkedin_url | Her LinkedIn profile link, for "LinkedIn profile" boxes |
 | phone_country | Country for phone code dropdowns. Default "United States" |
 | work_history (optional) | For "list your past employers" boxes. Blank = "Please see attached resume." |
+| middle_name, pronouns, minor | Optional. Blank = those boxes are left alone |
+| class_year | Optional. Year in school for "class standing" dropdowns, e.g. "Junior" |
+| honors, coursework, skills | Optional. Typed into boxes with those labels, e.g. "Excel, Python, Bloomberg" |
+| sat_score, act_score | Optional. Only fill these if she wants scores shared |
+| locations_ranked | Optional list, best first, e.g. ["New York, NY", "Jersey City, NJ"]. Text boxes get all of them, dropdowns the first |
+| available_from | Optional. Internship start date for "available start date" boxes, e.g. "06/01/2027" |
+| citizenship_status | Optional. For "citizenship status" dropdowns, e.g. "U.S. Citizen". Sponsorship questions still use `answers:` |
 
 **answers:** dropdown, radio and button questions. Each one is a `match` (words to look for in the question) and an `answer` (words in the option to pick). The first match wins, so order matters (keep sponsorship above authorized). She should check:
 - Sponsorship: No. Authorized to work: Yes

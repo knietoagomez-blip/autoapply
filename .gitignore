@@ -10,6 +10,7 @@ browser-profile/
 *.docx
 *.doc
 tracker.csv
+tracker.before-import-*.csv
 tracker*.xlsx
 ~$*
 run.log

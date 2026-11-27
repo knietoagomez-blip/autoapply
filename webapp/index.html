@@ -159,6 +159,19 @@ dialog.note::backdrop{background:rgba(0,0,0,.45)}
 dialog.note h2{margin:0 0 4px}
 dialog.note textarea{width:100%;box-sizing:border-box;min-height:160px;margin:14px 0;font:inherit;font-size:14px;line-height:1.5;border:1px solid var(--line);border-radius:10px;padding:12px;background:var(--panel2);color:var(--ink);resize:vertical}
 dialog.note .row{justify-content:flex-end}
+dialog.note.wide{width:min(860px,calc(100vw - 32px));max-height:calc(100vh - 48px);overflow:auto}
+.imp{display:flex;flex-direction:column;gap:16px;margin-top:14px}
+.imp h3{margin:0 0 8px;font-size:14px}
+.imp .cols{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:10px}
+.imp .cols label{display:flex;flex-direction:column;gap:4px;font-size:12.5px;color:var(--muted)}
+.imp .sel{width:100%;height:36px}
+.imp table{min-width:0}
+.imp td,.imp th{padding:8px 10px}
+.imp th:first-child,.imp td:first-child{padding-left:10px}
+.imp .list{max-height:220px;overflow:auto;border:1px solid var(--line);border-radius:10px}
+.imp .sum{font-size:14px}
+.r-add{color:var(--ok)}.r-update{color:var(--info)}.r-skip,.r-duplicate,.r-ignored,.r-unchanged{color:var(--muted)}
+.unk{color:var(--warn);font-size:12px;margin-left:6px}
 .tfoot{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:18px 26px;border-top:1px solid var(--line);flex-wrap:wrap}
 input[type=checkbox]{accent-color:var(--accent);width:15px;height:15px}
 .more{position:relative;display:inline-block}
@@ -277,6 +290,11 @@ textarea.yaml{width:100%;min-height:560px;font-family:var(--f-mono);font-size:12
   </div></main>
 </div>
 <div class="toast" id="toast"></div>
+<dialog class="note wide" id="importDlg" aria-labelledby="impTitle"><h2 id="impTitle">Import my sheet</h2>
+  <div class="s">A .csv or .xlsx of jobs you already applied to. Rejected and ghosted ones are left out. Nothing changes until you press Import, and a copy of the tracker is kept first.</div>
+  <input type="file" id="impFile" accept=".csv,.xlsx,.xlsm,text/csv" style="margin-top:14px" aria-label="Spreadsheet file">
+  <div id="impBody"></div>
+  <div class="row" style="margin-top:16px"><button class="btn" id="impCancel">Cancel</button><button class="btn primary" id="impGo" disabled>Import</button></div></dialog>
 <dialog class="note" id="noteDlg" aria-labelledby="noteTitle"><h2 id="noteTitle">Your note</h2><div class="s" id="noteFor"></div>
   <textarea id="noteText" maxlength="4000" aria-label="Note" placeholder="Recruiter name, referral, interview dates, what to say..."></textarea>
   <div class="row"><button class="btn" id="noteCancel">Cancel</button><button class="btn primary" id="noteSave">Save note</button></div></dialog>
@@ -339,6 +357,7 @@ const canApply=r=>!S.approval||!!r.can_apply;
 const applyBlocked=r=>SENT.includes(r.status)||!canApply(r);
 const queued=s=>S.rows.filter(r=>r.status===s&&canApply(r)).length;
 /* "interviewing" is the person's own flag, not a status: a submitted job can be interviewing too */
+const isLink=u=>/^https?:\/\//i.test(u||"");
 const isInt=r=>!!(r.interviewing||"").trim();
 const cnt=k=>k==="all"?S.rows.length:k==="interviewing"?S.rows.filter(isInt).length:k==="attn"?ATTN.reduce((a,s)=>a+(S.counts[s]||0),0):(S.counts[k]||0);
 const inTab=(r,k)=>k==="all"||(k==="interviewing"?isInt(r):view(r)===k)||(k==="attn"&&ATTN.includes(r.status));
@@ -468,7 +487,18 @@ const qi=$("#q");
 qi.oninput=()=>{S.q=qi.value;if(S.screen!=="apps"&&S.screen!=="discover"){S.screen="apps";S.filter="all"}render()};
 document.addEventListener("keydown",e=>{if((e.metaKey||e.ctrlKey)&&e.key.toLowerCase()==="k"){e.preventDefault();qi.focus()}
   if(e.key==="Escape")document.querySelectorAll("details[open]").forEach(d=>d.open=false)});
-window.addEventListener("scroll",e=>!(e.target.closest&&e.target.closest(".menu"))&&document.querySelectorAll("details.more[open]").forEach(d=>d.open=false),true);
+/* the table box scrolls sideways and would cut a row menu off, so menus are pinned to the window
+   and follow their row when the page scrolls */
+function placeMenu(d){
+  const m=d.querySelector(".menu"),r=d.querySelector("summary").getBoundingClientRect();
+  m.style.maxHeight="";const h=m.offsetHeight,below=window.innerHeight-r.bottom-8;
+  const top=below>=h||r.top<below?r.bottom+4:Math.max(8,r.top-4-h);
+  Object.assign(m.style,{position:"fixed",top:top+"px",right:(window.innerWidth-r.right)+"px",
+    maxHeight:Math.max(120,window.innerHeight-top-8)+"px",overflowY:"auto"});
+}
+const replaceMenus=e=>{if(e&&e.target&&e.target.closest&&e.target.closest(".menu"))return;
+  document.querySelectorAll("details.more[open]").forEach(placeMenu)};
+window.addEventListener("scroll",replaceMenus,true);window.addEventListener("resize",replaceMenus);
 
 /* ---------- shared: job table ---------- */
 function sortRows(list){
@@ -481,7 +511,7 @@ function sortRows(list){
 function rowMenu(r){
   const busy=running();
   return `<details class="more"><summary aria-label="More for ${esc(r.firm)}">${ic("dots")}</summary><div class="menu">
-    <a href="${esc(r.url)}" target="_blank" rel="noopener">Open posting ${ic("ext","width:15px;height:15px")}</a>
+    ${isLink(r.url)?`<a href="${esc(r.url)}" target="_blank" rel="noopener">Open posting ${ic("ext","width:15px;height:15px")}</a>`:""}
     ${S.approval?`<button data-approve="${esc(r.url)}" ${busy||SENT.includes(r.status)||r.status==="ineligible"||(r.status==="new"&&r.approved_at)?"disabled":""}>Approve ${ic("check","width:15px;height:15px")}</button>`:""}
     <button data-one="${esc(r.url)}" ${busy||applyBlocked(r)?"disabled":""}>Apply to this one ${ic("arrow","width:15px;height:15px")}</button>
     <button data-int="${esc(r.url)}" data-on="${isInt(r)?"":"1"}">${isInt(r)?"Not interviewing":"Mark interviewing"} ${ic("chat","width:15px;height:15px")}</button>
@@ -499,7 +529,7 @@ function table(list,{full,select}){
   return `<div class="tablebox"><table><thead><tr>${select?`<th style="width:36px"><input type="checkbox" id="all" aria-label="Select all shown"></th>`:""}
    <th>Role / firm</th>${full?"<th>Desk</th>":""}<th>Status</th>${full?"<th>Posted</th>":""}<th>Found</th>${full?"<th>Run notes</th>":""}<th style="width:40px"></th></tr></thead><tbody>
   ${list.map(r=>`<tr>${select?`<td><input type="checkbox" data-u="${esc(r.url)}" ${S.selected.has(r.url)?"checked":""} ${SENT.includes(r.status)?"disabled":""} aria-label="Select ${esc(r.firm)}"></td>`:""}
-   <td><div class="t"><a href="${esc(r.url)}" target="_blank" rel="noopener">${esc(r.title||"(no title)")}</a></div><div class="s">${esc([r.firm,r.location].filter(Boolean).join(" · "))}</div>${whyLine(r)}${noteLine(r)}</td>
+   <td><div class="t">${isLink(r.url)?`<a href="${esc(r.url)}" target="_blank" rel="noopener">${esc(r.title||"(no title)")}</a>`:esc(r.title||"(no title)")}</div><div class="s">${esc([r.firm,r.location].filter(Boolean).join(" · "))}</div>${whyLine(r)}${noteLine(r)}</td>
    ${full?`<td class="desk">${esc(r.desk)}</td>`:""}<td>${pill(view(r))}${isInt(r)?`<span class="pill p-int">Interviewing</span>`:""}</td>${full?`<td class="date">${esc(fmtDate(r.posted))}</td>`:""}<td class="date">${esc(fmtDate(r.found))}</td>
    ${full?`<td class="s notes">${esc(r.notes)}</td>`:""}<td>${rowMenu(r)}</td></tr>`).join("")}
   </tbody></table></div>`;
@@ -517,11 +547,7 @@ function bindTable(){
   const so=$("#sort");if(so)so.onchange=()=>{S.sort=so.value;render()};
   document.querySelectorAll("details.more").forEach(d=>d.ontoggle=()=>{if(!d.open)return;
     document.querySelectorAll("details.more[open]").forEach(o=>{if(o!==d)o.open=false});
-    /* the table box scrolls sideways and would cut the menu off, so pin it to the window instead */
-    const m=d.querySelector(".menu"),r=d.querySelector("summary").getBoundingClientRect(),h=m.offsetHeight;
-    const below=window.innerHeight-r.bottom-8,top=below>=h||r.top<below?r.bottom+4:Math.max(8,r.top-4-h);
-    Object.assign(m.style,{position:"fixed",top:top+"px",right:(window.innerWidth-r.right)+"px",
-      maxHeight:(window.innerHeight-top-8)+"px",overflowY:"auto"})});
+    placeMenu(d)});
 }
 async function annotate(url,body,msg){
   try{setTracker(await api("/api/annotate",{url,...body}));toast(msg||"Saved");render();return true}catch(e){toast(e.message,true);render();return false}
@@ -535,6 +561,48 @@ function editNote(url){
   $("#noteSave").onclick=async()=>{if(await annotate(url,{my_notes:ta.value},ta.value.trim()?"Note saved":"Note removed"))d.close()};
   $("#noteCancel").onclick=()=>d.close();
   d.showModal();ta.focus();
+}
+/* ---------- import the person's own spreadsheet ---------- */
+const IMP={};
+const ACT_L={submitted:"Add as submitted",interviewing:"Add, interviewing",skip:"Leave out"};
+const RES_L={add:"Add",update:"Update",unchanged:"Already there",skip:"Leave out",duplicate:"Duplicate",ignored:"Ignored"};
+function openImport(){
+  Object.assign(IMP,{file:null,data:"",columns:null,actions:{},p:null});
+  $("#impFile").value="";$("#impBody").innerHTML="";$("#impGo").disabled=true;$("#impGo").textContent="Import";
+  $("#importDlg").showModal();
+}
+async function impPreview(){
+  try{IMP.p=await api("/api/import/preview",{filename:IMP.file,data:IMP.data,columns:IMP.columns||undefined,actions:IMP.actions});IMP.columns=IMP.p.columns}
+  catch(e){IMP.p=null;$("#impBody").innerHTML=`<div class="needs" role="alert"><div class="what"><p>${esc(e.message)}</p></div></div>`;$("#impGo").disabled=true;return}
+  impRender();
+}
+function impRender(){
+  const p=IMP.p,c=p.counts,head=p.header;
+  const colSel=f=>`<label>${esc(p.fields[f])}<select class="sel" data-col="${f}"><option value="">(none)</option>${head.map((h,i)=>`<option value="${i}" ${p.columns[f]===i?"selected":""}>${esc(h||"Column "+(i+1))}</option>`).join("")}</select></label>`;
+  $("#impBody").innerHTML=`<div class="imp">
+   <div><h3>Columns</h3><div class="cols">${Object.keys(p.fields).map(colSel).join("")}</div></div>
+   <div><h3>What each status means</h3><div class="list"><table><thead><tr><th>Status in your sheet</th><th>Rows</th><th>Do</th></tr></thead><tbody>
+    ${p.statuses.map((s,i)=>`<tr><td>${esc(s.value||"(blank)")}${s.known?"":`<span class="unk">new word, check it</span>`}</td><td>${s.count}</td>
+     <td><select class="sel" data-act="${i}">${p.actions.map(a=>`<option value="${a}" ${s.action===a?"selected":""}>${ACT_L[a]}</option>`).join("")}</select></td></tr>`).join("")}
+   </tbody></table></div></div>
+   <div class="sum"><b>${c.add}</b> new, <b>${c.update}</b> to update in the tracker, ${c.unchanged?`<b>${c.unchanged}</b> already there, `:""}<b>${c.skip}</b> left out${c.duplicate?`, <b>${c.duplicate}</b> duplicate rows`:""}${c.ignored?`, <b>${c.ignored}</b> rows with no company or role`:""}. ${p.interviewing?`${p.interviewing} marked interviewing.`:""}</div>
+   <div class="list"><table><thead><tr><th>Line</th><th>Job</th><th>Status</th><th>Result</th></tr></thead><tbody>
+    ${p.items.map(i=>`<tr><td class="s">${i.line}</td><td><div>${esc(i.title||"(no role)")}</div><div class="s">${esc([i.firm,i.location].filter(Boolean).join(" · "))}</div></td><td class="s">${esc(i.status)}</td>
+     <td class="r-${i.result}">${RES_L[i.result]||esc(i.result)}${i.why?`<div class="s">${esc(i.why)}</div>`:""}</td></tr>`).join("")}
+   </tbody></table></div></div>`;
+  document.querySelectorAll("[data-col]").forEach(sel=>sel.onchange=()=>{IMP.columns={...IMP.columns,[sel.dataset.col]:sel.value===""?null:+sel.value};impPreview()});
+  document.querySelectorAll("[data-act]").forEach(sel=>sel.onchange=()=>{IMP.actions={...IMP.actions,[p.statuses[+sel.dataset.act].value]:sel.value};impPreview()});
+  const n=c.add+c.update;$("#impGo").disabled=!n||running();$("#impGo").textContent=n?`Import ${n} job${n===1?"":"s"}`:"Nothing to import";
+}
+function bindImport(){
+  $("#impFile").onchange=e=>{const f=e.target.files[0];if(!f)return;
+    if(f.size>5e6){toast("That file is over 5 MB.",true);return}
+    const rd=new FileReader();rd.onload=()=>{IMP.file=f.name;IMP.data=String(rd.result).split(",")[1]||"";IMP.columns=null;IMP.actions={};impPreview()};rd.readAsDataURL(f)};
+  $("#impCancel").onclick=()=>$("#importDlg").close();
+  $("#impGo").onclick=async()=>{$("#impGo").disabled=true;
+    try{const j=await api("/api/import",{filename:IMP.file,data:IMP.data,columns:IMP.columns,actions:IMP.actions});setTracker(j);
+      $("#importDlg").close();toast(`Imported: ${j.imported.add} added, ${j.imported.update} updated`);loadPeople();render()}
+    catch(e){toast(e.message,true);$("#impGo").disabled=false}};
 }
 const sortSel=()=>`<select class="sel" id="sort" aria-label="Sort">${[["found","Newest found"],["desk","Front office first"],["firm","Firm A to Z"],["status","Status"]].map(([k,l])=>`<option value="${k}" ${S.sort===k?"selected":""}>${l}</option>`).join("")}</select>`;
 const SENT=["submitted","submitted?","check"];
@@ -558,6 +626,7 @@ function bindActions(){
   $("#next5")&&($("#next5").onclick=()=>begin("/api/apply",{limit:5}));
   $("#retry")&&($("#retry").onclick=()=>begin("/api/apply",{retry:true,limit:25}));
   $("#go")&&($("#go").onclick=()=>{const urls=S.approval?picked().filter(r=>!applyBlocked(r)).map(r=>r.url):[...S.selected];S.selected.clear();if(urls.length)begin("/api/apply",{urls})});
+  $("#importBtn")&&($("#importBtn").onclick=openImport);
   $("#bulkApprove")&&($("#bulkApprove").onclick=()=>approveJobs(picked().map(r=>r.url)));
   document.querySelectorAll("[data-mark]").forEach(b=>b.onclick=()=>changeMany("/api/mark",{urls:picked().map(r=>r.url),status:b.dataset.mark}));
   $("#cont")&&($("#cont").onclick=post("/api/continue"));
@@ -642,7 +711,7 @@ function runBanner(){return running()?`<div class="needs done"><div class="what"
 function vApps(){
   const list=filtered();
   return `<div class="hero"><div><h1>Applications.</h1><p class="sub">Every row in ${esc(label(me()))}'s tracker. Tick jobs and press Apply: Chrome opens on this computer, fills each form, and stops on the review page.</p></div>
-   <div class="row">${(S.approval?queued("retry_later"):S.counts.retry_later)?`<button class="btn" id="retry" ${running()?"disabled":""}>Retry ${S.approval?queued("retry_later"):S.counts.retry_later} later</button>`:""}${reviewBar()}${selBar()}</div></div>
+   <div class="row"><button class="btn" id="importBtn" ${running()?"disabled title=\"After the run\"":""}>${ic("doc")}Import my sheet</button>${(S.approval?queued("retry_later"):S.counts.retry_later)?`<button class="btn" id="retry" ${running()?"disabled":""}>Retry ${S.approval?queued("retry_later"):S.counts.retry_later} later</button>`:""}${reviewBar()}${selBar()}</div></div>
   ${runBanner()}
   <div class="panel apps"><div class="head"><div><h2>All jobs</h2><p class="sub">${S.q?`Matching “${esc(S.q)}”. `:""}Use the ⋯ menu to change a status or apply to one job.</p></div>${sortSel()}</div>
    ${tabsBar()}${table(list,{full:true,select:true})}
@@ -778,6 +847,7 @@ function render(){
   $("#view").innerHTML=(S.trackerError?`<div class="needs" id="trackerError" role="alert"><div class="what"><h2>This tracker can't be opened.</h2><p>${esc(S.trackerError)}</p></div></div>`:"")+V[0]();
   V[1]();bindActions();
 }
+bindImport();
 (async()=>{await loadPeople();if(S.person)await switchPerson(S.person);else render();
   setInterval(()=>{if(!document.hidden)loadPeople()},8000)})();
 </script>

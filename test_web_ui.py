@@ -64,6 +64,9 @@ class WebUiTests(Base):
             self.assertIn("data:image/png;base64", mask)
         self.assertTrue(page.locator(".brand .logo").is_visible())
         self.assertNotIn("internships", page.locator(".brand").inner_text().lower())
+        page.evaluate("document.fonts.ready")
+        self.assertTrue(page.evaluate('document.fonts.check(\'800 33px "HandsOff Brand"\')'))
+        self.assertEqual(page.request.get(page.url.split("#")[0].rstrip("/") + "/fonts/../web.py").status, 403)
 
     def test_headline_rotates(self):
         self.sandbox = self.box([row("A", "new")])
@@ -81,9 +84,32 @@ class WebUiTests(Base):
         self.assertEqual(len(set(seen[:10])), 10)  # ten different lines, one every 10 seconds
         self.assertEqual(seen[10], seen[0])  # then it starts over
         self.assertTrue(all(t.endswith(".") for t in seen))
-        page.evaluate("document.fonts.ready")
-        self.assertTrue(page.evaluate('document.fonts.check(\'800 33px "HandsOff Brand"\')'))
-        self.assertEqual(page.request.get(page.url.split("#")[0].rstrip("/") + "/fonts/../web.py").status, 403)
+
+    def headlines_for(self, folder, n):
+        self.sandbox = self.box([row("A", "new")])
+        if folder != "tester":
+            self.sandbox.person.rename(self.sandbox.person.with_name(folder))
+        web = self.web(self.sandbox)
+        page = self.browser.new_page()
+        self.addCleanup(page.close)
+        page.clock.install()
+        page.goto(web.base)
+        h = page.locator("#headline")
+        h.wait_for()
+        seen = []
+        for _ in range(n):
+            seen.append(h.inner_text())
+            page.clock.run_for(10500)
+        return seen
+
+    def test_headline_easter_egg_only_for_melanie(self):
+        seen = self.headlines_for("Melanie", 11)
+        self.assertEqual(len(set(seen)), 11)  # 10 usual lines + one extra
+        self.assertEqual(seen[10], "Hey babe, you got this.")
+        self.assertEqual(sum(t == "Hey babe, you got this." for t in seen), 1)
+        others = self.headlines_for("tester", 13)
+        self.assertFalse(any("babe" in t.lower() for t in others))
+        self.assertEqual(len(set(others)), 10)
 
     def test_single_approve_asks_first(self):
         page = self.open([row("a", "review"), row("b", "new")])

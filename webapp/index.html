@@ -937,14 +937,19 @@ const HEADLINES=["Your next internship starts here.","One application closer to 
   "Your next offer could be one click away.","Less typing, more interviewing.","The right desk is out there.",
   "Hands off the forms, eyes on the offer.","Today's applications, tomorrow's interviews.","Every submit is a step forward.",
   "Your best summer yet starts here."];
+// Easter egg: extra lines only Melanie sees (profile folder or first_name "Melanie", any case). Shown as is, no name prefix.
+const MELANIE_LINES=["Hey babe, you got this."];
 S.hl=0;
+const firstName=()=>String(S.profile?.basics?.first_name||(label(me())||"").split(" ")[0]||"").trim();
+const headlines=()=>/^melanie$/i.test(firstName())||/^melanie$/i.test((label(me())||"").split(" ")[0])?HEADLINES.concat(MELANIE_LINES):HEADLINES;
 function headline(){
-  const t=HEADLINES[S.hl%HEADLINES.length],first=(label(me())||"").split(" ")[0];
+  const all=headlines(),i=S.hl%all.length,t=all[i],first=(label(me())||"").split(" ")[0];
+  if(i>=HEADLINES.length)return t;
   return first&&first!=="Me"?`${cap(first)}, ${t[0].toLowerCase()}${t.slice(1)}`:t;
 }
 setInterval(()=>{
   const h=$("#headline");if(!h||document.hidden)return;
-  S.hl=(S.hl+1)%HEADLINES.length;
+  S.hl=(S.hl+1)%headlines().length;
   h.classList.add("swap");  // fade out, change the words, fade in (instant under reduced motion)
   setTimeout(()=>{const h2=$("#headline");if(h2){h2.textContent=headline();h2.classList.remove("swap")}},matchMedia("(prefers-reduced-motion:reduce)").matches?0:320);
 },10000);

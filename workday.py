@@ -10,6 +10,7 @@ from playwright.sync_api import TimeoutError as PWTimeout
 
 import answers
 import paths
+import profile_fields
 
 ACCOUNTS = paths.ACTIVE.accounts  # one file per person: Workday tenants they already have an account on
 
@@ -2222,6 +2223,49 @@ def fill_guarded_text(page, profile, rules):
             answers.hold(question)
 
 
+# empty typed boxes for the optional profile fields, each with its own label. A formField / fieldset
+# heading only counts when it holds this one box, so a shared heading can't fill all its boxes.
+EXTRA_BOXES_JS = r"""() => {
+  const typed = e => (e.tagName === 'TEXTAREA' || ['', 'text'].includes(e.getAttribute('type') || ''))
+    && e.getClientRects().length && e.getAttribute('role') !== 'spinbutton' && e.getAttribute('role') !== 'combobox'
+    && e.getAttribute('aria-haspopup') === null && e.getAttribute('data-automation-id') !== 'searchBox'
+    && !/dateSection/.test(e.getAttribute('data-automation-id') || '')
+    && !e.closest('[data-automation-id="multiSelectContainer"], [data-automation-id="multiselectInputContainer"]');
+  const text = ids => (ids || '').split(/\s+/).map(id => (document.getElementById(id) || {}).innerText || '').join(' ').trim();
+  document.querySelectorAll('[data-aa-extra]').forEach(e => e.removeAttribute('data-aa-extra'));
+  return [...document.querySelectorAll('input, textarea')].filter(e => typed(e) && !e.value && !e.disabled && !e.readOnly)
+    .map((e, i) => {
+      e.setAttribute('data-aa-extra', i);
+      let q = ((e.labels && e.labels[0] && e.labels[0].innerText) || text(e.getAttribute('aria-labelledby'))
+               || e.getAttribute('aria-label') || '').trim();
+      const f = e.closest('[data-automation-id^="formField"]') || e.closest('fieldset');
+      if (!q && f && [...f.querySelectorAll('input, textarea')].filter(typed).length === 1)
+        q = ((f.querySelector('legend, label') || {}).innerText || '').trim();
+      return {n: i, q: q || e.placeholder || '', key: e.id || e.name || q};
+    });
+}"""
+
+
+def fill_extra_text(page, profile, tried):
+    """Optional profile fields (profile_fields.py) in text boxes nothing above fills. Blank = left alone.
+    Middle name is not here: fill_names handles it. Each box is filled once per step."""
+    if not any(profile_fields.value(profile, k) for k in profile_fields.KEYS if k != "middle_name"):
+        return
+    for found in page.evaluate(EXTRA_BOXES_JS):
+        value, key = profile_fields.text_field(" ".join(found["q"].split()), profile)
+        mark = ("extra", key, found["key"])
+        if not value or key == "middle_name" or mark in tried or answers.guarded(found["q"]):
+            continue
+        tried.add(mark)
+        try:
+            box = page.locator(f'[data-aa-extra="{found["n"]}"]')
+            box.fill(value, timeout=3000)
+            box.press("Tab", timeout=3000)  # Workday saves a text box when you leave it
+            print("  filled:", key)
+        except Exception as e:
+            print(f"  couldn't fill {key}:", str(e).splitlines()[0][:100])
+
+
 def fill_page(page, profile, rules, tried):
     upload_resume(page, profile["resume_path"])
     fill_names(page, profile, tried)
@@ -2231,6 +2275,7 @@ def fill_page(page, profile, rules, tried):
     fill_radios(page, rules, profile.get("relocate", ""))
     fill_prompts(page, rules, tried, profile.get("how_did_you_hear"))
     fill_guarded_text(page, profile, rules)
+    fill_extra_text(page, profile, tried)
     for question in answers.ask_held(page, pause, lambda: (page.url, signature(page))):
         unsure(f"you were asked to answer {question[:90]!r}: check it")
     if profile.get("accept_terms"):
@@ -2306,7 +2351,7 @@ def apply_workday(page, url, profile, auto_submit=False):
 
 
 def run_steps(page, url, profile, auto_submit):
-    rules = rules_for(profile)
+    rules = profile_fields.add_rules(rules_for(profile), profile)
     start_application(page, url)
     authenticate(page, profile, tenant_of(url))
     tried, stalled_clicks = set(), 0

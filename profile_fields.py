@@ -2,8 +2,8 @@
 SAT/ACT, skills, preferred locations, start date, citizenship status.
 
 Every key is blank in profile.example.yaml. A blank key is never used, so a profile that doesn't
-fill these in behaves exactly as before. Lives outside workday.py so the Workday flow is untouched;
-generic.py adds these on top of workday.rules_for(). Does not import paths.py.
+fill these in behaves exactly as before. generic.py and the Workday flow both add these on top of
+workday.rules_for(), which stays unchanged. Does not import paths.py.
 """
 import re
 

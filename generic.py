@@ -209,6 +209,10 @@ def pick_react_select(page, el, value, label, key):
             if k is not None:
                 break
     if k is None:
+        first = value.split()[0].lower() if value.split() else ""
+        near = [t for t in texts if first and first in t.lower()][:5]
+        if near:  # several close options and no way to tell which: say what the profile should say
+            print(f"  '{value}' matches several options, set the full name in profile.yaml: " + " | ".join(near))
         el.fill("")
         page.keyboard.press("Escape")
         return False

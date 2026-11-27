@@ -9,7 +9,7 @@ county: ""                 # some forms ask for county
 state: "New Jersey"
 postal_code: ""
 country: "United States of America"
-school: ""
+school: ""                 # full name with campus, e.g. "Rutgers New Brunswick" (plain "Rutgers" matches 3 campuses)
 school_start: ""           # year you started college, e.g. 2024
 major: ""
 degree: "Bachelor"

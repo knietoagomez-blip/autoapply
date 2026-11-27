@@ -43,6 +43,7 @@ from playwright.sync_api import sync_playwright
 import answers
 import approval
 import dedupe
+import csvstore
 from csvstore import TrackerError
 from tracker import load_rows, save_rows
 from generic import apply_generic, handle_cookie_banner
@@ -56,8 +57,7 @@ def is_linkedin(u):
     return host == "linkedin.com" or host.endswith(".linkedin.com")
 
 
-STATUSES = ("new", "reviewed", "submitted", "submitted?", "check", "manual", "skipped", "error", "retry_later",
-            "review", "ineligible")
+STATUSES = csvstore.STATUSES  # the one list lives in csvstore.py
 # "submitted?" = she pressed Submit herself on the review page, "check" = Submit clicked but no confirmation
 # seen. Both are possibly sent: no run picks them up again (batch takes new, --retry takes retry_later).
 MAPPED_RESULTS = {"stuck": "error:stuck after 15 steps"}

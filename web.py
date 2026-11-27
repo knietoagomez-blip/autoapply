@@ -37,8 +37,8 @@ ROOT = Path(__file__).resolve().parent
 PROFILES = ROOT / "profiles"
 PAGE = ROOT / "webapp" / "index.html"
 ROOT_NAME = "_root"  # stands for the old single-person layout (files in the repo root)
-STATUSES = ["new", "reviewed", "submitted", "submitted?", "check", "manual", "skipped", "error", "retry_later"]
-GATED_STATUSES = ["review", "ineligible"]  # only used when require_approval is on
+STATUSES = list(csvstore.BASE_STATUSES)  # the one list lives in csvstore.py
+GATED_STATUSES = list(csvstore.GATED_STATUSES)  # only used when require_approval is on
 
 
 def offered(gated):

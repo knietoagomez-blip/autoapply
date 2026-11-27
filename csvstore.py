@@ -16,6 +16,13 @@ COLS = ["firm", "desk", "title", "location", "posted", "url", "status", "notes",
 # only when someone first flags a job or writes a note.
 USER_COLS = ["interviewing", "my_notes"]
 
+# Every tracker status, in one place. apply.py, web.py and tracker_review.py read these.
+# "submitted?" = she pressed Submit herself on the review page, "check" = Submit clicked but no
+# confirmation seen. Both are possibly sent: no run picks them up again.
+BASE_STATUSES = ("new", "reviewed", "submitted", "submitted?", "check", "manual", "skipped", "error", "retry_later")
+GATED_STATUSES = ("review", "ineligible")  # only used when require_approval is on
+STATUSES = BASE_STATUSES + GATED_STATUSES
+
 _LOCK = threading.Lock()
 _WRITING = set()  # temp files this process is writing right now
 

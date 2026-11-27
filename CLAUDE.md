@@ -33,7 +33,7 @@ Only one run per person at a time (same browser-profile/ = "profile already in u
 |---|---|
 | find_jobs.py | Discovery: Apify actor `valig/linkedin-jobs-scraper` (search_queries in firms.yaml), Workday JSON API, Greenhouse, Lever, Firecrawl careers pages. `keep()` requires "2027" + summer/intern, then classify. |
 | classify.py | FRONT / MIDDLE / EXCLUDE regex (excludes Associate, MBA, full-time, unpaid). |
-| tracker.py / tracker.csv | Columns: firm, desk, title, location, posted, url, status, notes, found. Status: new, reviewed, submitted, manual, skipped, error, retry_later. Optional person-owned columns `interviewing` ("yes"/blank, a flag, not a status) and `my_notes` (free text), set only by the web app's /api/annotate; every other save copies them from disk (csvstore.USER_COLS) so a run can't undo them. `notes` stays the machine/run notes. |
+| tracker.py / tracker.csv | Columns: firm, desk, title, location, posted, url, status, notes, found. Statuses live in one list, `csvstore.STATUSES` (apply.py, web.py, tracker_review.py read it; test_status_list.py checks code and docs): new, reviewed, submitted, submitted? (she probably pressed Submit), check (Submit clicked, no confirmation), manual, skipped, error, retry_later, plus review and ineligible when require_approval is on. Optional person-owned columns `interviewing` ("yes"/blank, a flag, not a status) and `my_notes` (free text), set only by the web app's /api/annotate; every other save copies them from disk (csvstore.USER_COLS) so a run can't undo them. `notes` stays the machine/run notes. |
 | apply.py | Main loop. LinkedIn: clicks Apply, handles "share profile" dialog, watches tabs until a non-LinkedIn tab opens (`is_linkedin()` checks the HOST only, because company URLs carry utm_source=linkedin.com). `follow_apply()` clears cookies, opens the company's Apply link. Routes Workday -> workday.py, everything else -> generic.py. Auto-accepts JS alert/confirm dialogs. Tees output to run.log. |
 | workday.py | Workday-specific flow (automation-id selectors), plus shared helpers: `rules_for(profile)` (the built-in answer rules, ORDER MATTERS, first regex match wins), `answer_for`, `fill_radios` (RADIO_JS groups radios by fieldset or by name), `ask_human`. |
 | generic.py | Universal form filler (Phenom, Oracle Recruiting Cloud, iCIMS, others). See below. |
@@ -62,21 +62,21 @@ wait_until_stable -> if the form is in an iframe (EMBED_HOSTS: iCIMS, Taleo, Suc
 - After editing a file, check no `def` went missing vs the previous version (an earlier edit deleted functions by accident).
 - Use Firecrawl (`rawHtml`) to fetch a real page's markup and copy its exact structure into a mock.
 
-## Status (Nov 2026)
-- Working end to end to the review page: Truist (Phenom), Cantor Fitzgerald (Oracle), Commerce Bank (Phenom, with emailed one-time password).
+## Status (Nov 27, 2026)
+- Working end to end to the review page: Truist (Phenom), Cantor Fitzgerald (Oracle), Commerce Bank (Phenom, with emailed one-time password), Santander (Workday), Secretariat (Greenhouse, also run from the web app).
 - BDO: retry_later (Oracle "too many code attempts"). Run `--retry`.
-- Charles Schwab (iCIMS, LinkedIn job 4488581359): login page now fills inside the iframe (email, country code dropdown, phone, "I Acknowledge"). **Later iCIMS pages untested.**
-- No real Workday job tested end to end yet. WORKDAY_PASSWORD must be set in secrets.env.
-- 184 'new' rows in tracker.csv.
+- Charles Schwab (iCIMS): login page fills inside the iframe. **Later iCIMS pages untested** (Jeremy).
+- Workday: Hyperion still to test (Jeremy). WORKDAY_PASSWORD must be set in the person's secrets.env.
+- CI: `.github/workflows/tests.yml` runs every `test_*.py` headless on each PR and push to main (about 20 minutes). Keep it green; add a test with each fix.
 
 ## Next up
-1. Finish Schwab/iCIMS, then test a real Workday job.
-2. Apply the girlfriend's answers from the "AutoApply Answer Sheet" doc into profile.yaml (new keys: middle_name, pronouns, class_year, school_start, minor, honors, coursework, sat/act, languages, skills, locations_ranked, available_from, citizenship_status, essays...).
-3. Essays: pre-written answers matched by keyword; pause when no match.
-4. From QUESTION_BANK.md: date pickers, "add another education" sections, verification by email LINK, "already applied" pages, file size limits, multi-window runs.
+The roadmap is GitHub issue #3 ("Roadmap"), task IDs T1 to T33. Jeremy owns workday.py (T1, T2, T7, T30); check with him before editing it.
+1. T5: support more profile fields (middle_name, pronouns, class_year, minor, honors, coursework, sat/act, skills, locations_ranked, available_from, citizenship_status) as blank keys in profile.example.yaml, filled by generic.py / answers.py / rules_for().
+2. T6: essays, pre-written answers matched by keyword; pause when no match.
+3. From QUESTION_BANK.md: date pickers, "add another" outside Workday, verification by email LINK, file size limits.
 
-## Handoff to her (later)
-`python new_profile.py kenny --from-root`, then `python new_profile.py <her name>`; fill her profile.yaml + secrets.env, add resume/transcript, run `find_jobs.py --profile <her name>`.
+## Setting someone up
+Each person's answers stay in their own `profiles/<name>/` on their machine, never in the repo. `python new_profile.py <name>` (or `kenny --from-root` to migrate old root files), fill profile.yaml + secrets.env, add resume/transcript, run `find_jobs.py --profile <name>`.
 
 ## Firecrawl in Claude Code
 `.mcp.json` in this folder adds the Firecrawl tools to Claude Code. It reads the key from the `FIRECRAWL_API_KEY` environment variable (not from secrets.env), so the key never goes to GitHub. Use it to grab a real page's HTML when a new site breaks.

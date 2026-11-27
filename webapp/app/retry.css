@@ -1,1 +1,2 @@
-/* retry: styles for its own chunk. */
+/* one-click retry */
+.retry-ask{display:inline-flex;flex-wrap:wrap;align-items:center;gap:8px;font-size:13px;color:var(--muted)}

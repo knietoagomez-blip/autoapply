@@ -158,7 +158,7 @@ class HookTests(Base):
         page.locator("tbody tr").first.wait_for()
         page.locator("tbody tr").first.locator("summary").click()
         page.locator("#settings").click()
-        self.assertNotIn("boom", page.locator("#settingsBody").inner_text())
+        self.assertIn("Desktop alerts", page.locator("#settingsBody").inner_text())  # chunk E fills the slot
         self.assertEqual(page.locator("tbody tr").count(), 2)
         self.assertEqual(self.errors, [])
         self.assertTrue(any("boom" in m for m in self.logs))  # logged, not swallowed silently

@@ -720,7 +720,6 @@ const ready=()=>S.approval?queued("new"):(S.counts.new||0);
 function bindActions(){
   $("#find")&&($("#find").onclick=()=>begin("/api/find",{}));
   $("#next5")&&($("#next5").onclick=()=>begin("/api/apply",{limit:5}));
-  $("#retry")&&($("#retry").onclick=()=>begin("/api/apply",{retry:true,limit:25}));
   $("#go")&&($("#go").onclick=()=>{const urls=S.approval?picked().filter(r=>!applyBlocked(r)).map(r=>r.url):[...S.selected];S.selected.clear();if(urls.length)begin("/api/apply",{urls})});
   $("#importBtn")&&($("#importBtn").onclick=openImport);
   $("#bulkApprove")&&($("#bulkApprove").onclick=()=>approveJobs(picked().map(r=>r.url)));
@@ -809,7 +808,7 @@ function runBanner(){return running()?`<div class="needs done"><div class="what"
 function vApps(){
   const list=filtered();
   return `<div class="hero"><div><h1>Applications.</h1><p class="sub">Every row in ${esc(label(me()))}'s tracker. Tick jobs and press Apply: Chrome opens on this computer, fills each form, and stops on the review page.</p></div>
-   <div class="row"><button class="btn" id="importBtn" ${running()?"disabled title=\"After the run\"":""}>${ic("doc")}Import my sheet</button>${(S.approval?queued("retry_later"):S.counts.retry_later)?`<button class="btn" id="retry" ${running()?"disabled":""}>Retry ${S.approval?queued("retry_later"):S.counts.retry_later} later</button>`:""}${reviewBar()}${HO.fill("apps-actions")}${selBar()}</div></div>
+   <div class="row"><button class="btn" id="importBtn" ${running()?"disabled title=\"After the run\"":""}>${ic("doc")}Import my sheet</button>${reviewBar()}${HO.fill("apps-actions")}${selBar()}</div></div>
   ${runBanner()}
   <div class="panel apps"><div class="head"><div><h2>All jobs</h2><p class="sub">${S.q?`Matching “${esc(S.q)}”. `:""}Use the ⋯ menu to change a status or apply to one job.</p></div>${sortSel()}</div>
    ${HO.fill("apps-above-table")}${tabsBar()}${table(list,{full:true,select:true})}

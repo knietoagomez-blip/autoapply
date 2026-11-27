@@ -12,6 +12,9 @@ import threading
 from pathlib import Path
 
 COLS = ["firm", "desk", "title", "location", "posted", "url", "status", "notes", "found"]
+# Filled in by the person in the web app, never by a run. Optional: an old tracker gets them
+# only when someone first flags a job or writes a note.
+USER_COLS = ["interviewing", "my_notes"]
 
 _LOCK = threading.Lock()
 _WRITING = set()  # temp files this process is writing right now
@@ -98,10 +101,24 @@ def _remove_leftovers(f):
                     pass
 
 
-def save_rows(rows, f):
+def save_rows(rows, f, user_cols=False):
+    """Write rows. USER_COLS are taken from the file as it is now, so a run that loaded the
+    tracker minutes ago can't undo a flag or note made in the web app meanwhile.
+    Only the web app's note/flag save passes user_cols=True to write its own values."""
     f = Path(f).resolve()
     # reading first means a damaged file raises here and is never written over
-    fields = list(_read(f)[0]) if f.exists() else []
+    header, disk = _read(f) if f.exists() else ([], [])
+    fields = list(header)
+    if not user_cols:
+        now = {}
+        for d in disk:
+            now.setdefault(d.get("url", ""), d)
+        for r in rows:
+            d = now.get(r.get("url", ""))
+            if d is not None:
+                for c in USER_COLS:
+                    if c in header:
+                        r[c] = d[c]
     for name in COLS + [k for r in rows for k in r]:
         if name not in fields:
             fields.append(name)

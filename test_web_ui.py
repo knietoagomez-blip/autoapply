@@ -136,7 +136,7 @@ class WebUiTests(Base):
         # the seven old statuses plus "Probably submitted" and "Check if sent" (known everywhere now)
         self.assertEqual(menu.locator("[data-st]").count(), 9)
         self.assertEqual(menu.locator('[data-v="submitted?"], [data-v="check"]').count(), 2)
-        self.assertEqual(page.locator(".tabsbar .tab").count(), 6)
+        self.assertEqual(page.locator(".tabsbar .tab").count(), 7)  # the old six plus Interviewing (a flag, not a status)
         self.assertEqual(self.errors, [])
 
     def test_possibly_sent_rows_cannot_be_applied_to_when_off(self):

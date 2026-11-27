@@ -100,7 +100,7 @@ h3{font-size:15px;font-weight:500;margin:0}
 .eyebrow{font-size:11px;letter-spacing:.16em;text-transform:uppercase;color:var(--muted);font-weight:500}
 
 /* stat cards */
-.stats{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:18px}
+.stats{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:18px}
 .stat{all:unset;cursor:pointer;background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);padding:18px 20px 20px;display:flex;flex-direction:column;gap:14px;min-width:0}
 .stat:hover{border-color:var(--muted)}
 .stat .k{display:flex;justify-content:space-between;align-items:center;color:var(--ink);font-size:14px}
@@ -151,6 +151,14 @@ td .t a:hover{text-decoration:underline}
 .p-submitted{background:var(--ok-soft);color:var(--ok);border-color:color-mix(in srgb,var(--ok) 25%,transparent)}
 .p-error{background:var(--bad-soft);color:var(--bad);border-color:color-mix(in srgb,var(--bad) 25%,transparent)}
 .p-skipped{background:var(--grey-soft);color:var(--grey);border-color:var(--line)}
+.p-int{background:var(--accent-soft);color:var(--accent);border-color:color-mix(in srgb,var(--accent) 35%,transparent);margin-left:6px}
+.mynote{all:unset;display:block;cursor:pointer;margin-top:6px;font-size:12.5px;color:var(--ink);opacity:.85;max-width:420px;white-space:pre-wrap;overflow-wrap:anywhere;border-left:2px solid var(--accent);padding-left:8px}
+.mynote:hover{opacity:1}
+dialog.note{border:1px solid var(--line);border-radius:var(--radius);background:var(--panel);color:var(--ink);padding:22px;width:min(520px,calc(100vw - 32px));box-sizing:border-box}
+dialog.note::backdrop{background:rgba(0,0,0,.45)}
+dialog.note h2{margin:0 0 4px}
+dialog.note textarea{width:100%;box-sizing:border-box;min-height:160px;margin:14px 0;font:inherit;font-size:14px;line-height:1.5;border:1px solid var(--line);border-radius:10px;padding:12px;background:var(--panel2);color:var(--ink);resize:vertical}
+dialog.note .row{justify-content:flex-end}
 .tfoot{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:18px 26px;border-top:1px solid var(--line);flex-wrap:wrap}
 input[type=checkbox]{accent-color:var(--accent);width:15px;height:15px}
 .more{position:relative;display:inline-block}
@@ -269,6 +277,9 @@ textarea.yaml{width:100%;min-height:560px;font-family:var(--f-mono);font-size:12
   </div></main>
 </div>
 <div class="toast" id="toast"></div>
+<dialog class="note" id="noteDlg" aria-labelledby="noteTitle"><h2 id="noteTitle">Your note</h2><div class="s" id="noteFor"></div>
+  <textarea id="noteText" maxlength="4000" aria-label="Note" placeholder="Recruiter name, referral, interview dates, what to say..."></textarea>
+  <div class="row"><button class="btn" id="noteCancel">Cancel</button><button class="btn primary" id="noteSave">Save note</button></div></dialog>
 
 <script>
 const TOKEN="__TOKEN__";
@@ -309,14 +320,16 @@ const P={
   ext:'<path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/>',
   chev:'<path d="m6 9 6 6 6-6"/>',moon:'<path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/>',
   sun:'<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>',
-  user:'<circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/>'
+  user:'<circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/>',
+  chat:'<path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z"/>',
+  pen:'<path d="M4 20h4L19 9l-4-4L4 16z"/><path d="m13.5 6.5 4 4"/>'
 };
 const ic=(k,st="")=>`<svg class="i" viewBox="0 0 24 24" aria-hidden="true" style="${st}">${P[k]}</svg>`;
 
 /* ---------- statuses ---------- */
 const ST={new:"To apply",reviewed:"At review",submitted:"Submitted","submitted?":"Probably submitted",check:"Check if sent",manual:"Do by hand",retry_later:"Retry later",error:"Error",skipped:"Skipped"};
 const ATTN=["submitted?","check","manual","retry_later","error"];
-const TABS=[["all","All"],["new","To apply"],["reviewed","At review"],["submitted","Submitted"],["attn","Needs a hand"],["skipped","Skipped"]];
+const TABS=[["all","All"],["new","To apply"],["reviewed","At review"],["submitted","Submitted"],["interviewing","Interviewing"],["attn","Needs a hand"],["skipped","Skipped"]];
 /* Only when the profile has require_approval: two more statuses, and "new" without approval shows as review. */
 const GATED_ST={review:"Needs review",ineligible:"Ineligible"};
 const stAll=()=>S.approval?{...ST,...GATED_ST}:ST;
@@ -325,8 +338,10 @@ const view=r=>S.approval&&r.status==="new"&&!r.approved_at?"review":r.status;
 const canApply=r=>!S.approval||!!r.can_apply;
 const applyBlocked=r=>SENT.includes(r.status)||!canApply(r);
 const queued=s=>S.rows.filter(r=>r.status===s&&canApply(r)).length;
-const cnt=k=>k==="all"?S.rows.length:k==="attn"?ATTN.reduce((a,s)=>a+(S.counts[s]||0),0):(S.counts[k]||0);
-const inTab=(r,k)=>k==="all"||view(r)===k||(k==="attn"&&ATTN.includes(r.status));
+/* "interviewing" is the person's own flag, not a status: a submitted job can be interviewing too */
+const isInt=r=>!!(r.interviewing||"").trim();
+const cnt=k=>k==="all"?S.rows.length:k==="interviewing"?S.rows.filter(isInt).length:k==="attn"?ATTN.reduce((a,s)=>a+(S.counts[s]||0),0):(S.counts[k]||0);
+const inTab=(r,k)=>k==="all"||(k==="interviewing"?isInt(r):view(r)===k)||(k==="attn"&&ATTN.includes(r.status));
 const pill=s=>`<span class="pill p-${esc(s)}">${esc(stAll()[s]||s)}</span>`;
 const MON=["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
 function fmtDate(s){const m=/^(\d{4})-(\d{2})-(\d{2})/.exec(s||"");return m?`${MON[+m[2]-1]} ${+m[3]}, ${m[1]}`:(s||"")}
@@ -453,6 +468,7 @@ const qi=$("#q");
 qi.oninput=()=>{S.q=qi.value;if(S.screen!=="apps"&&S.screen!=="discover"){S.screen="apps";S.filter="all"}render()};
 document.addEventListener("keydown",e=>{if((e.metaKey||e.ctrlKey)&&e.key.toLowerCase()==="k"){e.preventDefault();qi.focus()}
   if(e.key==="Escape")document.querySelectorAll("details[open]").forEach(d=>d.open=false)});
+window.addEventListener("scroll",e=>!(e.target.closest&&e.target.closest(".menu"))&&document.querySelectorAll("details.more[open]").forEach(d=>d.open=false),true);
 
 /* ---------- shared: job table ---------- */
 function sortRows(list){
@@ -467,20 +483,24 @@ function rowMenu(r){
   return `<details class="more"><summary aria-label="More for ${esc(r.firm)}">${ic("dots")}</summary><div class="menu">
     <a href="${esc(r.url)}" target="_blank" rel="noopener">Open posting ${ic("ext","width:15px;height:15px")}</a>
     ${S.approval?`<button data-approve="${esc(r.url)}" ${busy||SENT.includes(r.status)||r.status==="ineligible"||(r.status==="new"&&r.approved_at)?"disabled":""}>Approve ${ic("check","width:15px;height:15px")}</button>`:""}
-    <button data-one="${esc(r.url)}" ${busy||applyBlocked(r)?"disabled":""}>Apply to this one ${ic("arrow","width:15px;height:15px")}</button><hr>
+    <button data-one="${esc(r.url)}" ${busy||applyBlocked(r)?"disabled":""}>Apply to this one ${ic("arrow","width:15px;height:15px")}</button>
+    <button data-int="${esc(r.url)}" data-on="${isInt(r)?"":"1"}">${isInt(r)?"Not interviewing":"Mark interviewing"} ${ic("chat","width:15px;height:15px")}</button>
+    <button data-note="${esc(r.url)}">${(r.my_notes||"").trim()?"Edit note":"Add note"} ${ic("pen","width:15px;height:15px")}</button><hr>
     <div class="s" style="padding:4px 10px">Set status${busy?" (after the run)":""}</div>
     ${Object.entries(stAll()).filter(([k])=>!(S.approval&&k==="new")).map(([k,l])=>`<button data-st="${esc(r.url)}" data-v="${k}" ${busy?"disabled":""} class="${view(r)===k?"cur":""}">${l}${view(r)===k?ic("check","width:15px;height:15px"):""}</button>`).join("")}
   </div></details>`;
 }
 /* tier / job kind / eligibility, for rows that discovery checked */
 const whyLine=r=>r.eligibility||r.relevance_tier?`<div class="s why">${esc([r.relevance_tier?"Tier "+r.relevance_tier:"",(r.job_kind||"").replace(/_/g," "),r.eligibility?r.eligibility+(r.eligibility_reason?": "+r.eligibility_reason:""):""].filter(Boolean).join(" · "))}</div>`:"";
+const noteLine=r=>{const n=(r.my_notes||"").trim();if(!n)return"";const short=n.length>160?n.slice(0,157)+"...":n;
+  return `<button class="mynote" data-note="${esc(r.url)}" title="Edit note">${esc(short)}</button>`};
 function table(list,{full,select}){
   if(!list.length)return `<div class="empty">${S.rows.length?"No jobs match.":"No jobs yet. Press Find jobs."}</div>`;
   return `<div class="tablebox"><table><thead><tr>${select?`<th style="width:36px"><input type="checkbox" id="all" aria-label="Select all shown"></th>`:""}
-   <th>Role / firm</th>${full?"<th>Desk</th>":""}<th>Status</th>${full?"<th>Posted</th>":""}<th>Found</th>${full?"<th>Notes</th>":""}<th style="width:40px"></th></tr></thead><tbody>
+   <th>Role / firm</th>${full?"<th>Desk</th>":""}<th>Status</th>${full?"<th>Posted</th>":""}<th>Found</th>${full?"<th>Run notes</th>":""}<th style="width:40px"></th></tr></thead><tbody>
   ${list.map(r=>`<tr>${select?`<td><input type="checkbox" data-u="${esc(r.url)}" ${S.selected.has(r.url)?"checked":""} ${SENT.includes(r.status)?"disabled":""} aria-label="Select ${esc(r.firm)}"></td>`:""}
-   <td><div class="t"><a href="${esc(r.url)}" target="_blank" rel="noopener">${esc(r.title||"(no title)")}</a></div><div class="s">${esc([r.firm,r.location].filter(Boolean).join(" · "))}</div>${whyLine(r)}</td>
-   ${full?`<td class="desk">${esc(r.desk)}</td>`:""}<td>${pill(view(r))}</td>${full?`<td class="date">${esc(fmtDate(r.posted))}</td>`:""}<td class="date">${esc(fmtDate(r.found))}</td>
+   <td><div class="t"><a href="${esc(r.url)}" target="_blank" rel="noopener">${esc(r.title||"(no title)")}</a></div><div class="s">${esc([r.firm,r.location].filter(Boolean).join(" · "))}</div>${whyLine(r)}${noteLine(r)}</td>
+   ${full?`<td class="desk">${esc(r.desk)}</td>`:""}<td>${pill(view(r))}${isInt(r)?`<span class="pill p-int">Interviewing</span>`:""}</td>${full?`<td class="date">${esc(fmtDate(r.posted))}</td>`:""}<td class="date">${esc(fmtDate(r.found))}</td>
    ${full?`<td class="s notes">${esc(r.notes)}</td>`:""}<td>${rowMenu(r)}</td></tr>`).join("")}
   </tbody></table></div>`;
 }
@@ -490,10 +510,31 @@ function bindTable(){
   document.querySelectorAll("[data-st]").forEach(b=>b.onclick=async()=>{
     try{setTracker(await api("/api/status",{url:b.dataset.st,status:b.dataset.v}));toast("Saved");loadPeople();render()}catch(e){toast(e.message,true);render()}});
   document.querySelectorAll("[data-approve]").forEach(b=>b.onclick=()=>approveJobs([b.dataset.approve]));
+  document.querySelectorAll("[data-int]").forEach(b=>b.onclick=()=>annotate(b.dataset.int,{interviewing:!!b.dataset.on},b.dataset.on?"Marked interviewing":"No longer interviewing"));
+  document.querySelectorAll("[data-note]").forEach(b=>b.onclick=()=>editNote(b.dataset.note));
   document.querySelectorAll("[data-one]").forEach(b=>b.onclick=()=>begin("/api/apply",{urls:[b.dataset.one]}));
   document.querySelectorAll("[data-f]:not([data-s])").forEach(b=>b.onclick=()=>{S.filter=b.dataset.f;render()});
   const so=$("#sort");if(so)so.onchange=()=>{S.sort=so.value;render()};
-  document.querySelectorAll("details.more").forEach(d=>d.ontoggle=()=>{if(d.open)document.querySelectorAll("details.more[open]").forEach(o=>{if(o!==d)o.open=false})});
+  document.querySelectorAll("details.more").forEach(d=>d.ontoggle=()=>{if(!d.open)return;
+    document.querySelectorAll("details.more[open]").forEach(o=>{if(o!==d)o.open=false});
+    /* the table box scrolls sideways and would cut the menu off, so pin it to the window instead */
+    const m=d.querySelector(".menu"),r=d.querySelector("summary").getBoundingClientRect(),h=m.offsetHeight;
+    const below=window.innerHeight-r.bottom-8,top=below>=h||r.top<below?r.bottom+4:Math.max(8,r.top-4-h);
+    Object.assign(m.style,{position:"fixed",top:top+"px",right:(window.innerWidth-r.right)+"px",
+      maxHeight:(window.innerHeight-top-8)+"px",overflowY:"auto"})});
+}
+async function annotate(url,body,msg){
+  try{setTracker(await api("/api/annotate",{url,...body}));toast(msg||"Saved");render();return true}catch(e){toast(e.message,true);render();return false}
+}
+function editNote(url){
+  const r=S.rows.find(x=>x.url===url);if(!r)return;
+  document.querySelectorAll("details.more[open]").forEach(d=>d.open=false);
+  const d=$("#noteDlg");
+  $("#noteFor").textContent=[r.title,r.firm].filter(Boolean).join(" · ")||r.url;
+  const ta=$("#noteText");ta.value=r.my_notes||"";
+  $("#noteSave").onclick=async()=>{if(await annotate(url,{my_notes:ta.value},ta.value.trim()?"Note saved":"Note removed"))d.close()};
+  $("#noteCancel").onclick=()=>d.close();
+  d.showModal();ta.focus();
 }
 const sortSel=()=>`<select class="sel" id="sort" aria-label="Sort">${[["found","Newest found"],["desk","Front office first"],["firm","Firm A to Z"],["status","Status"]].map(([k,l])=>`<option value="${k}" ${S.sort===k?"selected":""}>${l}</option>`).join("")}</select>`;
 const SENT=["submitted","submitted?","check"];
@@ -542,6 +583,7 @@ function vOverview(){
    ${stat("new","","To apply","arrow",cnt("new"),cnt("new")?"Keep the momentum":"Find more jobs")}
    ${stat("reviewed","","At review","eye",cnt("reviewed"),cnt("reviewed")?"Submit these in Chrome":"Nothing waiting")}
    ${stat("submitted","good","Submitted","check",cnt("submitted"),cnt("submitted")?"Something to celebrate":"Not yet")}
+   ${stat("interviewing","good","Interviewing","chat",cnt("interviewing"),cnt("interviewing")?"You've got this":"Flag one from ⋯")}
    ${stat("attn","bad","Needs a hand","x",attn,attn?"By hand or retry":"All clear")}
   </div>
   <div class="ov">
@@ -588,7 +630,7 @@ function fits(){
 /* ---------- Applications ---------- */
 function filtered(){
   const q=S.q.toLowerCase().trim();
-  return sortRows(S.rows.filter(r=>inTab(r,S.filter)&&(!q||(r.firm+" "+r.title+" "+r.location+" "+r.desk+" "+r.notes).toLowerCase().includes(q))));
+  return sortRows(S.rows.filter(r=>inTab(r,S.filter)&&(!q||(r.firm+" "+r.title+" "+r.location+" "+r.desk+" "+r.notes+" "+(r.my_notes||"")).toLowerCase().includes(q))));
 }
 function selBar(){const sel=(S.approval?picked().filter(r=>!applyBlocked(r)):[...S.selected].filter(u=>S.rows.some(r=>r.url===u))),busy=running();
   return `<button class="btn primary" id="go" ${sel.length&&!busy?"":"disabled"}>${ic("arrow")}Apply to ${sel.length||""} selected</button>`}

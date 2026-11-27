@@ -415,6 +415,34 @@ def set_status(name, url, status, note=None):
     save_rows(rows, tracker_file(name))
 
 
+NOTE_MAX = 4000
+
+
+def annotate(name, url, interviewing=None, my_notes=None):
+    """The person's own flag and note on one job. Allowed during a run: every other save keeps
+    these two columns as they are on disk (csvstore.save_rows)."""
+    if interviewing is None and my_notes is None:
+        raise ValueError("Nothing to save.")
+    if interviewing is not None and not isinstance(interviewing, bool):
+        raise ValueError("interviewing must be true or false.")
+    if my_notes is not None:
+        if not isinstance(my_notes, str):
+            raise ValueError("The note must be text.")
+        my_notes = my_notes.replace("\r\n", "\n").strip()
+        if len(my_notes) > NOTE_MAX:
+            raise ValueError(f"Notes can be up to {NOTE_MAX} characters.")
+    with LOCK:
+        rows = load_rows(tracker_file(name))
+        hit = next((r for r in rows if r["url"] == url), None)
+        if not hit:
+            raise ValueError("That job isn't in the tracker.")
+        if interviewing is not None:
+            hit["interviewing"] = "yes" if interviewing else ""
+        if my_notes is not None:
+            hit["my_notes"] = my_notes
+        save_rows(rows, tracker_file(name), user_cols=True)
+
+
 # ---------- HTTP ----------
 
 class Handler(BaseHTTPRequestHandler):
@@ -528,6 +556,9 @@ class Handler(BaseHTTPRequestHandler):
                 return self._send(200, r.state())
             if u.path == "/api/status":
                 set_status(name, body["url"], body["status"], body.get("notes"))
+                return self._send(200, tracker(name))
+            if u.path == "/api/annotate":
+                annotate(name, body.get("url"), body.get("interviewing"), body.get("my_notes"))
                 return self._send(200, tracker(name))
             if u.path == "/api/approve":
                 return self._send(200, change_many(name, body.get("urls"), "approve"))

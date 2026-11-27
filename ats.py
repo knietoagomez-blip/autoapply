@@ -140,7 +140,7 @@ def _default_map():
 def from_firm(firm, table=None):
     """The system ATS_MAP.md lists for this employer ("Apollo Global Management" counts for Apollo), or None."""
     table = _default_map() if table is None else table
-    f = norm(firm)
+    f = norm(str(firm or "").split("|")[0])  # "RRA Capital | CRE Bridge Lender": a tagline after the bar
     if not f:
         return None
     if "=" + f in table:

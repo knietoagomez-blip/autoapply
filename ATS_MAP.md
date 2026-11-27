@@ -38,12 +38,62 @@ These are in `firms.watchlist.yaml`, ready to copy into a person's firms.yaml.
 | Duetti | Lever | 11 | 2027 summer internships |
 
 ## Also verified (added Nov 27, 2026)
-Proof from real applications instead of a loaded board. ats.py matches these names **exactly** (ignoring case, punctuation and words like Inc), so a short name can't catch a different firm. These are not in the counts above.
+Checked on the firm's own careers site or job board; the link is the public evidence. ats.py matches these names **exactly** (ignoring case, punctuation, words like Inc, and anything after a `|`), so a short name can't catch a different firm. These are not in the counts above.
 
-| Name on job sites | System | Evidence |
+| Name on job sites | System | Evidence link |
 |---|---|---|
-| Galaxy | Greenhouse | LinkedIn's name for Galaxy Digital (board above). The application confirmation "Thank you for applying to Galaxy" came from no-reply@us.greenhouse-mail.io (Nov 10, 2026) |
-| Commerce Bank | Phenom | A real run filled the application through to the review page (CLAUDE.md, Status) |
+| Galaxy | Greenhouse | https://job-boards.greenhouse.io/galaxydigitalservices |
+| Commerce Bank | Phenom | https://careers.commercebank.com/us/en |
+| Lincoln International | Greenhouse | https://job-boards.greenhouse.io/lincolninternational |
+| IMA Financial Group, Inc. | Greenhouse | https://job-boards.greenhouse.io/imafinancialgroup |
+| Flow Traders | Greenhouse | https://job-boards.greenhouse.io/flowtraders |
+| GCM Grosvenor | Greenhouse | https://job-boards.greenhouse.io/gcmgrosvenor |
+| NMI | Greenhouse | https://job-boards.greenhouse.io/nmi |
+| DV Trading LLC | Greenhouse | https://job-boards.greenhouse.io/dvtrading |
+| MongoDB | Greenhouse | https://job-boards.greenhouse.io/mongodb |
+| Perpay Inc. | Greenhouse | https://job-boards.greenhouse.io/perpay |
+| Acadian Asset Management | Greenhouse | https://www.acadian-asset.com/careers/open-positions |
+| Farallon Capital Management | Greenhouse | https://www.faralloncapital.com/privacy-policy-job-applicants |
+| EP Wealth Advisors | Lever | https://jobs.lever.co/epwealth |
+| Belvedere Trading, LLC | Lever | https://jobs.lever.co/belvederetrading |
+| InfiniteQuant | SmartRecruiters | https://jobs.smartrecruiters.com/infinitequant |
+| Universal Destinations & Experiences | SmartRecruiters | https://jobs.smartrecruiters.com/NBCUniversal3 |
+| Vertex Inc. | Workday | https://www.vertexinc.com/company/careers |
+| SouthState Bank | Workday | https://careers.southstatebank.com/us/en |
+| BMO U.S. | Workday | https://jobs.bmo.com/us/en |
+| First American | Workday | https://careers.firstam.com/ |
+| Humana | Workday | https://careers.humana.com/us/en |
+| Truist | Workday | https://careers.truist.com/us/en |
+| Advance Auto Parts | Workday | https://jobs.advanceautoparts.com/us/en |
+| Lowe's Companies, Inc. | Workday | https://talent.lowes.com/us/en |
+| Charles Schwab | iCIMS | https://www.schwabjobs.com/ |
+| Mansfield Energy Corp | Other (ADP) | https://mansfield.energy/careers/ |
+| RRA Capital | Other (Rippling) | https://www.rracapital.com/careers |
+| DESRI | Other (Rippling) | https://www.desri.com/careers |
+| Advantage Capital | Other (Paylocity) | https://advantagecap.com/careers/ |
+| Agile Space Industries | Other (Paylocity) | https://agilespaceindustries.com/careers/ |
+| HB Wealth | Other (Paylocity) | https://hbwealth.com/careers/ |
+
+### Lower confidence: Workday from a careers-page link only
+The firm's careers site links to a Workday board. The board itself wasn't checked, and no Apply link was followed.
+
+| Name on job sites | System | Evidence link |
+|---|---|---|
+| Ankura | Workday | https://ankura.com/careers |
+| Regeneron | Workday | https://careers.regeneron.com/ |
+| GE Vernova | Workday | https://careers.gevernova.com/ |
+| Ketjen Corporation | Workday | https://www.ketjen.com/careers/ |
+| Santander | Workday | https://www.santander.com/en/careers |
+| S&P Global | Workday | https://careers.spglobal.com/jobs |
+| Greystar | Workday | https://jobs.greystar.com/ |
+| U-Haul | Workday | https://jobs.uhaul.com/ |
+| T-Mobile | Workday | https://careers.t-mobile.com/ |
+| Highmark Health | Workday | https://careers.highmarkhealth.org/ |
+| Arch Insurance Group Inc. | Workday | https://www.archgroup.com/careers/ |
+| Federal Reserve Bank of Atlanta | Workday | https://www.atlantafed.org/who-we-are/careers |
+| Federal Home Loan Bank of Indianapolis (FHLBI) | Workday | https://www.fhlbi.com/careers/ |
+| Target | Workday | https://corporate.target.com/careers |
+| Winland Foods | Workday | https://www.winlandfoods.com/careers/ |
 
 ## No direct feed: use LinkedIn search or careers_page
 `find_jobs.py` reads Workday, Greenhouse and Lever only. These employers use something else, so their jobs come in through LinkedIn (`search_queries`). A `careers_page:` entry is also possible, but it's read by Firecrawl, which costs credits on every run.

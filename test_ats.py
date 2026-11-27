@@ -90,9 +90,34 @@ class LinkedInMapping(unittest.TestCase):
                            ("Commerce Bank", "Phenom")]:
             with self.subTest(firm):
                 self.assertEqual(self.of(firm), (want, "ATS_MAP.md"))
+        self.assertEqual(self.of("Truist"), ("Workday", "ATS_MAP.md"))  # careers site is Phenom, Apply goes to Workday
+        for firm in ("Greystone", "PFM", "Constellation", "CSM Corporation", "StepStone Group", "Alpine Investors"):
+            with self.subTest("left unsettled: " + firm):
+                self.assertEqual(self.of(firm)[0], "Unknown")
         for firm in ("Galaxy Entertainment", "Commerce Bank of Washington", "Commerce"):
             with self.subTest(firm):
                 self.assertEqual(self.of(firm)[0], "Unknown")
+
+    def test_text_after_a_bar_in_a_firm_name_is_ignored(self):
+        # job sites add a tagline after "|": only the name in front of it is matched
+        for firm, want in [("RRA Capital | CRE Bridge Lender", "Other"), ("RRA Capital|Lender", "Other"),
+                           ("Galaxy | Digital Assets | Hiring", "Greenhouse"), ("Blackstone | Careers", "Workday")]:
+            with self.subTest(firm):
+                self.assertEqual(self.of(firm), (want, "ATS_MAP.md"))
+        for firm in ("Made Up Capital | Blackstone", "| Blackstone", "Galaxy Entertainment | Galaxy"):
+            with self.subTest(firm):
+                self.assertEqual(self.of(firm)[0], "Unknown")  # nothing after the bar can match
+
+    def test_verified_rows_hold_a_name_a_system_and_a_link_only(self):
+        text = ats.MAP_FILE.read_text(encoding="utf-8")
+        part = text[text.index("## Also verified"):text.index("## No direct feed")]
+        rows = [[c.strip() for c in l.strip().strip("|").split("|")] for l in part.splitlines() if l.startswith("| ")]
+        rows = [r for r in rows if r[0] != "Name on job sites"]
+        self.assertGreater(len(rows), 40)
+        for r in rows:
+            with self.subTest(r[0]):
+                self.assertEqual(len(r), 3)
+                self.assertRegex(r[2], r"^https://[^\s?#]+$")
 
     def test_unlisted_or_unidentified_is_unknown(self):
         for firm in ("Made Up Capital", "", "BlackRock", "Moody's", "Citigroup Imposters", "Area Capital"):

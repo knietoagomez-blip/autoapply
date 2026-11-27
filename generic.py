@@ -7,6 +7,7 @@ import paths
 import answers
 import profile_fields
 import essays
+import file_limits
 from workday import ask_human, answer_for, fill_radios, best_option, signature as step_heading
 from workday import SOURCE_QUESTION, best_sources, word_re
 import workday
@@ -661,6 +662,13 @@ FILE_KIND_JS = """el => {
 }"""
 
 KIND_PATH = {"transcript": "transcript_path", "cover": "cover_letter_path", "resume": "resume_path"}
+# the words of this upload's own section ("PDF only, max 1MB"), stopping before it would take in another upload box
+FILE_NEAR_JS = """el => {
+  let n = el;
+  while (n.parentElement && n.parentElement.querySelectorAll('input[type=file]').length === 1
+         && (n.parentElement.innerText || '').length < 1500) n = n.parentElement;
+  return (n.innerText || '').slice(0, 1500);
+}"""
 
 
 def upload_files(page, profile, done):
@@ -670,8 +678,14 @@ def upload_files(page, profile, done):
             kind = inp.evaluate(FILE_KIND_JS)
             if kind not in KIND_PATH or kind in done:
                 continue
-            path = profile.get(KIND_PATH[kind])
-            if not path or not Path(path).exists():
+            allowed, max_bytes = file_limits.limits(inp.evaluate(FILE_NEAR_JS), inp.get_attribute("accept"))
+            path, why = file_limits.pick(kind, profile, allowed, max_bytes)
+            if why:  # "PDF only" / "1MB max" and none of her files fit: leave it to her
+                print(f"  can't upload: {why}")
+                file_limits.hold(why)
+                done.add(kind)
+                continue
+            if not path:
                 continue
             inp.set_input_files(path)
             done.add(kind)
@@ -1006,6 +1020,7 @@ def fill_all(page, profile, rules, done):
     # nothing is held unless profile_answers_first is on
     answers.ask_held(page, pause, lambda: (page.url, step_heading(page)))
     essays.ask_held(page, pause, lambda: (page.url, step_heading(page)))  # only with essays: in profile.yaml
+    file_limits.ask_held(page, pause, lambda: (page.url, step_heading(page)))  # an upload box none of her files fit
 
 
 CODE_PAGE = re.compile(r"verification code|confirm your identity|enter the code|one.?time (pass)?(code|password)|\botp\b|passcode|security code|we sent (you )?a code", re.I)
@@ -1178,6 +1193,7 @@ OUTCOME_STATUS = {"confirmed": "submitted", "already": "skipped:already applied"
 def apply_generic(page, profile, auto_submit=False):
     answers.reset()
     essays.reset()
+    file_limits.reset()
     rules = rules_for(profile)
     if not profile.get("full_name"):
         profile["full_name"] = f"{profile.get('first_name', '')} {profile.get('last_name', '')}".strip()

@@ -60,6 +60,10 @@ major_gpa: ""                   # leave blank to reuse gpa
 relocate: "Yes"
 transcript_path: ""             # e.g. "transcript.pdf" (put the file in this folder)
 cover_letter_path: ""
+# Optional other versions, used when a box says "PDF only" / "1MB max" and the main file doesn't fit:
+resume_alt_paths: []            # e.g. ["resume.docx", "resume_small.pdf"]
+transcript_alt_paths: []
+cover_letter_alt_paths: []
 
 # ---- Optional extras: leave blank and they're skipped. Write dropdown answers the way forms spell them ----
 middle_name: ""

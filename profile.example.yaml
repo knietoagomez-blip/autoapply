@@ -10,6 +10,7 @@ state: "New Jersey"
 postal_code: ""
 country: "United States of America"
 school: ""                 # full name with campus, e.g. "Rutgers New Brunswick" (plain "Rutgers" matches 3 campuses)
+school_fallback: ""        # optional, dropdowns only: e.g. "Rutgers" picks any Rutgers option when the campus above isn't listed
 school_start: ""           # year you started college, e.g. 2024
 major: ""
 degree: "Bachelor"

@@ -159,6 +159,7 @@ class HookTests(Base):
         page.locator("#settings").click()
         self.assertIn("Appearance", page.locator("#settingsBody").inner_text())  # the others' slots still show
         self.assertNotIn("boom", page.locator("#settingsBody").inner_text())
+        self.assertIn("Desktop alerts", page.locator("#settingsBody").inner_text())  # chunk E fills the slot
         self.assertEqual(page.locator("tbody tr").count(), 2)
         self.assertEqual(self.errors, [])
         self.assertTrue(any("boom" in m for m in self.logs))  # logged, not swallowed silently
@@ -201,6 +202,7 @@ class HookTests(Base):
         page.locator("#settings").click()
         self.assertTrue(page.locator("#settingsDlg").evaluate("d=>d.open"))
         self.assertIn("Appearance", page.locator("#settingsBody").inner_text())  # chunk A's settings fill it now
+        self.assertIn("Desktop alerts", page.locator("#settingsBody").inner_text())  # chunk E fills the slot
         page.locator("#setClose").click()
         self.assertTrue(page.locator("#settingsDlg").evaluate("d=>!d.open"))
         names = page.locator(".sidelink").evaluate_all("els=>els.map(e=>e.textContent.trim())")

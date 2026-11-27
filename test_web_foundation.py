@@ -97,6 +97,8 @@ class HookTests(Base):
         self.errors, self.logs = [], []
         page.on("pageerror", lambda e: self.errors.append(str(e)))
         page.on("console", lambda m: self.logs.append(m.text) if m.type == "error" else None)
+        # These tests pin the bare foundation, so a feature that adds its own tiles and settings is served empty here.
+        page.route("**/app/logos.*", lambda r: r.fulfill(status=200, body="", content_type="text/css" if r.request.url.endswith(".css") else "text/javascript"))
         if init:
             page.add_init_script(init)
         page.goto(web.base)

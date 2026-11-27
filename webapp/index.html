@@ -101,7 +101,9 @@ main{padding:28px 44px 40px;min-width:0}
 .ibtn{display:grid;place-items:center;width:44px;height:44px;border-radius:12px;background:var(--panel2);border:1px solid var(--line);cursor:pointer;position:relative}
 .ibtn .dot{position:absolute;top:10px;right:11px;width:8px;height:8px;border-radius:50%;background:var(--accent)}
 h1{font-family:var(--f-mono);font-weight:400;font-size:34px;letter-spacing:-.02em;line-height:1.15;margin:0;text-wrap:balance}
+.hero h1{font-family:var(--f-body);font-weight:600;font-size:36px;letter-spacing:-.04em}
 h2{font-family:var(--f-mono);font-weight:400;font-size:21px;letter-spacing:-.01em;margin:0}
+.apps .head h2{font:600 21px/1.25 var(--f-body);letter-spacing:-.025em}
 h3{font-size:15px;font-weight:500;margin:0}
 .sub{color:var(--muted);margin:8px 0 0;max-width:72ch}
 .row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
@@ -126,7 +128,7 @@ h3{font-size:15px;font-weight:500;margin:0}
 .stat .k svg{color:var(--muted)}
 .stat .v{display:flex;align-items:baseline;gap:14px;min-width:0}
 .stat .n{font-size:36px;line-height:1;font-variant-numeric:tabular-nums}
-.stat .d{font-size:11.5px;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.stat .d{font-size:11.5px;color:var(--muted);min-width:0;line-height:1.35;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
 .stat.good{background:var(--okcard);border-color:var(--okline)}
 .stat.good .k,.stat.good .k svg{color:var(--ok)}
 .stat.good .n,.stat.good .d{color:var(--ok)}
@@ -134,8 +136,23 @@ h3{font-size:15px;font-weight:500;margin:0}
 .stat.bad .k svg,.stat.bad .n{color:var(--bad)}
 
 /* overview grid */
-.ov{display:grid;grid-template-columns:minmax(0,1fr) 392px;gap:28px;align-items:start}
+.ov{display:grid;grid-template-columns:minmax(250px,320px) minmax(0,1fr);gap:22px;align-items:start}
 .side-col{display:flex;flex-direction:column;gap:22px}
+.applied-card{padding:22px;background:#e9e5dc;color:#2b2722;border:1px solid rgba(43,39,34,.08);border-radius:var(--radius);box-shadow:inset 0 1px 0 rgba(255,255,255,.65),0 8px 24px rgba(0,0,0,.12)}
+.applied-card .eyebrow{color:#766f65}
+.applied-card h2{font:500 20px/1.25 var(--f-body);letter-spacing:-.025em;margin:8px 0 14px}
+.applied-card .total{display:flex;align-items:baseline;gap:10px;margin-bottom:16px}
+.applied-card .total strong{font-size:42px;line-height:1;font-weight:600;font-variant-numeric:tabular-nums;letter-spacing:-.05em}
+.applied-card .total span{font-size:13px;color:#766f65}
+.applied-breakdown{display:flex;flex-direction:column;gap:11px}
+.applied-metric{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:5px 10px;align-items:center;font-size:12px}
+.applied-metric .label{color:#4d473f;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.applied-metric .value{font:500 12px var(--f-mono);font-variant-numeric:tabular-nums;color:#4d473f}
+.applied-metric .track{grid-column:1/-1;height:6px;border-radius:99px;background:rgba(43,39,34,.1);overflow:hidden}
+.applied-metric .fill{height:100%;width:var(--bar);min-width:0;border-radius:inherit;background:#bd5b4e}
+.applied-metric.good .fill{background:#4f9b70}
+.applied-metric.uncertain .fill{background:#b8873f}
+.applied-empty{margin:14px 0 0;padding-top:12px;border-top:1px solid rgba(43,39,34,.12);font-size:12px;line-height:1.45;color:#766f65}
 
 /* applications panel + table */
 .apps{padding:0;overflow:hidden}
@@ -283,6 +300,7 @@ textarea.yaml{width:100%;min-height:560px;font-family:var(--f-mono);font-size:12
   .searchbox{width:100%;order:5}
   .runl{grid-template-columns:1fr}
   h1{font-size:27px}
+  .hero h1{font-size:27px}
   th:first-child,td:first-child{padding-left:16px}
   .apps .head,.tabsbar,.tfoot{padding-left:16px;padding-right:16px}
   .panel{padding:18px}
@@ -293,7 +311,7 @@ main{background:radial-gradient(900px 520px at 85% -10%,var(--glow1),transparent
 .btn,.ibtn,.searchbox,.sel,.bar{background:var(--glass2);border-color:var(--glass-line);box-shadow:inset 0 1px 0 var(--glass-hi)}
 .panel,.stat,.q,.rule{background:var(--glass);border-color:var(--glass-line);box-shadow:inset 0 1px 0 var(--glass-hi),0 1px 2px rgba(0,0,0,.08)}
 .upnext{background:var(--glass2)}
-.stat.good{background:color-mix(in srgb,var(--okcard) 78%,transparent);border-color:var(--okline)}
+.stat.good{background:color-mix(in srgb,var(--okcard) 66%,transparent);border-color:color-mix(in srgb,var(--okline) 68%,transparent)}
 .stat.bad{background:color-mix(in srgb,var(--badcard) 78%,transparent);border-color:var(--badline)}
 @supports ((-webkit-backdrop-filter:blur(1px)) or (backdrop-filter:blur(1px))){
   .btn,.ibtn,.searchbox,.bar{-webkit-backdrop-filter:blur(14px) saturate(1.5);backdrop-filter:blur(14px) saturate(1.5)}
@@ -733,6 +751,25 @@ async function begin(path,body){
 }
 
 /* ---------- Overview ---------- */
+function appliedCard(R){
+  const rows=[
+    {label:"Submitted",value:S.counts.submitted||0,tone:"good"},
+    {label:"Probably submitted",value:S.counts["submitted?"]||0,tone:"uncertain"},
+    {label:"Check if sent",value:S.counts.check||0,tone:"uncertain"},
+    {label:"Interviewing",value:cnt("interviewing"),tone:"good"}
+  ];
+  const total=R.filter(r=>SENT.includes(r.status)||isInt(r)).length;
+  const scale=Math.max(1,...rows.map(r=>r.value));
+  return `<section class="applied-card" aria-labelledby="appliedTitle">
+    <span class="eyebrow">Your progress</span>
+    <h2 id="appliedTitle">Applications sent</h2>
+    <div class="total"><strong>${total}</strong><span>jobs applied to</span></div>
+    <div class="applied-breakdown" aria-label="Application status breakdown">
+      ${rows.map(r=>`<div class="applied-metric ${r.tone}"><span class="label">${r.label}</span><span class="value">${r.value}</span><div class="track" aria-hidden="true"><div class="fill" style="--bar:${Math.round(r.value/scale*100)}%"></div></div></div>`).join("")}
+    </div>
+    ${total?`<p class="applied-empty">Includes jobs marked submitted, probably submitted, check if sent, or interviewing.</p>`:`<p class="applied-empty">Jobs you mark as sent will show up here.</p>`}
+  </section>`;
+}
 function vOverview(){
   const R=S.rows,week=R.filter(r=>daysAgo(r.found)<=7).length,attn=cnt("attn");
   const stat=(f,cls,k,ico,n,d)=>`<button class="stat ${cls}" data-s="apps" data-f="${f}"><span class="k">${k}${ic(ico)}</span><span class="v"><span class="n">${n}</span><span class="d">${d}</span></span></button>`;
@@ -749,6 +786,7 @@ function vOverview(){
    ${stat("attn","bad","Needs a hand","x",attn,attn?"By hand or retry":"All clear")}
   </div>
   <div class="ov">
+   <div class="side-col">${appliedCard(R)}${upNext()}${fits()}</div>
    <div class="panel apps">
     <div class="head"><div><h2>Your applications</h2><p class="sub">Every job in the tracker, in one place.</p></div>${sortSel()}</div>
     ${tabsBar()}
@@ -756,7 +794,6 @@ function vOverview(){
     ${list.length?`<div class="tfoot"><span class="s">Showing ${Math.min(6,list.length)} of ${list.length} ${S.filter==="all"?"jobs":"in "+tabs().find(t=>t[0]===S.filter)[1].toLowerCase()}</span>
      <button class="link" data-s="apps">View all applications ${ic("arrow")}</button></div>`:""}
    </div>
-   <div class="side-col">${upNext()}${fits()}</div>
   </div>`;
 }
 function upNext(){

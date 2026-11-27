@@ -305,8 +305,8 @@ first-application celebration".
 
 ### Privacy design (the important part)
 
-- **Default: no network at all.** Every row gets a **monogram tile**: first letter(s) of the firm name (`"Goldman Sachs"` -> `GS`, `"Truist"` -> `T`), background from a fixed hash of the normalized firm name into 8 token colors. Works offline, leaks nothing.
-- **Real logos are opt-in**: Settings fieldset "Firm logos": off by default, with the text "Downloads each firm's own site icon from that firm's website. Only the firm's web address is contacted; nothing about you is sent." Stored as `localStorage aa_logos=1`.
+- **Every row gets a monogram tile**: first letter(s) of the firm name (`"Goldman Sachs"` -> `GS`, `"Truist"` -> `T`), background from a fixed hash of the normalized firm name into 8 token colors. The tile remains visible if a real icon is unavailable.
+- **Real icons are on by default**: Settings fieldset "Firm logos" is checked unless `localStorage aa_logos=0`. It can be disabled there. When enabled, the local server fetches the firm's own site icon, contacting only that firm's web address; nothing about the user is sent.
 - **No third-party logo services** (Clearbit, Google s2 favicons, DuckDuckGo icons, logo.dev...). They would receive the full list of firms a person is applying to. Only the firm's own domain is ever contacted.
 - **The page never fetches from outside.** It asks `web.py` (`GET /api/logo?firm=<name>&token=...`, `token` in the query because `<img>` can't send headers); `web.py` does the fetch and caches it.
 
@@ -544,8 +544,8 @@ One PR titled "T43: docs for the web app visual + QOL features".
 | Closing dates | `closes` column in the person's `tracker.csv` (ignored by git) | No |
 | CSV export | File the user saves | Only if the user shares it. Formula-injection guard applied |
 | Notifications | OS notification center | No (local Notification API, no push service) |
-| Firm logos, default | Monograms drawn in the page | No |
-| Firm logos, opted in | `logo-cache/` at the repo root (ignored by git, shared, not personal) | A request to each **firm's own website** for its icon, from `web.py`, with no cookies, no referrer, no profile data. The firm's server can see that this IP fetched its icon; that is why it's opt-in |
+| Firm logos disabled | Monograms drawn in the page | No |
+| Firm logos enabled (default) | `logo-cache/` at the repo root (ignored by git, shared, not personal) | A request to each **firm's own website** for its icon, from `web.py`, with no cookies, no referrer, no profile data. The firm's server can see that this IP fetched its icon. |
 
 Nothing new is sent to Apify, Firecrawl, GitHub or any logo/analytics service. No new secrets.
 

@@ -39,6 +39,7 @@ const HO = {
 <script src="/app/density.js"></script>
 <script src="/app/focus.js"></script>
 <script src="/app/palette.js"></script>
+<script src="/app/ats.js"></script>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Newsreader:opsz,wght@6..72,400;6..72,500&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@300;400;500&display=swap">
 <style>
 /* HandsOff wordmark: Montserrat ExtraBold, bundled in webapp/fonts so it works offline (SIL OFL, see OFL.txt). */
@@ -366,6 +367,7 @@ dialog.note::backdrop{-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px
 <link rel="stylesheet" href="/app/focus.css">
 <link rel="stylesheet" href="/app/palette.css">
 <link rel="stylesheet" href="/app/visual.css">
+<link rel="stylesheet" href="/app/ats.css">
 </head>
 <body>
 <div class="shell">
@@ -410,7 +412,7 @@ dialog.note::backdrop{-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px
 <script>
 const TOKEN="__TOKEN__";
 const COLORS=["#c0503f","#5b6f8f","#7d5a86","#4f7a5a","#a0703a","#8a4a5e"];
-const S={people:[],person:localGet("person"),screen:"overview",filter:"all",sort:"found",q:"",selected:new Set(),
+const S={people:[],person:localGet("person"),screen:"overview",filter:"all",sort:"found",q:"",ats:"",selected:new Set(),
   rows:[],counts:{},approval:false,trackerError:"",profile:null,ptab:"basics",run:null,log:[],es:null,draft:null,test:null};
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
@@ -612,7 +614,7 @@ function sortRows(list){
   const by={found:(a,b)=>(b.found||"").localeCompare(a.found||"")||(b.posted||"").localeCompare(a.posted||""),
     firm:(a,b)=>(a.firm||"").localeCompare(b.firm||""),
     status:(a,b)=>Object.keys(stAll()).indexOf(view(a))-Object.keys(stAll()).indexOf(view(b)),
-    desk:(a,b)=>deskRank(a.desk)-deskRank(b.desk)}[S.sort]||(()=>0);
+    desk:(a,b)=>deskRank(a.desk)-deskRank(b.desk),ats:HO.ats?.order||(()=>0)}[S.sort]||(()=>0);
   return [...list].sort(by);
 }
 function rowMenu(r){
@@ -720,7 +722,7 @@ function bindImport(){
       $("#importDlg").close();toast(`Imported: ${j.imported.add} added, ${j.imported.update} updated`);loadPeople();render()}
     catch(e){toast(e.message,true);$("#impGo").disabled=false}};
 }
-const sortSel=()=>`<select class="sel" id="sort" aria-label="Sort">${[["found","Newest found"],["desk","Front office first"],["firm","Firm A to Z"],["status","Status"]].map(([k,l])=>`<option value="${k}" ${S.sort===k?"selected":""}>${l}</option>`).join("")}</select>`;
+const sortSel=()=>`<select class="sel" id="sort" aria-label="Sort">${[["found","Newest found"],["desk","Front office first"],["firm","Firm A to Z"],["status","Status"],...(HO.ats?.on()?[["ats","Job system, tested first"]]:[])].map(([k,l])=>`<option value="${k}" ${S.sort===k?"selected":""}>${l}</option>`).join("")}</select>`;
 const SENT=["submitted","submitted?","check"];
 const picked=()=>S.rows.filter(r=>S.selected.has(r.url));
 async function changeMany(path,body){
@@ -819,7 +821,7 @@ function fits(){
 /* ---------- Applications ---------- */
 function filtered(){
   const q=S.q.toLowerCase().trim();
-  return sortRows(S.rows.filter(r=>inTab(r,S.filter)&&(!q||(r.firm+" "+r.title+" "+r.location+" "+r.desk+" "+r.notes+" "+(r.my_notes||"")).toLowerCase().includes(q))));
+  return sortRows(S.rows.filter(r=>inTab(r,S.filter)&&(!HO.ats||HO.ats.match(r))&&(!q||(r.firm+" "+r.title+" "+r.location+" "+r.desk+" "+r.notes+" "+(r.my_notes||"")).toLowerCase().includes(q))));
 }
 function selBar(){const sel=(S.approval?picked().filter(r=>!applyBlocked(r)):[...S.selected].filter(u=>S.rows.some(r=>r.url===u))),busy=running();
   return `<button class="btn primary" id="go" ${sel.length&&!busy?"":"disabled"}>${ic("arrow")}Apply to ${sel.length||""} selected</button>`}

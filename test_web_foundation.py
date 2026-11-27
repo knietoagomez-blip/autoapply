@@ -9,7 +9,8 @@ from playwright.sync_api import sync_playwright
 import csvstore
 from test_approval import Base, REPO, row
 
-NAMES = "theme sidebar charts celebrate logos bulk views export notify retry deadlines keys".split()
+JS_NAMES = "theme sidebar charts celebrate logos bulk views export notify retry deadlines keys pipeline settings details runconsole activity density focus palette ats".split()
+CSS_NAMES = "theme sidebar charts celebrate logos bulk views notify retry deadlines keys pipeline settings details runconsole activity density focus palette visual ats".split()
 SLOTS = ["side-card", "overview-actions", "overview-after-stats", "overview-side", "apps-actions", "apps-above-table",
          "row-lead", "row-badges", "row-menu", "help", "settings"]
 
@@ -28,8 +29,8 @@ class AppFileTests(Base):
         html = get(web, "/")[2].decode()
         js = re.findall(r'<script src="(/app/[a-z0-9-]+\.js)"', html)
         css = re.findall(r'<link rel="stylesheet" href="(/app/[a-z0-9-]+\.css)"', html)
-        self.assertEqual(js, [f"/app/{n}.js" for n in NAMES])  # fixed load order
-        self.assertEqual(css, [f"/app/{n}.css" for n in NAMES if n != "export"])
+        self.assertEqual(js, [f"/app/{n}.js" for n in JS_NAMES])  # fixed load order
+        self.assertEqual(css, [f"/app/{n}.css" for n in CSS_NAMES])
         for p in js + css:
             code, h, body = get(web, p)
             self.assertEqual(code, 200, p)
@@ -103,7 +104,8 @@ class HookTests(Base):
             page.add_init_script(init)
         page.goto(web.base)
         page.locator("#nav button").first.wait_for()
-        page.locator("tbody tr").first.wait_for()
+        page.wait_for_function("S.person === 'tester' && S.rows.length === 2")
+        page.wait_for_function("typeof S.viewKey === 'string'")
         return page
 
     def test_loads_clean_and_looks_like_before(self):

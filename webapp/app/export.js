@@ -14,11 +14,12 @@
   const today=()=>{const d=new Date(),p=n=>String(n).padStart(2,"0");return `${d.getFullYear()}-${p(d.getMonth()+1)}-${p(d.getDate())}`};
 
   function toCsv(rows,sent){
-    const lines=[COLS.join(",")];
+    const cols=HO.ats?.on()?[...COLS,"ats"]:COLS;   // T50: only for a tracker that has the column
+    const lines=[cols.join(",")];
     for(const r of rows){
       const h=(sent&&sent[r.url])||"";
       const v={...r,status_label:stAll()[view(r)]||r.status,interviewing:isInt(r)?"yes":"",sent_on:h,closes:r.closes||"",my_notes:r.my_notes||""};
-      lines.push(COLS.map(c=>cell(v[c])).join(","));
+      lines.push(cols.map(c=>cell(v[c])).join(","));
     }
     return "﻿"+lines.join("\r\n")+"\r\n";
   }

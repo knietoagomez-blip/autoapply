@@ -184,6 +184,14 @@ Open it with `open tracker.csv`. Every job is one row, and the **status** column
 
 To redo a job, change its status back to `new` and save.
 
+### Job systems (optional)
+Label each job with the system its application runs on, so you can pick which to run or test:
+
+    python ats_backfill.py                          # dry run: counts for every person, writes nothing
+    python ats_backfill.py --profile NAME --apply   # adds the ats column (keeps a copy of the tracker first)
+
+Then each job in the web app shows its job system and how far that system has been run for real (**Tested to review**, **Partial** or **Untested**), and Applications can filter and sort by it. A LinkedIn job is a guess from the firm's name (ATS_MAP.md), or **Unknown**, until a run reaches the company's site. A tracker without the column works as before.
+
 ## Web app extras
 
 These are all in the web app (`python web.py`). Everything here is optional, runs on your own computer and never submits anything.
@@ -194,7 +202,7 @@ These are all in the web app (`python web.py`). Everything here is optional, run
 
 **Overview pipeline and charts.** The pipeline shows counts for To apply, At review (or Needs review when approval is on), Submitted, and Interviewing; click a stage to open its Applications filter. The charts can be collapsed to bring the job list higher on screen. Expand them to see 12-week sent/found trends and the status breakdown; click a legend row to open that Applications filter. A "sent" date is the day HandsOff first saw the job as sent. Jobs imported from a sheet, or already sent before this feature existed, use the date they were found instead. Dates are kept in `profiles/NAME/status_history.json` on your computer. Your first real send gets confetti (and a note at 10, 25 and 50 sent). Turn it off in Settings > Celebrations.
 
-**Firm logos.** Every job has a small tile with the firm's letters (Goldman Sachs is GS). That works offline and sends nothing anywhere. Settings > Firm logos is off by default. Turn it on and HandsOff downloads each firm's own site icon, straight from that firm's website, with no cookies and nothing about you. The firm can see that your internet address asked for its icon, which is why it is opt-in. No logo service is ever used. Icons are saved in `logo-cache/` (not uploaded to GitHub).
+**Firm logos.** HandsOff looks for each firm's own site icon by default and shows it when available; otherwise, every job keeps a small tile with the firm's letters (Goldman Sachs is GS). Settings > Firm logos lets you turn icon lookups off. When on, HandsOff contacts only the firm's website for its icon, with no cookies and no profile details; the firm can see your internet address asked for the icon. No logo service is used. Icons are saved in `logo-cache/` (not uploaded to GitHub).
 
 **Bulk actions.** Tick jobs on Applications, then Skip, Mark sent or Retry later. Mark sent asks for a second click. A message offers Undo for 8 seconds. Not available during a run, and jobs already sent can't be skipped or retried this way.
 

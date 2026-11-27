@@ -22,6 +22,7 @@ else:  # --profile all: only the shared keys (Apify, Firecrawl) are needed
     load_secrets(paths.ROOT / "secrets.env", skip=paths.PERSONAL_KEYS)
 
 import approval
+import ats
 import dedupe
 import deadlines
 import eligibility
@@ -250,6 +251,7 @@ def add_to_tracker(person, batches, s):
     first_status = status_for_new_rows(person)
     rows = load_rows(person.tracker)
     seen = {r["url"] for r in rows}
+    has_ats = ats.tracked(rows)  # T50: only a tracker that already has the column gets it filled in
     new = 0
     tally = {}
     # Workday lists come without descriptions. Eligibility needs one, so fetch it (free public JSON),
@@ -292,6 +294,8 @@ def add_to_tracker(person, batches, s):
             rows.append({**j, "firm": j.get("firm") or firm_name, "desk": desk, "status": status,
                          "notes": " ".join(x for x in (j.get("notes", ""), flag) if x),
                          "found": date.today().isoformat(), **extra, **({"closes": closes} if closes else {})})
+            if has_ats:
+                rows[-1]["ats"] = ats.for_row(rows[-1])
             added += 1
         new += added
         print(f"  {label}: {added} new")

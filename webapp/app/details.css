@@ -1,0 +1,22 @@
+.detail-cell{white-space:nowrap}
+.detail-trigger,.detail-close{display:inline-grid;place-items:center;border:1px solid transparent;background:transparent;color:var(--muted);border-radius:9px;cursor:pointer}
+.detail-trigger{width:32px;height:32px}.detail-trigger svg{width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+.detail-trigger:hover,.detail-close:hover{color:var(--accent);border-color:color-mix(in srgb,var(--accent) 34%,var(--line));background:var(--accent-soft)}
+dialog.detail-dialog{position:fixed;inset:0 0 0 auto;margin:0 0 0 auto;width:min(540px,100vw);height:100dvh;max-height:none;padding:0;border:1px solid var(--line);border-right:0;border-radius:18px 0 0 18px;background:linear-gradient(160deg,color-mix(in srgb,var(--panel) 91%,var(--accent) 9%),var(--panel) 32%);color:var(--ink);box-shadow:-24px 0 70px rgba(0,0,0,.28);overflow:hidden}
+dialog.detail-dialog[open]{animation:drawerIn .24s var(--ease) both}dialog.detail-dialog::backdrop{background:rgba(6,7,12,.55);backdrop-filter:blur(5px)}
+@keyframes drawerIn{from{opacity:.6;transform:translateX(20px)}to{opacity:1;transform:none}}
+.detail-head{position:sticky;top:0;z-index:2;display:flex;align-items:center;justify-content:space-between;gap:16px;padding:24px 26px;background:color-mix(in srgb,var(--panel) 94%,transparent);backdrop-filter:blur(16px);border-bottom:1px solid var(--line)}
+.detail-title{display:flex;align-items:center;gap:14px;min-width:0}.detail-title .flogo{width:44px;height:44px;border-radius:13px;font-size:14px}
+.detail-title h2{font:600 20px/1.2 var(--f-body);margin:3px 0}.detail-title p{margin:0;color:var(--muted);font-size:12.5px}
+.detail-close{width:36px;height:36px;font-size:24px}.detail-body{height:calc(100dvh - 96px);overflow:auto;padding:24px 26px 36px}
+.detail-role{padding:2px 0 18px}.detail-role h1{margin:6px 0 14px;font-size:24px;line-height:1.2;letter-spacing:-.035em}.detail-section{padding:18px 0;border-top:1px solid var(--line)}
+.detail-section h3{font:11px var(--f-mono);letter-spacing:.12em;text-transform:uppercase;color:var(--muted);margin:0 0 12px}
+.detail-label{display:block;font-size:12px;color:var(--muted);margin-bottom:7px}.detail-status-row{display:flex;gap:8px}.detail-status-row .sel{flex:1}
+.detail-facts{display:grid;grid-template-columns:1fr 1fr;gap:14px}.detail-facts>div{display:flex;flex-direction:column;gap:4px}.detail-facts span{font-size:11px;color:var(--muted)}.detail-facts b{font-size:13px;font-weight:500}
+.detail-deadline{color:var(--warn)}.detail-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:16px}.detail-note{margin:0;white-space:pre-wrap;overflow-wrap:anywhere;border-left:2px solid var(--accent);padding:4px 0 4px 12px}
+.detail-timeline{position:relative;display:flex;flex-direction:column;gap:14px;padding:0 0 0 8px}.detail-event{display:flex;align-items:flex-start;gap:12px}.detail-event>i{width:8px;height:8px;margin-top:5px;border-radius:50%;background:var(--accent);box-shadow:0 0 10px color-mix(in srgb,var(--accent) 55%,transparent)}
+.detail-event>div{display:flex;flex-direction:column;gap:2px}.detail-event b{font-size:13px;font-weight:500}.detail-event span{font-size:11px;color:var(--muted)}
+.detail-status-flash .pill{animation:statusFlash .55s ease-out}
+@keyframes statusFlash{0%{box-shadow:0 0 0 0 color-mix(in srgb,var(--accent) 55%,transparent);transform:scale(.96)}100%{box-shadow:0 0 0 12px transparent;transform:none}}
+@media(max-width:600px){dialog.detail-dialog{border-radius:0;width:100vw}.detail-head{padding:18px}.detail-body{padding:18px}}
+@media(prefers-reduced-motion:reduce){dialog.detail-dialog[open],.detail-status-flash .pill{animation:none}}

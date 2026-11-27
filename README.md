@@ -76,9 +76,9 @@ Optional: list specific firms in `firms.yaml` to check their career sites direct
 Role filter lives in `classify.py`: front office (IB, S&T, research, PE, VC, HF, credit, AM, corp dev, corporate banking) and middle office (risk, treasury, product control, valuation, FP&A, compliance, strategy). Ops, tech, audit, accounting, Associate/MBA, full-time and unpaid postings get dropped.
 
 ## Web app extras
-Settings and tools in the web app, all optional: a light, dark or system theme, a "This week" goal card, Overview charts, firm logos (real site icons when available, with letter tiles as a fallback), bulk actions with Undo, saved views, CSV export, desktop alerts, one-click Retry, closing-date tags and reminders, and keyboard shortcuts. Details are in [START_HERE.md](START_HERE.md#web-app-extras).
+Settings and tools in the web app, all optional: a light, dark or system theme, a "This week" goal card, Overview pipeline and collapsible charts, firm logos (real site icons when available, with letter tiles as a fallback), compact rows, focus mode, an application detail drawer and status timeline, live run progress, closing-date tags and reminders, bulk actions with Undo, saved views, CSV export, desktop alerts, one-click Retry, and keyboard shortcuts. Details are in [START_HERE.md](START_HERE.md#web-app-extras).
 
-Shortcuts (press `?` in the app for the full list): `g` then `o` / `a` / `d` / `r` / `p` go to a screen, `j` / `k` move through jobs, `x` ticks, `o` opens the posting, `n` note, `i` interviewing, `/` search, `t` theme, `c` continue a paused run.
+Shortcuts (press `?` in the app for the full list): `Ctrl/Cmd+K` opens the command palette, `/` searches jobs, `g` then `o` / `a` / `d` / `r` / `p` go to a screen, `j` / `k` move through jobs, `x` ticks, `o` opens the posting, `n` note, `i` interviewing, `t` theme, `c` continues a paused run.
 
 ## The tracker
 `profiles/NAME/tracker.csv` opens in Excel or Numbers. Columns: firm, desk (front/middle), title, location, posted, url, status, notes, found (plus optional interviewing, my_notes and closes). Close it before a run, or the script can't save it.

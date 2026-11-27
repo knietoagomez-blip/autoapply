@@ -1,0 +1,7 @@
+.density-toggle{height:38px;padding:0 12px;border:1px solid var(--line);border-radius:10px;background:var(--panel2);color:var(--muted);font-size:12px;cursor:pointer;white-space:nowrap}
+.density-toggle:hover,.density-toggle[aria-pressed=true]{color:var(--accent);border-color:color-mix(in srgb,var(--accent) 40%,var(--line))}
+.compact-rows .apps td{padding-top:8px;padding-bottom:8px}.compact-rows .apps th{padding-top:10px;padding-bottom:10px}
+.compact-rows .apps td .t{font-size:13.5px}.compact-rows .apps .flogo{width:24px;height:24px;border-radius:7px;font-size:10px}
+.compact-rows .apps .mynote{max-height:2.6em;overflow:hidden}
+.apps .head{align-items:center}
+@media(max-width:700px){.density-toggle{height:34px;padding:0 8px;font-size:11px}}

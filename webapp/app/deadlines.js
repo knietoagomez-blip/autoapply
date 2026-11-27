@@ -21,8 +21,8 @@ HO.slot("row-badges",({row:r})=>{
   if(!open(r))return "";
   const n=daysTo(r.closes);
   if(n<0)return `<span class="pill dl dl-past" title="The posting may still be open">Closed ${esc(short(r.closes))}?</span>`;
-  const txt=n===0?"Closes today":n===1?"Closes tomorrow":`Closes ${short(r.closes)}`;
-  return `<span class="pill dl ${n<=2?"dl-bad":n<=7?"dl-warn":"dl-ok"}">${esc(txt)}</span>`;
+  const txt=n===0?"Closes today":n===1?"Closes tomorrow":`Closes in ${n} days`;
+  return `<span class="pill dl ${n<=2?"dl-bad":n<=7?"dl-warn":"dl-ok"}" title="Closing date: ${esc(short(r.closes))}">${esc(txt)}</span>`;
 },40);
 
 HO.slot("row-menu",({row:r})=>`<button data-dl="${esc(r.url)}">${ok(r.closes)?"Change closing date":"Set closing date"} ${ic("pen","width:15px;height:15px")}</button>`,40);

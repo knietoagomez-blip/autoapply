@@ -27,7 +27,7 @@
   const BUILT=[
     ["?","Show this sheet","General",()=>openSheet()],
     ["/","Search jobs","General",()=>{const q=document.getElementById("q");if(q)q.focus()}],
-    ["Ctrl/Cmd+K","Search jobs","General",null],
+    ["Ctrl/Cmd+K","Open command palette","General",null],
     ["t","Light or dark main area","General",()=>{if(HO.theme&&HO.theme.toggle)HO.theme.toggle()}],
     ["Esc","Close menus and dialogs, clear the row","General",null],
     ["g o","Overview","Go to",goTo("overview")],

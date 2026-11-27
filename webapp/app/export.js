@@ -14,7 +14,7 @@
   const today=()=>{const d=new Date(),p=n=>String(n).padStart(2,"0");return `${d.getFullYear()}-${p(d.getMonth()+1)}-${p(d.getDate())}`};
 
   function toCsv(rows,sent){
-    const cols=atsOn()?[...COLS,"ats"]:COLS;   // T50: only for a tracker that has the column
+    const cols=HO.ats?.on()?[...COLS,"ats"]:COLS;   // T50: only for a tracker that has the column
     const lines=[cols.join(",")];
     for(const r of rows){
       const h=(sent&&sent[r.url])||"";

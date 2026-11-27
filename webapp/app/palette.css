@@ -1,0 +1,11 @@
+dialog.command-dialog{position:fixed;inset:15vh auto auto 50%;transform:translateX(-50%);margin:0;width:min(600px,calc(100vw - 28px));max-height:70vh;padding:8px;border:1px solid var(--glass-line);border-radius:18px;background:linear-gradient(145deg,color-mix(in srgb,var(--panel) 88%,var(--info) 12%),var(--panel) 40%);color:var(--ink);box-shadow:0 28px 90px rgba(0,0,0,.48)}
+dialog.command-dialog[open]{animation:paletteIn .16s var(--ease) both}dialog.command-dialog::backdrop{background:rgba(5,6,10,.52);backdrop-filter:blur(7px)}
+@keyframes paletteIn{from{opacity:0;transform:translate(-50%,-6px) scale(.99)}to{opacity:1;transform:translate(-50%,0) scale(1)}}
+.command-search{display:flex;align-items:center;gap:12px;padding:12px 13px;border-bottom:1px solid var(--line)}
+.command-mark{display:grid;place-items:center;width:26px;height:26px;border:1px solid var(--line);border-radius:8px;color:var(--accent);font:13px var(--f-mono)}
+.command-search input{min-width:0;flex:1;border:0;outline:0;background:transparent;color:var(--ink);font:15px var(--f-body)}.command-search input::placeholder{color:var(--muted)}
+.command-search kbd,.command-foot kbd,.command-option kbd{font:10px var(--f-mono);color:var(--muted);background:var(--panel2);border:1px solid var(--line);border-radius:6px;padding:3px 6px}
+#commandList{max-height:48vh;overflow:auto;padding:7px}.command-option{width:100%;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:11px 12px;border:1px solid transparent;border-radius:9px;background:transparent;color:var(--ink);text-align:left;cursor:pointer}
+.command-option:hover,.command-option.active{background:var(--accent-soft);border-color:color-mix(in srgb,var(--accent) 30%,transparent)}.command-option.active span{color:var(--accent)}.command-empty{margin:0;padding:18px;color:var(--muted);text-align:center}
+.command-foot{display:flex;justify-content:space-between;padding:8px 12px 5px;color:var(--muted);font-size:11px}.command-foot kbd{margin-left:4px}
+@media(prefers-reduced-motion:reduce){dialog.command-dialog[open]{animation:none}}

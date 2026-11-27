@@ -10,6 +10,7 @@ const atsMatch=r=>!S.ats||!atsOn()||atsOf(r)===S.ats;
 /* sort: tested first, then partial, then untested; by name inside each */
 const atsOrder=(a,b)=>ATS_LEVELS[atsSupport(atsOf(a))][1]-ATS_LEVELS[atsSupport(atsOf(b))][1]
   ||atsOf(a).localeCompare(atsOf(b))||(b.found||"").localeCompare(a.found||"");
+HO.ats={on:atsOn,match:atsMatch,order:atsOrder};
 
 HO.slot("row-badges",({row})=>{
   if(!atsOn())return"";

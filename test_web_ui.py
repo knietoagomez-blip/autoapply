@@ -103,9 +103,10 @@ class WebUiTests(Base):
         return seen
 
     def test_headline_easter_egg_only_for_melanie(self):
-        seen = self.headlines_for("Melanie", 13)
-        self.assertEqual(len(set(seen)), 13)  # 10 usual lines + 3 extra
-        self.assertTrue(any(t.startswith("Hey babe") for t in seen))
+        seen = self.headlines_for("Melanie", 11)
+        self.assertEqual(len(set(seen)), 11)  # 10 usual lines + one extra
+        self.assertEqual(seen[10], "Hey babe, you got this.")
+        self.assertEqual(sum(t == "Hey babe, you got this." for t in seen), 1)
         others = self.headlines_for("tester", 13)
         self.assertFalse(any("babe" in t.lower() for t in others))
         self.assertEqual(len(set(others)), 10)

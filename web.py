@@ -32,6 +32,7 @@ import approval
 import csvstore
 import importer
 import updater
+import webext
 from csvstore import load_rows, save_rows
 
 ROOT = Path(__file__).resolve().parent
@@ -41,6 +42,9 @@ FAVICON = ROOT / "webapp" / "favicon.png"
 STATIC = {  # fixed list of files the page loads, all local so the app works offline
     "/fonts/montserrat-800.woff2": (ROOT / "webapp" / "fonts" / "montserrat-800.woff2", "font/woff2"),  # wordmark
 }
+APP_DIR = ROOT / "webapp" / "app"  # feature scripts and styles, one pair per feature (see webext.py)
+APP_FILE = re.compile(r"^/app/([a-z0-9-]+\.(?:js|css))$")
+APP_TYPES = {"js": "text/javascript; charset=utf-8", "css": "text/css; charset=utf-8"}
 ROOT_NAME = "_root"  # stands for the old single-person layout (files in the repo root)
 STATUSES = list(csvstore.BASE_STATUSES)  # the one list lives in csvstore.py
 GATED_STATUSES = list(csvstore.GATED_STATUSES)  # only used when require_approval is on
@@ -425,10 +429,13 @@ def set_status(name, url, status, note=None):
 NOTE_MAX = 4000
 
 
-def annotate(name, url, interviewing=None, my_notes=None):
+CLOSES = re.compile(r"^\d{4}-\d{2}-\d{2}$")
+
+
+def annotate(name, url, interviewing=None, my_notes=None, closes=None):
     """The person's own flag and note on one job. Allowed during a run: every other save keeps
     these two columns as they are on disk (csvstore.save_rows)."""
-    if interviewing is None and my_notes is None:
+    if interviewing is None and my_notes is None and closes is None:
         raise ValueError("Nothing to save.")
     if interviewing is not None and not isinstance(interviewing, bool):
         raise ValueError("interviewing must be true or false.")
@@ -438,11 +445,24 @@ def annotate(name, url, interviewing=None, my_notes=None):
         my_notes = my_notes.replace("\r\n", "\n").strip()
         if len(my_notes) > NOTE_MAX:
             raise ValueError(f"Notes can be up to {NOTE_MAX} characters.")
+    if closes is not None:  # closing date: YYYY-MM-DD, or "" to clear
+        if not isinstance(closes, str):
+            raise ValueError("Use a date like 2027-01-15.")
+        closes = closes.strip()
+        if closes:
+            try:
+                if not CLOSES.match(closes):
+                    raise ValueError
+                time.strptime(closes, "%Y-%m-%d")
+            except ValueError:
+                raise ValueError("Use a date like 2027-01-15.") from None
     with LOCK:
         rows = load_rows(tracker_file(name))
         hit = next((r for r in rows if r["url"] == url), None)
         if not hit:
             raise ValueError("That job isn't in the tracker.")
+        if closes is not None:
+            hit["closes"] = closes
         if interviewing is not None:
             hit["interviewing"] = "yes" if interviewing else ""
         if my_notes is not None:
@@ -497,20 +517,41 @@ def import_sheet(name, body):
 
 # ---------- HTTP ----------
 
+class _Web:
+    """This module as seen by webext handlers (web.folder, web.LOCK, ...). Reads the module's globals,
+    so it also works when the module was loaded under another name (python web.py, or a test)."""
+
+    def __getattr__(self, k):
+        try:
+            return globals()[k]
+        except KeyError:
+            raise AttributeError(k) from None
+
+
 class Handler(BaseHTTPRequestHandler):
     server_version = "HandsOff"
 
     def log_message(self, *a):
         pass
 
-    def _send(self, code, body, ctype="application/json"):
+    def _send(self, code, body, ctype="application/json", headers=None):
         data = body if isinstance(body, bytes) else json.dumps(body).encode()
         self.send_response(code)
         self.send_header("Content-Type", ctype)
         self.send_header("Content-Length", str(len(data)))
-        self.send_header("Cache-Control", "no-store")
+        self.send_header("Cache-Control", (headers or {}).get("Cache-Control", "no-store"))
+        for k, v in (headers or {}).items():
+            if k != "Cache-Control":
+                self.send_header(k, v)
         self.end_headers()
         self.wfile.write(data)
+
+    def _ext(self, method, path, name, args):
+        """A route from webext.ROUTES: a dict goes out as JSON, a webext.Raw as it is."""
+        out = webext.dispatch(_Web(), method, path, name, args)
+        if isinstance(out, webext.Raw):
+            return self._send(200, out.data, out.ctype, out.headers)
+        return self._send(200, out)
 
     def _ok_host(self):
         host = (self.headers.get("Host") or "").split(":")[0]
@@ -532,10 +573,20 @@ class Handler(BaseHTTPRequestHandler):
         if u.path in STATIC:
             f, ctype = STATIC[u.path]
             return self._send(200, f.read_bytes(), ctype)
+        m = APP_FILE.match(u.path)
+        if m:  # feature scripts and styles, no token (like the font); the updater may swap them under a page
+            f = APP_DIR / m.group(1)
+            if not f.is_file():
+                return self._send(404, {"error": "not found"})
+            return self._send(200, f.read_bytes(), APP_TYPES[f.suffix[1:]], {"Cache-Control": "no-cache"})
+        if u.path.startswith("/app/"):
+            return self._send(404, {"error": "not found"})
         if not self._authed(q):
             return self._send(403, {"error": "bad token, reload the page"})
         name = (q.get("person") or [""])[0]
         try:
+            if ("GET", u.path) in webext.ROUTES:
+                return self._ext("GET", u.path, name, q)
             if u.path == "/api/people":
                 out = []
                 for n in people():
@@ -560,7 +611,7 @@ class Handler(BaseHTTPRequestHandler):
                 return self._events(name, int((q.get("since") or ["0"])[0]))
         except KeyError as e:
             return self._send(404, {"error": str(e.args[0] if e.args else e)})
-        except csvstore.TrackerError as e:
+        except (csvstore.TrackerError, ValueError) as e:
             return self._send(400, {"error": str(e)})
         return self._send(404, {"error": "not found"})
 
@@ -605,6 +656,8 @@ class Handler(BaseHTTPRequestHandler):
                 return self._send(413, {"error": "That's too big to send. Imports can be up to 5 MB."})
             body = json.loads(self.rfile.read(size) or b"{}")
             name = body.get("person", "")
+            if ("POST", u.path) in webext.ROUTES:
+                return self._ext("POST", u.path, name, body)
             if u.path == "/api/update":
                 return self._send(200, update_now())
             if u.path == "/api/update/dismiss":
@@ -629,7 +682,7 @@ class Handler(BaseHTTPRequestHandler):
             if u.path == "/api/import":
                 return self._send(200, import_sheet(name, body))
             if u.path == "/api/annotate":
-                annotate(name, body.get("url"), body.get("interviewing"), body.get("my_notes"))
+                annotate(name, body.get("url"), body.get("interviewing"), body.get("my_notes"), body.get("closes"))
                 return self._send(200, tracker(name))
             if u.path == "/api/approve":
                 return self._send(200, change_many(name, body.get("urls"), "approve"))

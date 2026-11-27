@@ -1,0 +1,105 @@
+# Firm name -> the firm's own website, used only when a person turns on "Firm logos" in Settings.
+# HandsOff then asks that website for its own icon (never a logo service). Names are matched like
+# firm_limits: ignoring case, punctuation and words like Inc / LLC / & Co, by the start of the name.
+# Add your own lines here; a job-board address (LinkedIn, Workday, Greenhouse...) is ignored.
+"Goldman Sachs": gs.com
+"Morgan Stanley": morganstanley.com
+"JPMorgan": jpmorganchase.com
+"J.P. Morgan": jpmorganchase.com
+"Bank of America": bankofamerica.com
+"BofA Securities": bankofamerica.com
+"Citi": citigroup.com
+"Citigroup": citigroup.com
+"Citizens": citizensbank.com
+"Wells Fargo": wellsfargo.com
+"Barclays": barclays.com
+"Deutsche Bank": db.com
+"UBS": ubs.com
+"Credit Suisse": credit-suisse.com
+"Jefferies": jefferies.com
+"Evercore": evercore.com
+"Lazard": lazard.com
+"Moelis": moelis.com
+"PJT Partners": pjtpartners.com
+"Centerview Partners": centerviewpartners.com
+"Perella Weinberg": pwpartners.com
+"Houlihan Lokey": hl.com
+"Piper Sandler": pipersandler.com
+"Raymond James": raymondjames.com
+"William Blair": williamblair.com
+"Stifel": stifel.com
+"Cowen": cowen.com
+"TD Bank": td.com
+"TD Securities": td.com
+"RBC Capital Markets": rbccm.com
+"RBC": rbc.com
+"CIBC": cibc.com
+"BMO": bmo.com
+"MUFG": mufgamericas.com
+"SMBC": smbcgroup.com
+"Mizuho": mizuhogroup.com
+"Nomura": nomura.com
+"BNP Paribas": bnpparibas.com
+"Societe Generale": societegenerale.com
+"Credit Agricole": ca-cib.com
+"Santander": santander.com
+"Truist": truist.com
+"Fifth Third": 53.com
+"KeyBank": key.com
+"PNC": pnc.com
+"U.S. Bank": usbank.com
+"Commerce Bank": commercebank.com
+"Charles Schwab": schwab.com
+"Fidelity": fidelity.com
+"BlackRock": blackrock.com
+"Vanguard": vanguard.com
+"State Street": statestreet.com
+"BNY": bny.com
+"Bank of New York Mellon": bny.com
+"Invesco": invesco.com
+"T. Rowe Price": troweprice.com
+"Franklin Templeton": franklintempleton.com
+"Blackstone": blackstone.com
+"KKR": kkr.com
+"Carlyle": carlyle.com
+"Apollo": apollo.com
+"Ares": aresmgmt.com
+"Brookfield": brookfield.com
+"Cerberus": cerberus.com
+"Barings": barings.com
+"TPG": tpg.com
+"Warburg Pincus": warburgpincus.com
+"Bain Capital": baincapital.com
+"Oaktree": oaktreecapital.com
+"Point72": point72.com
+"Citadel": citadel.com
+"Two Sigma": twosigma.com
+"Susquehanna": sig.com
+"Jane Street": janestreet.com
+"Galaxy Digital": galaxy.com
+"Cantor Fitzgerald": cantor.com
+"Berkshire Group": berkshiregroup.com
+"FT Partners": ftpartners.com
+"AIG": aig.com
+"Aflac": aflac.com
+"New York Life": newyorklife.com
+"Moody's": moodys.com
+"S&P Global": spglobal.com
+"Grant Thornton": grantthornton.com
+"BDO": bdo.com
+"EY": ey.com
+"Deloitte": deloitte.com
+"PwC": pwc.com
+"KPMG": kpmg.com
+"Alvarez & Marsal": alvarezandmarsal.com
+"Kroll": kroll.com
+"Secretariat": secretariat-intl.com
+"Salesforce": salesforce.com
+"Microsoft": microsoft.com
+"Mondelez": mondelezinternational.com
+"Fanatics": fanatics.com
+"DTCC": dtcc.com
+"Bloomberg": bloomberg.com
+"Schroders": schroders.com
+"WTW": wtwco.com
+"Howden": howdengroup.com

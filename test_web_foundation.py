@@ -43,12 +43,12 @@ class AppFileTests(Base):
                   "/app/THEME.js", "/app/.env", "/app/theme.js/x"):
             self.assertIn(get(web, p)[0], (403, 404), p)
 
-    def test_route_table_needs_token_and_stubs_say_not_available(self):
+    def test_route_table_needs_token_and_unbuilt_routes_say_not_available(self):
         web = self.web(self.box([row("A", "new")]))
         self.assertEqual(get(web, "/api/history?person=tester")[0], 403)  # no token
-        code, j = web.call("/api/bulk", {"urls": [], "action": "skip"})
+        self.assertEqual(web.call("/api/bulk", {"urls": [], "action": "skip"})[0], 400)  # real since T39
+        code, j = web.call("/api/logo")
         self.assertEqual((code, j["error"]), (400, "Not available yet."))
-        self.assertEqual(web.call("/api/logo")[0], 400)
 
 
 class ClosesTests(Base):
@@ -97,6 +97,8 @@ class HookTests(Base):
         self.errors, self.logs = [], []
         page.on("pageerror", lambda e: self.errors.append(str(e)))
         page.on("console", lambda m: self.logs.append(m.text) if m.type == "error" else None)
+        # These tests pin the bare foundation, so a feature that adds its own tiles and settings is served empty here.
+        page.route("**/app/logos.*", lambda r: r.fulfill(status=200, body="", content_type="text/css" if r.request.url.endswith(".css") else "text/javascript"))
         if init:
             page.add_init_script(init)
         page.goto(web.base)

@@ -1,1 +1,13 @@
-/* keys: styles for its own chunk. */
+/* keys: the focused job row and the shortcuts sheet. Colors come from the theme variables only. */
+tr.kfocus>td{background:var(--accent-soft)}
+tr.kfocus>td:first-child{box-shadow:inset 3px 0 0 var(--accent)}
+.kkey{display:inline-block;min-width:22px;padding:2px 7px;border:1px solid var(--line);border-bottom-width:2px;border-radius:7px;background:var(--panel2);color:var(--ink);font:600 12.5px ui-monospace,SFMono-Regular,Menlo,monospace;text-align:center;line-height:1.4}
+.kthen{margin:0 6px;font-size:12px;color:var(--muted);opacity:.7}
+#keysDlg .kgroup{margin-top:16px}
+#keysDlg .kgroup h3{margin:0 0 6px;font-size:13px;letter-spacing:.04em;text-transform:uppercase;opacity:.7}
+#keysDlg dl{margin:0;display:grid;grid-template-columns:max-content 1fr;column-gap:20px;row-gap:8px;align-items:center}
+#keysDlg dl>div{display:contents}
+#keysDlg dt{margin:0}
+#keysDlg dd{margin:0;font-size:14px}
+#keysBody{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));column-gap:32px}
+#keysDlg dl{grid-template-columns:132px 1fr}

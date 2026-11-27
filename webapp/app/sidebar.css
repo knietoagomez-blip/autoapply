@@ -1,1 +1,22 @@
-/* sidebar: styles for its own chunk. */
+/* Sidebar "This week" card. Colors come from the --side-* tokens in theme.css (both themes). */
+#sideCard{background:var(--side-card);border-radius:16px;padding:14px 16px;color:var(--side-ink)}
+.wk .eyebrow{font-family:var(--f-mono);font-size:10.5px;letter-spacing:.12em;text-transform:uppercase;color:var(--side-muted);margin-bottom:10px}
+.wkrow{display:flex;align-items:center;gap:12px}
+.wkring{width:46px;height:46px;flex:none}
+.wkring.ph{border-radius:50%;border:4px solid var(--side-line)}
+.wkring .bg{fill:none;stroke:var(--side-line);stroke-width:5}
+.wkring .fg{fill:none;stroke:var(--side-accent);stroke-width:5;stroke-linecap:round;transition:stroke-dasharray .5s var(--ease)}
+.wkring text{fill:var(--side-ink);font-family:var(--f-mono);font-size:15px;font-weight:600}
+.wkbig{font-size:15px;font-weight:500;line-height:1.2}
+.wksub{font-size:12.5px;color:var(--side-muted);margin-top:2px}
+.wkdots{display:flex;gap:6px;margin:12px 0 4px}
+.wkdots i{width:10px;height:10px;border-radius:50%;background:var(--side-line)}
+.wkdots i.on{background:var(--side-accent)}
+.wknext{all:unset;box-sizing:border-box;cursor:pointer;display:flex;flex-direction:column;gap:1px;width:100%;margin-top:8px;padding:8px 10px;border-radius:10px;font-size:13px}
+.wknext:hover{background:var(--side-hover)}
+.wknext:focus-visible{outline:2px solid var(--side-accent)}
+.wknext .k{font-size:11px;font-family:var(--f-mono);color:var(--side-muted);text-transform:uppercase;letter-spacing:.08em}
+.wknext .v{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.wknext.hot .k{color:var(--side-accent)}
+@media (max-width:900px){#sideCard{display:none}}
+@media (prefers-reduced-motion:reduce){.wkring .fg{transition:none}}

@@ -8,6 +8,30 @@ Full user guide: [START_HERE.md](START_HERE.md). Notes for Claude Code: [CLAUDE.
 
 **Mac only for now.** `apply.py` checks for keypresses with `select.select` on stdin, which crashes on Windows. On Windows, use WSL or a Mac until that is fixed.
 
+## Had HandsOff before it updated itself? Update once by hand
+HandsOff now gets the newest version by itself every time it opens. Copies set up before that (before November 27, 2026) don't have this yet, so they need one last update by hand. It takes about two minutes and doesn't touch your profile, tracker, passwords or resume.
+
+1. Close HandsOff if it's open (close its Terminal window).
+2. Open **Terminal**: press Cmd + Space, type `Terminal`, press Enter.
+3. Copy each line below into Terminal and press Enter after each one. Wait for each to finish before the next.
+   ```
+   cd ~/Desktop/autoapply
+   git checkout main
+   git pull
+   venv/bin/python -m pip install -r requirements.txt
+   bash install_mac_app.command
+   ```
+   - The first line goes to the HandsOff folder. If yours isn't on the Desktop, type `cd ` (with a space), drag the `autoapply` folder into the Terminal window, and press Enter.
+   - `git checkout main` and `git pull` get the newest main version. The `pip` line adds anything new HandsOff needs (it can take a minute).
+   - The last line makes (or refreshes) the HandsOff icon in your Applications folder, so you can open it from Launchpad, Spotlight or the Dock.
+4. Open HandsOff from its icon.
+
+If any line shows an error (for example "Your local changes would be overwritten"), stop there and send a screenshot to whoever set up HandsOff for you. Don't try to force it.
+
+**After this, there's nothing to do.** Each time HandsOff opens, it checks GitHub, moves to the newest version and starts. If the copy was left on a test version, it goes back to the main one by itself, as long as nothing on your computer would be lost; if something would be, it starts the version you have and tells you why. While it's open, it also checks every 30 minutes and shows an **Update and restart** button.
+
+On Windows, do the same in Command Prompt: `cd` to the autoapply folder, then `git checkout main`, `git pull` and `venv\Scripts\python -m pip install -r requirements.txt`, and open HandsOff with `start.bat`.
+
 ## Setup (once)
 ```
 cd ~/Desktop/autoapply

@@ -651,7 +651,7 @@ class Handler(BaseHTTPRequestHandler):
 
 # ---------- updates (see updater.py) ----------
 
-NOTE_STATES = ("updated", "updated_pkgs", "branch", "dirty", "ahead", "failed", "pkgs_failed", "no_venv", "no_access")
+NOTE_STATES = ("updated", "updated_pkgs", "branch", "branch_ahead", "dirty", "ahead", "failed", "pkgs_failed", "no_venv", "no_access")
 UPDATE = {"note": None, "available": False, "checked": None}  # what the page's banner shows
 CHECK_EVERY = 30 * 60  # seconds between background checks for a newer main
 SERVER = {}  # the running server, so an update from the page can restart it

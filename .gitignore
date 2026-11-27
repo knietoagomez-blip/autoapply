@@ -31,3 +31,6 @@ profiles/
 
 # run lock (one apply run per person)
 .run.lock
+
+# developers: keep this copy on its test branch (updater.py)
+.stay-on-branch

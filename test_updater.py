@@ -81,13 +81,122 @@ class Updater(unittest.TestCase):
         self.assertEqual(self.head(), before)
         self.assertEqual((self.user / "web.py").read_text(), "my own edit\n")
 
-    def test_other_branch_blocks(self):
+    def branch(self):
+        return run(self.user, "symbolic-ref", "--short", "-q", "HEAD")
+
+    def test_clean_test_branch_moves_back_to_main(self):
+        run(self.user, "checkout", "-q", "-b", "codex/dashboard-charcoal")
+        self.publish()
+        self.assertEqual(updater.check()["state"], "available")
+        r = updater.update()
+        self.assertEqual(r["state"], "updated", r)
+        self.assertIn('test version ("codex/dashboard-charcoal") back to the main one', r["message"])
+        self.assertEqual(self.branch(), "main")
+        self.assertEqual(self.head(), run(self.dev, "rev-parse", "HEAD"))
+        self.assertEqual((self.user / "web.py").read_text(), "v2\n")
+        self.assertEqual(run(self.user, "rev-parse", "--abbrev-ref", "main@{upstream}"), "origin/main")
+        self.assertIn("codex/dashboard-charcoal", run(self.user, "branch"))  # the test branch is kept
+        self.assertEqual(updater.update()["state"], "current")
+
+    def test_merged_test_branch_moves_back_even_with_nothing_new(self):
+        """A branch whose work is already in main (merged PR) just goes back to main."""
+        run(self.user, "checkout", "-q", "-b", "feature")
+        self.commit("web.py", "feature\n", where=self.user)
+        run(self.user, "push", "-q", "origin", "feature")
+        run(self.dev, "fetch", "-q", "origin", "feature")
+        run(self.dev, "merge", "-q", "--no-ff", "-m", "merge feature", "FETCH_HEAD")
+        run(self.dev, "push", "-q", "origin", "main")
+        r = updater.update()
+        self.assertEqual(r["state"], "updated", r)
+        self.assertEqual(self.branch(), "main")
+        self.assertEqual((self.user / "web.py").read_text(), "feature\n")
+
+    def test_old_local_main_is_moved_forward_on_switch(self):
+        run(self.user, "checkout", "-q", "-b", "old-test")
+        self.publish()
+        self.publish(text="v3\n")
+        self.assertEqual(updater.update()["state"], "updated")
+        self.assertEqual(self.branch(), "main")
+        self.assertEqual((self.user / "web.py").read_text(), "v3\n")
+
+    def test_detached_copy_moves_back_to_main(self):
+        run(self.user, "checkout", "-q", "--detach")
+        self.publish()
+        r = updater.update()
+        self.assertEqual(r["state"], "updated", r)
+        self.assertIn("a fixed version", r["message"])
+        self.assertEqual(self.branch(), "main")
+
+    def test_test_branch_with_its_own_commits_stays(self):
         self.publish()
         run(self.user, "checkout", "-q", "-b", "jeremy-test")
+        self.commit("web.py", "jeremy's work\n", where=self.user)
+        before = self.head()
+        r = updater.update()
+        self.assertEqual(r["state"], "branch_ahead")
+        self.assertIn('"jeremy-test"', r["message"])
+        self.assertEqual(self.branch(), "jeremy-test")
+        self.assertEqual(self.head(), before)
+        self.assertEqual((self.user / "web.py").read_text(), "jeremy's work\n")
+
+    def test_test_branch_with_changed_files_stays(self):
+        run(self.user, "checkout", "-q", "-b", "jeremy-test")
+        self.publish()
+        (self.user / "web.py").write_text("unsaved edit\n")
+        r = updater.update()
+        self.assertEqual(r["state"], "dirty")
+        self.assertEqual(self.branch(), "jeremy-test")
+        self.assertEqual((self.user / "web.py").read_text(), "unsaved edit\n")
+
+    def test_local_main_with_own_commits_blocks_switch(self):
+        self.commit("web.py", "local main commit\n", where=self.user)
+        run(self.user, "checkout", "-q", "-b", "side", "origin/main")
+        self.publish()
+        self.assertEqual(updater.update()["state"], "ahead")
+        self.assertEqual(self.branch(), "side")
+
+    def test_untracked_file_in_the_way_blocks_switch(self):
+        run(self.user, "checkout", "-q", "-b", "side")
+        self.publish("new.py", "from github\n")
+        (self.user / "new.py").write_text("mine\n")
+        self.assertEqual(updater.update()["state"], "failed")
+        self.assertEqual(self.branch(), "side")
+        self.assertEqual((self.user / "new.py").read_text(), "mine\n")
+
+    def test_stay_on_branch_file_keeps_test_branch(self):
+        self.publish()
+        run(self.user, "checkout", "-q", "-b", "jeremy-test")
+        (self.user / ".stay-on-branch").write_text("")
         r = updater.update()
         self.assertEqual(r["state"], "branch")
         self.assertIn('"jeremy-test"', r["message"])
+        self.assertIn(".stay-on-branch", r["message"])
+        self.assertEqual(self.branch(), "jeremy-test")
         self.assertEqual((self.user / "web.py").read_text(), "v1\n")
+
+    def test_stay_on_branch_env_keeps_test_branch(self):
+        self.publish()
+        run(self.user, "checkout", "-q", "-b", "jeremy-test")
+        with mock.patch.dict(os.environ, {"HANDSOFF_STAY_ON_BRANCH": "1"}):
+            self.assertEqual(updater.update()["state"], "branch")
+        self.assertEqual(self.branch(), "jeremy-test")
+
+    def test_stay_on_branch_still_updates_main(self):
+        (self.user / ".stay-on-branch").write_text("")
+        self.publish()
+        self.assertEqual(updater.update()["state"], "updated")
+
+    @unittest.skipIf(os.name == "nt", "shell script stands in for python")
+    def test_failed_install_after_switch_goes_back_to_the_test_branch(self):
+        py, _ = self.fake_python(1)
+        run(self.user, "checkout", "-q", "-b", "side")
+        before = self.head()
+        self.publish(extra={"requirements.txt": "pyyaml\nrequests\n"})
+        with mock.patch.object(updater, "in_venv", return_value=True):
+            self.assertEqual(updater.update(python=py)["state"], "pkgs_failed")
+        self.assertEqual(self.branch(), "side")
+        self.assertEqual(self.head(), before)
+        self.assertEqual(run(self.user, "rev-parse", "main"), before)  # local main put back too
 
     def test_local_commits_block(self):
         self.publish()

@@ -393,11 +393,24 @@ function connect(){
   if(S.es){S.es.close();S.es=null}
   S.run=null;S.log=[];
   const p=me();if(!p||!p.run)return;
-  S.run={...p.run,pause:null};
-  S.es=new EventSource(`/api/events?token=${TOKEN}&person=${encodeURIComponent(S.person)}&since=0`);
-  S.es.onmessage=ev=>onEvent(JSON.parse(ev.data));
-  S.es.addEventListener("none",()=>{S.es.close();S.es=null});
+  S.run={...p.run,pause:null};S.seen=0;S.retry=0;
+  openStream();
 }
+/* T25: the live log picks up where it left off after a dropped connection or laptop sleep (since = events already seen) */
+function openStream(){
+  if(S.es)return;
+  const es=new EventSource(`/api/events?token=${TOKEN}&person=${encodeURIComponent(S.person)}&since=${S.seen||0}`);
+  S.es=es;
+  es.onmessage=ev=>{S.seen=(S.seen||0)+1;S.retry=0;onEvent(JSON.parse(ev.data))};
+  es.addEventListener("none",()=>{es.close();if(S.es===es)S.es=null});
+  es.onerror=()=>{
+    es.close();if(S.es!==es)return;S.es=null;
+    if(!S.run||S.run.done)return;
+    const wait=Math.min(30000,2000*2**Math.min(S.retry||0,4));S.retry=(S.retry||0)+1;
+    setTimeout(()=>{if(!S.es&&S.run&&!S.run.done)openStream()},wait);
+  };
+}
+document.addEventListener("visibilitychange",()=>{if(!document.hidden&&!S.es&&S.run&&!S.run.done){S.retry=0;openStream()}});
 function onEvent(e){
   const R=S.run;if(!R)return;
   if(e.type==="start"){R.done=false;R.results=[];R.job=null;S.log=[]}
@@ -524,17 +537,21 @@ function rowMenu(r){
 const whyLine=r=>r.eligibility||r.relevance_tier?`<div class="s why">${esc([r.relevance_tier?"Tier "+r.relevance_tier:"",(r.job_kind||"").replace(/_/g," "),r.eligibility?r.eligibility+(r.eligibility_reason?": "+r.eligibility_reason:""):""].filter(Boolean).join(" · "))}</div>`:"";
 const noteLine=r=>{const n=(r.my_notes||"").trim();if(!n)return"";const short=n.length>160?n.slice(0,157)+"...":n;
   return `<button class="mynote" data-note="${esc(r.url)}" title="Edit note">${esc(short)}</button>`};
-function table(list,{full,select}){
-  if(!list.length)return `<div class="empty">${S.rows.length?"No jobs match.":"No jobs yet. Press Find jobs."}</div>`;
+/* T25: long trackers draw PAGE rows at a time, so the page stays fast with hundreds of jobs */
+const PAGE=150;
+function table(all,{full,select}){
+  if(!all.length)return `<div class="empty">${S.rows.length?"No jobs match.":"No jobs yet. Press Find jobs."}</div>`;
+  const cap=full?(S.limit||PAGE):all.length,list=all.slice(0,cap),more=all.length-list.length;
   return `<div class="tablebox"><table><thead><tr>${select?`<th style="width:36px"><input type="checkbox" id="all" aria-label="Select all shown"></th>`:""}
    <th>Role / firm</th>${full?"<th>Desk</th>":""}<th>Status</th>${full?"<th>Posted</th>":""}<th>Found</th>${full?"<th>Run notes</th>":""}<th style="width:40px"></th></tr></thead><tbody>
   ${list.map(r=>`<tr>${select?`<td><input type="checkbox" data-u="${esc(r.url)}" ${S.selected.has(r.url)?"checked":""} ${SENT.includes(r.status)?"disabled":""} aria-label="Select ${esc(r.firm)}"></td>`:""}
    <td><div class="t">${isLink(r.url)?`<a href="${esc(r.url)}" target="_blank" rel="noopener">${esc(r.title||"(no title)")}</a>`:esc(r.title||"(no title)")}</div><div class="s">${esc([r.firm,r.location].filter(Boolean).join(" · "))}</div>${whyLine(r)}${noteLine(r)}</td>
    ${full?`<td class="desk">${esc(r.desk)}</td>`:""}<td>${pill(view(r))}${isInt(r)?`<span class="pill p-int">Interviewing</span>`:""}</td>${full?`<td class="date">${esc(fmtDate(r.posted))}</td>`:""}<td class="date">${esc(fmtDate(r.found))}</td>
    ${full?`<td class="s notes">${esc(r.notes)}</td>`:""}<td>${rowMenu(r)}</td></tr>`).join("")}
-  </tbody></table></div>`;
+  </tbody></table></div>${more>0?`<div class="empty"><button class="btn" id="moreRows">Show ${Math.min(more,PAGE)} more (${more} not shown)</button></div>`:""}`;
 }
 function bindTable(){
+  const mr=$("#moreRows");if(mr)mr.onclick=()=>{S.limit=(S.limit||PAGE)+PAGE;render()};
   document.querySelectorAll("[data-u]").forEach(c=>c.onchange=()=>{c.checked?S.selected.add(c.dataset.u):S.selected.delete(c.dataset.u);render()});
   const all=$("#all");if(all)all.onchange=e=>{document.querySelectorAll("[data-u]:not(:disabled)").forEach(c=>e.target.checked?S.selected.add(c.dataset.u):S.selected.delete(c.dataset.u));render()};
   document.querySelectorAll("[data-st]").forEach(b=>b.onclick=async()=>{

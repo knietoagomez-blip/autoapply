@@ -193,12 +193,13 @@ class Retry(Page):
         w, page = self.open(rows)
         cmds = []
         w.m.OVERRIDE_CMD = lambda c: cmds.append(c[1:]) or [sys.executable, "-c", "pass"]
+        page.evaluate("window.__toasts=[];const t=toast;toast=(m,b)=>{__toasts.push(m);t(m,b)}")  # the instant stand-in run's end toast can replace this one
         page.locator('[data-retry="ask"]').click()
         self.assertIn("25 of 27", page.locator(".retry-ask").inner_text())
         page.locator('[data-retry="go"]').click()
         page.wait_for_function("S.screen==='run'")
         self.assertEqual(len([a for a in cmds[0] if a.startswith("http")]), 25)
-        self.assertIn("2 more next time", page.locator("#toast").inner_text())
+        self.assertTrue(any("2 more next time" in (m or "") for m in page.evaluate("__toasts")))
 
     def test_disabled_during_a_run(self):
         w, page = self.open(self.ROWS())

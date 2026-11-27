@@ -8,6 +8,7 @@ import answers
 import profile_fields
 import essays
 import assessments
+import dates
 import file_limits
 from workday import ask_human, answer_for, fill_radios, best_option, signature as step_heading
 from workday import SOURCE_QUESTION, best_sources, word_re
@@ -1016,6 +1017,7 @@ def fill_all(page, profile, rules, done):
     fill_react_selects(page, profile, rules)
     fill_text(page, profile)
     fill_years(page, profile)
+    dates.fill_dates(page, profile, LABEL_JS)  # T11: date boxes and month/day/year dropdowns
     fill_selects(page, rules)
     fill_textareas(page, profile)
     fill_radios(page, rules)

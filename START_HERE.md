@@ -184,6 +184,14 @@ Open it with `open tracker.csv`. Every job is one row, and the **status** column
 
 To redo a job, change its status back to `new` and save.
 
+### Job systems (optional)
+Label each job with the system its application runs on, so you can pick which to run or test:
+
+    python ats_backfill.py                          # dry run: counts for every person, writes nothing
+    python ats_backfill.py --profile NAME --apply   # adds the ats column (keeps a copy of the tracker first)
+
+Then each job in the web app shows its job system and how far that system has been run for real (**Tested to review**, **Partial** or **Untested**), and Applications can filter and sort by it. A LinkedIn job is a guess from the firm's name (ATS_MAP.md), or **Unknown**, until a run reaches the company's site. A tracker without the column works as before.
+
 ## Web app extras
 
 These are all in the web app (`python web.py`). Everything here is optional, runs on your own computer and never submits anything.

@@ -1,24 +1,25 @@
-/* views (T39): saved filters on Applications. A view = {name, filter, q, sort}. Browser only: kept in localStorage
+/* views (T39): saved filters on Applications. A view = {name, filter, q, sort}, plus ats (T50) when a job system is picked. Browser only: kept in localStorage
    per person (aa_views_<person>), plus the last filter, search and sort (aa_last_<person>). */
 (function(){
   const MAX=12,NAME_MAX=40;
   const PRESETS=[{name:"Front office to apply",filter:"new",q:"",sort:"desk"},
     {name:"Needs a hand",filter:"attn",q:"",sort:"found"},{name:"Sent",filter:"submitted",q:"",sort:"found"}];
-  const SORTS=["found","desk","firm","status"];
+  const SORTS=["found","desk","firm","status","ats"];
   let saving=false,err="",restoredFor=null;
 
+  const withAts=a=>typeof a==="string"&&a?{ats:a}:{};   // T50: stored only when picked, so older views are unchanged
   const read=k=>{try{return JSON.parse(localGet(k+"_"+S.person))}catch(e){return null}};
   const write=(k,v)=>{try{localSet(k+"_"+S.person,JSON.stringify(v))}catch(e){}};
   const clean=v=>v&&typeof v.name==="string"&&v.name.trim()&&typeof v.filter==="string"?
-    {name:v.name.trim().slice(0,NAME_MAX),filter:v.filter,q:typeof v.q==="string"?v.q:"",sort:SORTS.includes(v.sort)?v.sort:"found"}:null;
+    {name:v.name.trim().slice(0,NAME_MAX),filter:v.filter,q:typeof v.q==="string"?v.q:"",sort:SORTS.includes(v.sort)?v.sort:"found",...withAts(v.ats)}:null;
   function list(){
     const raw=read("views");
     if(!Array.isArray(raw))return PRESETS.map(v=>({...v}));   // nothing saved yet (or bad JSON): the starter views
     return raw.map(clean).filter(Boolean).slice(0,MAX);
   }
-  const same=v=>S.filter===v.filter&&S.q===v.q&&S.sort===v.sort;
+  const same=v=>S.filter===v.filter&&S.q===v.q&&S.sort===v.sort&&(v.ats||"")===S.ats;
   function apply(v){
-    S.filter=tabs().some(t=>t[0]===v.filter)?v.filter:"all";S.q=v.q;S.sort=v.sort;
+    S.filter=tabs().some(t=>t[0]===v.filter)?v.filter:"all";S.q=v.q;S.sort=v.sort;S.ats=v.ats||"";
     const qi=document.getElementById("q");if(qi)qi.value=S.q;
     S.screen="apps";render();
   }
@@ -36,7 +37,7 @@
 
   function saveList(vs){write("views",vs)}
   HO.on("render",screen=>{
-    if(S.person&&restoredFor===S.person){const last={filter:S.filter,q:S.q,sort:S.sort};
+    if(S.person&&restoredFor===S.person){const last={filter:S.filter,q:S.q,sort:S.sort,...withAts(S.ats)};
       if(JSON.stringify(last)!==JSON.stringify(read("last")))write("last",last)}
     if(screen!=="apps")return;
     document.querySelectorAll(".vc").forEach(b=>b.onclick=()=>apply(list()[+b.dataset.vi]));
@@ -53,18 +54,19 @@
         if(!name){err="Give it a name.";return render()}
         if(vs.length>=MAX){err="12 views is the most.";return render()}
         if(vs.some(v=>v.name.toLowerCase()===name.toLowerCase())){err="You already have a view with that name.";return render()}
-        saveList([...vs,{name:name.slice(0,NAME_MAX),filter:S.filter,q:S.q,sort:S.sort}]);saving=false;err="";render();
+        saveList([...vs,{name:name.slice(0,NAME_MAX),filter:S.filter,q:S.q,sort:S.sort,...withAts(S.ats)}]);saving=false;err="";render();
       };
     }
   });
   /* the last filter, search and sort come back when the page loads or the person changes */
   HO.on("person",n=>{
-    saving=false;err="";restoredFor=n;
+    saving=false;err="";restoredFor=n;S.ats="";
     const l=read("last");
     if(l&&typeof l==="object"){
       if(typeof l.filter==="string"&&tabs().some(t=>t[0]===l.filter))S.filter=l.filter;
       if(typeof l.q==="string")S.q=l.q;
       if(SORTS.includes(l.sort))S.sort=l.sort;
+      if(typeof l.ats==="string")S.ats=l.ats;
       const qi=document.getElementById("q");if(qi)qi.value=S.q;
       render();
     }

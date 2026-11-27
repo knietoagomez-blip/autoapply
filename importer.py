@@ -22,6 +22,7 @@ import zipfile
 from datetime import date, datetime, timedelta
 from xml.etree import ElementTree as ET
 
+import ats
 import dedupe
 
 FIELDS = ["firm", "title", "location", "url", "date", "status", "notes"]
@@ -325,9 +326,12 @@ def plan(header, table, columns=None, actions=None, existing=(), source="", toda
                         why="already in the tracker" + (": " + ", ".join(changed) if changed else ""))
             continue
         item["result"] = "add"
+        has_ats = ats.tracked(rows)
         rows.append({"firm": firm, "desk": "", "title": title, "location": loc, "posted": "", "url": url,
                      "status": "submitted", "notes": run_note, "found": applied or today.isoformat(),
                      "interviewing": "yes" if item["action"] == "interviewing" else "", "my_notes": my_notes})
+        if has_ats:  # T50
+            rows[-1]["ats"] = ats.for_row(rows[-1])
     count = {k: sum(1 for i in items if i["result"] == k) for k in ("add", "update", "unchanged", "skip", "duplicate", "ignored")}
     return {"columns": columns, "header": header, "statuses": statuses, "items": items, "counts": count,
             "interviewing": sum(1 for i in items if i["result"] in ("add", "update") and i["action"] == "interviewing"),

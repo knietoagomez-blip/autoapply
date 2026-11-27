@@ -9,7 +9,7 @@ from playwright.sync_api import sync_playwright
 import csvstore
 from test_approval import Base, REPO, row
 
-NAMES = "theme sidebar charts celebrate logos bulk views export notify retry deadlines keys".split()
+NAMES = "theme sidebar charts celebrate logos bulk views export notify retry deadlines keys ats".split()
 SLOTS = ["side-card", "overview-actions", "overview-after-stats", "overview-side", "apps-actions", "apps-above-table",
          "row-lead", "row-badges", "row-menu", "help", "settings"]
 

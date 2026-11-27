@@ -1,0 +1,32 @@
+"""Route table for web app features that live in their own modules (see docs/plans/visual-qol-plan.md).
+
+web.py asks dispatch() after the token check, so a feature adds a line to ROUTES and a handler in its
+own module instead of editing do_GET / do_POST. A handler is called as fn(web, name, args):
+  web  = the web module (web.folder, web.tracker_file, web.LOCK, web.check_idle, web.needs_approval...)
+  name = the person's profile name
+  args = the JSON body (POST) or the parsed query dict (GET, values are lists)
+and returns a dict (sent as JSON) or a Raw (sent as is). ValueError gives a 400, KeyError a 404.
+"""
+import importlib
+
+ROUTES = {  # (method, path) -> "module.function"
+    ("GET", "/api/history"): "history.handle_get",
+    ("POST", "/api/bulk"): "bulk.handle",
+    ("GET", "/api/logo"): "logos.handle",
+}
+
+
+class Raw:
+    """A reply that isn't JSON (for example logo bytes)."""
+
+    def __init__(self, data, ctype, headers=None):
+        self.data = data
+        self.ctype = ctype
+        self.headers = dict(headers or {})
+
+
+def dispatch(web, method, path, name, args):
+    target = ROUTES[(method, path)]
+    mod_name, fn_name = target.rsplit(".", 1)
+    fn = getattr(importlib.import_module(mod_name), fn_name)
+    return fn(web, name, args)

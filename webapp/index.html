@@ -5,43 +5,36 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>HandsOff</title>
 <link rel="icon" type="image/png" href="/favicon.png">
+<script>
+/* Extension points for feature code in /app/<name>.js (see docs/plans/visual-qol-plan.md).
+   slot(name, fn, order): add HTML at a named place.  on/emit: react to events.  key: register a shortcut.
+   A slot or hook that throws never breaks render(). Feature files only register here when they load. */
+const HO = {
+  slots:{}, events:{}, keys:[], data:{},
+  slot(name, fn, order=50){ (this.slots[name] ||= []).push({fn, order}); this.slots[name].sort((a,b)=>a.order-b.order) },
+  fill(name, ctx={}){ return (this.slots[name]||[]).map(s=>{ try{ return s.fn(ctx)||"" }catch(e){ console.error("slot",name,e); return "" } }).join("") },
+  on(name, fn){ (this.events[name] ||= []).push(fn) },
+  emit(name, ...a){ for(const fn of this.events[name]||[]){ try{ fn(...a) }catch(e){ console.error("hook",name,e) } } },
+  key(combo, label, fn, opts={}){ this.keys.push({combo, label, fn, ...opts}) },
+  notify(type, title, body, opts){ /* replaced by app/notify.js */ },
+};
+</script>
+<script src="/app/theme.js"></script>
+<script src="/app/sidebar.js"></script>
+<script src="/app/charts.js"></script>
+<script src="/app/celebrate.js"></script>
+<script src="/app/logos.js"></script>
+<script src="/app/bulk.js"></script>
+<script src="/app/views.js"></script>
+<script src="/app/export.js"></script>
+<script src="/app/notify.js"></script>
+<script src="/app/retry.js"></script>
+<script src="/app/deadlines.js"></script>
+<script src="/app/keys.js"></script>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Newsreader:opsz,wght@6..72,400;6..72,500&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@300;400;500&display=swap">
 <style>
 /* HandsOff wordmark: Montserrat ExtraBold, bundled in webapp/fonts so it works offline (SIL OFL, see OFL.txt). */
 @font-face{font-family:"HandsOff Brand";src:local("Montserrat ExtraBold"),local("Montserrat-ExtraBold"),url("/fonts/montserrat-800.woff2") format("woff2");font-weight:800;font-style:normal;font-display:swap}
-/* Theme: cream sidebar, dark main area, coral accent, mono headings. Edit these tokens to change the look. */
-:root{
-  --bg:#131216; --panel:#1a191e; --panel2:#211f25; --line:#2d2b32; --ink:#ece9e4; --muted:#9b97a1;
-  --accent:#e2706a; --accent-soft:#3a2224; --on-accent:#fff7f5;
-  --side:#efebe3; --side-ink:#2b2722; --side-muted:#6f675d; --side-line:#e0d9ce; --side-on:#e9dbd1; --side-accent:#c0503f;
-  --info:#b4a8f2; --info-soft:#28243d; --warn:#e7b562; --warn-soft:#382d18; --ok:#7fd0a1; --ok-soft:#183026;
-  --bad:#f08d87; --bad-soft:#3b1f22; --grey:#a8a4ad; --grey-soft:#26252b;
-  --okcard:#142a23; --okline:#2c6a52; --badcard:#261a1d; --badline:#58303a;
-  --code:#24222a; --radius:14px;
-  --brand-coral:#e8736b; --brand-ink:var(--side-ink);
-  /* glass + motion */
-  --glass:color-mix(in srgb,var(--panel) 68%,transparent); --glass2:color-mix(in srgb,var(--panel2) 58%,transparent);
-  --glass-line:color-mix(in srgb,var(--ink) 9%,transparent); --glass-hi:rgba(255,255,255,.06);
-  --glow1:rgba(226,112,106,.13); --glow2:rgba(140,120,230,.09);
-  --ease:cubic-bezier(.2,.8,.2,1); --spring:cubic-bezier(.34,1.56,.64,1);
-  --f-wordmark:"HandsOff Brand","Montserrat","Poppins","Avenir Next","Helvetica Neue",system-ui,sans-serif;
-  --f-brand:"Newsreader", Georgia, serif;
-  --f-body:"Inter", system-ui, -apple-system, sans-serif;
-  --f-mono:"JetBrains Mono", ui-monospace, Menlo, monospace;
-  color-scheme:dark;
-}
-:root[data-theme="light"]{
-  --bg:#f7f4ee; --panel:#fffdf9; --panel2:#f6f1e9; --line:#e4ddd2; --ink:#2b2722; --muted:#6f675d;
-  --accent:#b9483a; --accent-soft:#f6e3dc; --on-accent:#ffffff;
-  --side:#efebe3; --side-line:#e0d9ce;
-  --info:#5a4bb0; --info-soft:#ebe7fa; --warn:#8f5a0e; --warn-soft:#f8ead2; --ok:#2f6b45; --ok-soft:#e0eee3;
-  --bad:#9e2a3a; --bad-soft:#f6dfe2; --grey:#6f675d; --grey-soft:#efebe3;
-  --okcard:#e8f2ea; --okline:#a9cdb3; --badcard:#f8e8e8; --badline:#e3b9bd;
-  --code:#f1ece3; color-scheme:light;
-  --glass:color-mix(in srgb,var(--panel) 72%,transparent); --glass2:color-mix(in srgb,var(--panel2) 62%,transparent);
-  --glass-line:color-mix(in srgb,var(--ink) 10%,transparent); --glass-hi:rgba(255,255,255,.7);
-  --glow1:rgba(226,112,106,.12); --glow2:rgba(140,120,230,.08);
-}
 *{box-sizing:border-box}
 html,body{margin:0}
 body{background:var(--bg);color:var(--ink);font-family:var(--f-body);font-size:14px;line-height:1.5}
@@ -356,16 +349,32 @@ dialog.note::backdrop{-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px
 @keyframes pop{from{opacity:0;transform:translateY(-4px) scale(.97)}to{opacity:1;transform:none}}
 @keyframes breathe{0%,100%{box-shadow:0 0 0 0 color-mix(in srgb,var(--accent) 0%,transparent)}50%{box-shadow:0 0 0 6px color-mix(in srgb,var(--accent) 14%,transparent)}}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{transition:none!important;animation:none!important}}
+/* hook slots */
+.rowlead{display:flex;gap:10px;align-items:flex-start}.rowlead>.rowmain{min-width:0;flex:1}
+#settingsDlg fieldset{border:1px solid var(--line);border-radius:10px;margin:12px 0 0;padding:10px 14px}#settingsDlg legend{font-family:var(--f-mono);font-size:12px;color:var(--muted);padding:0 6px}
 </style>
+<link rel="stylesheet" href="/app/theme.css">
+<link rel="stylesheet" href="/app/sidebar.css">
+<link rel="stylesheet" href="/app/charts.css">
+<link rel="stylesheet" href="/app/celebrate.css">
+<link rel="stylesheet" href="/app/logos.css">
+<link rel="stylesheet" href="/app/bulk.css">
+<link rel="stylesheet" href="/app/views.css">
+<link rel="stylesheet" href="/app/notify.css">
+<link rel="stylesheet" href="/app/retry.css">
+<link rel="stylesheet" href="/app/deadlines.css">
+<link rel="stylesheet" href="/app/keys.css">
 </head>
 <body>
 <div class="shell">
   <aside>
     <div class="brand"><b aria-label="HandsOff"><i class="logo" aria-hidden="true"><i class="cloud"></i><i class="burst"></i></i><span>Hands<span class="off">Off</span></span></b></div>
     <nav id="nav"></nav>
+    <div id="sideCard" hidden></div>
     <div class="cheer" id="cheer"></div>
     <div>
       <button class="sidelink" id="theme"></button>
+      <button class="sidelink" id="settings"><svg class="i" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>Settings</button>
       <button class="sidelink" data-s="help"><svg class="i" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 0 1 5 0c0 1.7-2.5 2-2.5 3.5M12 17h.01"/></svg>How it works</button>
     </div>
     <details class="who" id="who"></details>
@@ -384,6 +393,9 @@ dialog.note::backdrop{-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px
   </div></main>
 </div>
 <div class="toast" id="toast"></div>
+<dialog class="note wide" id="settingsDlg" aria-labelledby="setTitle"><h2 id="setTitle">Settings</h2>
+  <div id="settingsBody"></div>
+  <div class="row" style="margin-top:16px"><button class="btn" id="setClose">Close</button><button class="btn primary" id="setSave">Save</button></div></dialog>
 <dialog class="note wide" id="importDlg" aria-labelledby="impTitle"><h2 id="impTitle">Import my sheet</h2>
   <div class="s">A .csv or .xlsx of jobs you already applied to. Rejected and ghosted ones are left out. Nothing changes until you press Import, and a copy of the tracker is kept first.</div>
   <input type="file" id="impFile" accept=".csv,.xlsx,.xlsm,text/csv" style="margin-top:14px" aria-label="Spreadsheet file">
@@ -471,15 +483,16 @@ async function loadPeople(){
   const problem=me()?.tracker_error||"";
   if(problem!==S.trackerError){await loadTracker().catch(()=>{});if(!menuOpen())render()}  // appears, changes or gets fixed
 }
-const setTracker=j=>{S.rows=j.rows;S.counts=j.counts;S.approval=!!j.approval};
+const setTracker=j=>{const prev=S.rowsFor===S.person?S.rows:[];  // [] on first load and after a person switch
+  S.rows=j.rows;S.counts=j.counts;S.approval=!!j.approval;S.rowsFor=S.person;HO.emit("tracker",prev,S.rows)};
 async function loadTracker(){if(!S.person)return;
   try{setTracker(await api("/api/tracker"));S.trackerError=""}
   catch(e){S.rows=[];S.counts={};S.selected.clear();S.trackerError=e.message}}
 async function loadProfile(){if(!S.person)return;S.profile=await api("/api/profile");S.draft=null}
 async function switchPerson(n){
-  S.person=n;localSet("person",n);S.selected.clear();S.approval=false;S.profile=null;S.test=null;
+  S.person=n;S.rowsFor=null;localSet("person",n);S.selected.clear();S.approval=false;S.profile=null;S.test=null;
   await Promise.all([loadTracker(),loadProfile()]).catch(e=>toast(e.message,true));
-  connect();render();
+  connect();render();HO.emit("person",n);
 }
 
 /* ---------- live run events ---------- */
@@ -506,6 +519,7 @@ function openStream(){
 }
 document.addEventListener("visibilitychange",()=>{if(!document.hidden&&!S.es&&S.run&&!S.run.done){S.retry=0;openStream()}});
 function onEvent(e){
+  HO.emit("run-event",e);
   const R=S.run;if(!R)return;
   if(e.type==="start"){R.done=false;R.results=[];R.job=null;S.log=[]}
   if(e.type==="line")S.log.push(e);
@@ -514,8 +528,8 @@ function onEvent(e){
   if(e.type==="pause"){R.pause=e;alertUser(e)}
   if(e.type==="resume")R.pause=null;
   if(e.type==="end"){R.done=true;R.code=e.code;R.pause=null;if(S.es){S.es.close();S.es=null}
-    loadTracker().then(()=>{loadPeople();render()});
-    if(document.hidden)notify("Run finished",`${label(me())}: ${R.results.length} job(s) done.`)}
+    loadTracker().then(()=>{loadPeople();render();HO.emit("run-end",S.run)});
+    if(document.hidden)HO.notify("run-end","Run finished",`${label(me())}: ${R.results.length} job(s) done.`)}
   scheduleRender(e.type==="line");
 }
 let rt=null;
@@ -536,24 +550,6 @@ function appendLog(){
   l.insertAdjacentHTML("beforeend",S.log.slice(l.childElementCount).map(lineHtml).join(""));
   if(atBottom)l.scrollTop=l.scrollHeight;
 }
-function alertUser(p){
-  document.title="● Needs you · HandsOff";
-  notify("HandsOff needs you",KIND[p.kind]?.title||"The run is waiting for you");
-}
-function notify(title,body){
-  try{if(document.hidden&&"Notification" in window&&Notification.permission==="granted")new Notification(title,{body,icon:"/favicon.png"})}catch(e){}
-}
-$("#notify").onclick=async()=>{
-  if(!("Notification" in window))return toast("This browser can't show alerts.",true);
-  const r=await Notification.requestPermission();toast(r==="granted"?"Alerts on. You'll get one when a run needs you.":"Alerts are blocked in browser settings.",r!=="granted");
-};
-
-/* ---------- theme ---------- */
-function applyTheme(t){document.documentElement.dataset.theme=t;localSet("theme",t);
-  $("#theme").innerHTML=t==="light"?ic("moon")+"Dark main area":ic("sun")+"Light main area"}
-applyTheme(localGet("theme")==="light"?"light":"dark");
-$("#theme").onclick=()=>applyTheme(document.documentElement.dataset.theme==="light"?"dark":"light");
-
 /* ---------- sidebar + top bar ---------- */
 const SCREENS=[["overview","Overview","grid"],["apps","Applications","case"],["discover","Discover jobs","search"],["run","Live run","play"],["profile","Profile & answers","doc"]];
 const NAMES={...Object.fromEntries(SCREENS.map(([k,l])=>[k,l])),help:"How it works"};
@@ -566,6 +562,7 @@ function renderSide(){
     if(k==="run"&&running())n=`<span class="n ${needs?"hot":""}">${needs?"needs you":"running"}</span>`;
     return `<button class="${S.screen===k?"on":""}" data-s="${k}">${ic(i)}<span>${l}</span>${n}</button>`}).join("");
   const sub=S.counts.submitted||0,rev=S.counts.reviewed||0;
+  const sc=$("#sideCard"),scHtml=HO.fill("side-card");sc.innerHTML=scHtml;sc.hidden=!scHtml;
   $("#cheer").innerHTML=`<h4>A little progress, every day.</h4><p>${sub?`${sub} submitted so far.`:"Your first application is one run away."}${rev?` ${rev} waiting on the review page for you.`:""} Nothing is sent without you.</p>`;
   const p=me(),open=$("#who").open;
   $("#who").innerHTML=`<summary>${p?`<span class="av" style="background:${colorOf(p.name)}">${esc(p.label[0])}</span>`:""}
@@ -582,6 +579,7 @@ function renderSide(){
   $("#acct").innerHTML=ic("user")+esc(label(p)||"Profile");
   $(".ibtn .dot")?.remove();if(needs)$("#notify").insertAdjacentHTML("beforeend",'<span class="dot"></span>');
   if(!needs)document.title="HandsOff";
+  HO.emit("side");
 }
 function go(s){S.screen=s;if(s==="profile"&&!S.profile)loadProfile().then(render);render();window.scrollTo(0,0)}
 document.addEventListener("click",e=>{
@@ -622,7 +620,7 @@ function rowMenu(r){
     ${S.approval?`<button data-approve="${esc(r.url)}" ${busy||SENT.includes(r.status)||r.status==="ineligible"||(r.status==="new"&&r.approved_at)?"disabled":""}>Approve ${ic("check","width:15px;height:15px")}</button>`:""}
     <button data-one="${esc(r.url)}" ${busy||applyBlocked(r)?"disabled":""}>Apply to this one ${ic("arrow","width:15px;height:15px")}</button>
     <button data-int="${esc(r.url)}" data-on="${isInt(r)?"":"1"}">${isInt(r)?"Not interviewing":"Mark interviewing"} ${ic("chat","width:15px;height:15px")}</button>
-    <button data-note="${esc(r.url)}">${(r.my_notes||"").trim()?"Edit note":"Add note"} ${ic("pen","width:15px;height:15px")}</button><hr>
+    <button data-note="${esc(r.url)}">${(r.my_notes||"").trim()?"Edit note":"Add note"} ${ic("pen","width:15px;height:15px")}</button>${HO.fill("row-menu",{row:r,busy})}<hr>
     <div class="s" style="padding:4px 10px">Set status${busy?" (after the run)":""}</div>
     ${Object.entries(stAll()).filter(([k])=>!(S.approval&&k==="new")).map(([k,l])=>`<button data-st="${esc(r.url)}" data-v="${k}" ${busy?"disabled":""} class="${view(r)===k?"cur":""}">${l}${view(r)===k?ic("check","width:15px;height:15px"):""}</button>`).join("")}
   </div></details>`;
@@ -633,14 +631,16 @@ const noteLine=r=>{const n=(r.my_notes||"").trim();if(!n)return"";const short=n.
   return `<button class="mynote" data-note="${esc(r.url)}" title="Edit note">${esc(short)}</button>`};
 /* T25: long trackers draw PAGE rows at a time, so the page stays fast with hundreds of jobs */
 const PAGE=150;
+/* slot row-lead: wrap the cell in a flex row only when a feature adds something in front */
+const lead=(r,full,main)=>{const h=HO.fill("row-lead",{row:r,full});return h?`<div class="rowlead">${h}<div class="rowmain">${main}</div></div>`:main};
 function table(all,{full,select}){
   if(!all.length)return `<div class="empty">${S.rows.length?"No jobs match.":"No jobs yet. Press Find jobs."}</div>`;
   const cap=full?(S.limit||PAGE):all.length,list=all.slice(0,cap),more=all.length-list.length;
   return `<div class="tablebox"><table><thead><tr>${select?`<th style="width:36px"><input type="checkbox" id="all" aria-label="Select all shown"></th>`:""}
    <th>Role / firm</th>${full?"<th>Desk</th>":""}<th>Status</th>${full?"<th>Posted</th>":""}<th>Found</th>${full?"<th>Run notes</th>":""}<th style="width:40px"></th></tr></thead><tbody>
   ${list.map(r=>`<tr>${select?`<td><input type="checkbox" data-u="${esc(r.url)}" ${S.selected.has(r.url)?"checked":""} ${SENT.includes(r.status)?"disabled":""} aria-label="Select ${esc(r.firm)}"></td>`:""}
-   <td><div class="t">${isLink(r.url)?`<a href="${esc(r.url)}" target="_blank" rel="noopener">${esc(r.title||"(no title)")}</a>`:esc(r.title||"(no title)")}</div><div class="s">${esc([r.firm,r.location].filter(Boolean).join(" · "))}</div>${whyLine(r)}${noteLine(r)}</td>
-   ${full?`<td class="desk">${esc(r.desk)}</td>`:""}<td>${pill(view(r))}${isInt(r)?`<span class="pill p-int">Interviewing</span>`:""}</td>${full?`<td class="date">${esc(fmtDate(r.posted))}</td>`:""}<td class="date">${esc(fmtDate(r.found))}</td>
+   <td>${lead(r,full,`<div class="t">${isLink(r.url)?`<a href="${esc(r.url)}" target="_blank" rel="noopener">${esc(r.title||"(no title)")}</a>`:esc(r.title||"(no title)")}</div><div class="s">${esc([r.firm,r.location].filter(Boolean).join(" · "))}</div>${whyLine(r)}${noteLine(r)}`)}</td>
+   ${full?`<td class="desk">${esc(r.desk)}</td>`:""}<td>${pill(view(r))}${isInt(r)?`<span class="pill p-int">Interviewing</span>`:""}${HO.fill("row-badges",{row:r,full})}</td>${full?`<td class="date">${esc(fmtDate(r.posted))}</td>`:""}<td class="date">${esc(fmtDate(r.found))}</td>
    ${full?`<td class="s notes">${esc(r.notes)}</td>`:""}<td>${rowMenu(r)}</td></tr>`).join("")}
   </tbody></table></div>${more>0?`<div class="empty"><button class="btn" id="moreRows">Show ${Math.min(more,PAGE)} more (${more} not shown)</button></div>`:""}`;
 }
@@ -770,13 +770,14 @@ function appliedCard(R){
     ${total?`<p class="applied-empty">Includes jobs marked submitted, probably submitted, check if sent, or interviewing.</p>`:`<p class="applied-empty">Jobs you mark as sent will show up here.</p>`}
   </section>`;
 }
+const slotBlock=(name,cls)=>{const h=HO.fill(name);return h?`<div class="${cls}">${h}</div>`:""};
 function vOverview(){
   const R=S.rows,week=R.filter(r=>daysAgo(r.found)<=7).length,attn=cnt("attn");
   const stat=(f,cls,k,ico,n,d)=>`<button class="stat ${cls}" data-s="apps" data-f="${f}"><span class="k">${k}${ic(ico)}</span><span class="v"><span class="n">${n}</span><span class="d">${d}</span></span></button>`;
   const list=sortRows(R.filter(r=>inTab(r,S.filter)));
   const first=(label(me())||"").split(" ")[0];
   return `<div class="hero"><div><h1 id="headline" aria-live="polite">${esc(headline())}</h1>
-    <p class="sub">A little more clarity. A little closer to Summer 2027.</p></div><div class="row">${actionBtns()}</div></div>
+    <p class="sub">A little more clarity. A little closer to Summer 2027.</p></div><div class="row">${actionBtns()}${HO.fill("overview-actions")}</div></div>
   <div class="stats">
    ${stat("all","","In the tracker","case",R.length,week?`+${week} this week`:"jobs found so far")}
    ${stat("new","","To apply","arrow",cnt("new"),cnt("new")?"Keep the momentum":"Find more jobs")}
@@ -785,8 +786,9 @@ function vOverview(){
    ${stat("interviewing","good","Interviewing","chat",cnt("interviewing"),cnt("interviewing")?"You've got this":"Flag one from ⋯")}
    ${stat("attn","bad","Needs a hand","x",attn,attn?"By hand or retry":"All clear")}
   </div>
+  ${slotBlock("overview-after-stats","after-stats")}
   <div class="ov">
-   <div class="side-col">${appliedCard(R)}${upNext()}${fits()}</div>
+   <div class="side-col">${appliedCard(R)}${upNext()}${HO.fill("overview-side")}${fits()}</div>
    <div class="panel apps">
     <div class="head"><div><h2>Your applications</h2><p class="sub">Every job in the tracker, in one place.</p></div>${sortSel()}</div>
     ${tabsBar()}
@@ -841,10 +843,10 @@ function runBanner(){return running()?`<div class="needs done"><div class="what"
 function vApps(){
   const list=filtered();
   return `<div class="hero"><div><h1>Applications.</h1><p class="sub">Every row in ${esc(label(me()))}'s tracker. Tick jobs and press Apply: Chrome opens on this computer, fills each form, and stops on the review page.</p></div>
-   <div class="row"><button class="btn" id="importBtn" ${running()?"disabled title=\"After the run\"":""}>${ic("doc")}Import my sheet</button>${(S.approval?queued("retry_later"):S.counts.retry_later)?`<button class="btn" id="retry" ${running()?"disabled":""}>Retry ${S.approval?queued("retry_later"):S.counts.retry_later} later</button>`:""}${reviewBar()}${selBar()}</div></div>
+   <div class="row"><button class="btn" id="importBtn" ${running()?"disabled title=\"After the run\"":""}>${ic("doc")}Import my sheet</button>${(S.approval?queued("retry_later"):S.counts.retry_later)?`<button class="btn" id="retry" ${running()?"disabled":""}>Retry ${S.approval?queued("retry_later"):S.counts.retry_later} later</button>`:""}${reviewBar()}${HO.fill("apps-actions")}${selBar()}</div></div>
   ${runBanner()}
   <div class="panel apps"><div class="head"><div><h2>All jobs</h2><p class="sub">${S.q?`Matching “${esc(S.q)}”. `:""}Use the ⋯ menu to change a status or apply to one job.</p></div>${sortSel()}</div>
-   ${tabsBar()}${table(list,{full:true,select:true})}
+   ${HO.fill("apps-above-table")}${tabsBar()}${table(list,{full:true,select:true})}
    ${list.length?`<div class="tfoot"><span class="s">Showing ${list.length} of ${S.rows.length} jobs</span></div>`:""}</div>`;
 }
 
@@ -966,7 +968,7 @@ function vHelp(){
    ${card("One run per person","Each person has their own Chrome profile, so one run at a time each. Switch people at the bottom of the sidebar. Two people can run side by side.")}
    ${card("Stays on this computer","The server only answers this computer. Passwords stay in secrets.env and are never sent to the page.")}
   </div>
-  <div class="panel"><h3>Start it</h3><p class="sub">In Terminal: <span class="kbd">cd ~/Desktop/autoapply && source venv/bin/activate && python web.py</span>. Keep that window open while you use the app.</p></div>`;
+  <div class="panel"><h3>Start it</h3><p class="sub">In Terminal: <span class="kbd">cd ~/Desktop/autoapply && source venv/bin/activate && python web.py</span>. Keep that window open while you use the app.</p></div>${HO.fill("help")}`;
 }
 
 /* ---------- overview headline: a new line every 10 seconds ---------- */
@@ -1003,7 +1005,20 @@ function render(){
   $("#view").innerHTML=(S.trackerError?`<div class="needs" id="trackerError" role="alert"><div class="what"><h2>This tracker can't be opened.</h2><p>${esc(S.trackerError)}</p></div></div>`:"")+V[0]();
   V[1]();bindActions();
   if(same)view.querySelectorAll(".stat .n").forEach((e,i)=>{if(old[i]!==undefined&&old[i]!==e.textContent)e.classList.add("bump")});  // a count changed
+  HO.emit("render",S.screen);
 }
+/* ---------- settings dialog: features add fieldsets through the "settings" slot ---------- */
+function openSettings(){
+  $("#settingsBody").innerHTML=HO.fill("settings")||'<p class="s">Nothing to set yet.</p>';
+  $("#settingsDlg").showModal();HO.emit("settings-open");
+}
+$("#settings").onclick=openSettings;
+$("#setClose").onclick=()=>$("#settingsDlg").close();
+$("#setSave").onclick=()=>{$("#settingsDlg").close();HO.emit("settings-save")};
+/* sent dates from /api/history, cached until the tracker or the person changes */
+HO.history=()=>HO._h||(HO._h=api("/api/history").catch(e=>{HO._h=null;throw e}));
+HO.on("tracker",()=>{HO._h=null});HO.on("person",()=>{HO._h=null});
+
 /* ---------- updates: start-up note, and "a new version is ready" while it's open ---------- */
 S.upd={note:null,available:false};
 async function loadUpdate(){try{S.upd=await api("/api/update")}catch(e){return}renderUpdate()}

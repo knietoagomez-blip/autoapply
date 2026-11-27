@@ -1072,6 +1072,33 @@ def handle_code_page(page, profile):
     page.wait_for_timeout(4000)
 
 
+LINK_PAGE = re.compile(r"(check|verify|confirm) your (email|inbox|e-mail)|we('ve| have)? (just )?(sent|emailed) (you )?(a|an) "
+                       r"(verification|confirmation|activation|validation|sign.?in|magic) (link|email|e-mail)|"
+                       r"click (on )?the link (in|we sent)|(activate|verify|confirm) your account", re.I)
+
+
+def is_link_page(page):
+    """T13: the site emailed a verification LINK (not a code) and waits for it."""
+    try:
+        return bool(LINK_PAGE.search(page.inner_text("body")[:5000])) and not is_code_page(page) and real_fields(page) <= 1
+    except Exception:
+        return False
+
+
+def handle_link_page(real, profile):
+    """Opens the newest verification link from the inbox in this tab. Falls back to asking the person."""
+    import time
+    from codes import fetch_link
+    link = fetch_link(time.time() - 240, profile.get("email"))
+    if not link:
+        pause(real, "Open the verification link from your email IN THIS BROWSER (paste it in this tab), "
+                    "then press Enter here.")
+        return
+    print("  opening the verification link from the email")
+    real.goto(link, wait_until="domcontentloaded", timeout=45000)
+    real.wait_for_timeout(4000)
+
+
 CAPTCHA_JS = r"""() => [...document.querySelectorAll('iframe')].some(f =>
    /hcaptcha\.com.*challenge|recaptcha\/(api2|enterprise)\/bframe|challenges\.cloudflare\.com/i.test(f.src || '')
    && f.getBoundingClientRect().height > 100 && getComputedStyle(f).visibility !== 'hidden')"""
@@ -1254,6 +1281,10 @@ def apply_generic(page, profile, auto_submit=False):
             page.wait_for_timeout(3000)
         if is_code_page(page):
             handle_code_page(page, profile)
+            continue
+        if "email_link" not in done and is_link_page(page):
+            done.add("email_link")  # once per application, so a page that keeps saying it can't loop
+            handle_link_page(real, profile)
             continue
         fill_all(page, profile, rules, done)
         page.wait_for_timeout(1500)

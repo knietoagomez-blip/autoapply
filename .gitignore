@@ -36,3 +36,4 @@ profiles/
 
 # developers: keep this copy on its test branch (updater.py)
 .stay-on-branch
+logo-cache/

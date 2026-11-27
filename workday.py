@@ -9,6 +9,7 @@ from urllib.parse import urlparse
 from playwright.sync_api import TimeoutError as PWTimeout
 
 import answers
+import manual_submit
 import paths
 import profile_fields
 
@@ -28,7 +29,8 @@ def A(aid):
 
 
 def ask_human(msg):
-    input(f"\n>>> {msg}\n    Press Enter here when done... ")
+    reply = input(f"\n>>> {msg}\n    Press Enter here when done... ")
+    manual_submit.after_pause(reply)  # submitted by hand during the pause? raises, and apply.py records it
 
 
 def visible(page, sel, timeout=500):

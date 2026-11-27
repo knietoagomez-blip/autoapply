@@ -12,6 +12,7 @@ import assessments
 import dates
 import experience
 import file_limits
+import greenhouse_upload
 from workday import ask_human, answer_for, fill_radios, best_option, signature as step_heading
 from workday import SOURCE_QUESTION, best_sources, word_re
 import workday
@@ -553,6 +554,9 @@ def pick_option(opts, ans):
                     print(f"  {ans} isn't listed, picked her next choice: {alt}")
                     break
         return None if k is None else usable[k][0]
+    for value, text in usable:  # "2024" is an option itself (a year list), not a number to place in a range
+        if norm(text) == norm(ans):
+            return value
     for value, text in usable:
         nums = [float(x) for x in re.findall(r"\d+\.\d+|\d+", text)]
         if len(nums) == 2 and nums[0] <= num <= nums[1]:
@@ -683,9 +687,12 @@ FILE_KIND_JS = """el => {
     const hits = [t.includes('transcript') && 'transcript', t.includes('cover letter') && 'cover',
                   (t.includes('resum') || /\bcv\b/.test(t)) && 'resume'].filter(Boolean);
     if (hits.length === 1) {
-      // widen to this upload's own section (stop before it would include another upload box)
+      // widen to this upload's own section: stop before it would include another upload box, or the rest of
+      // the form (Greenhouse's "Autofill my application" button sits outside a form with only one upload box)
+      const other = 'input:not([type=file]):not([type=hidden]):not([type=submit]):not([type=button]), select, textarea';
       let m = n;
-      while (m.parentElement && m.parentElement.querySelectorAll('input[type=file]').length === 1) m = m.parentElement;
+      while (m.parentElement && m.parentElement.querySelectorAll('input[type=file]').length === 1
+             && !m.parentElement.querySelector(other)) m = m.parentElement;
       if (/import (your )?profile|import profile|autofill/i.test(m.innerText || '')) return 'import';
       return n.getClientRects().length ? hits[0] : 'hidden';
     }
@@ -706,9 +713,13 @@ FILE_NEAR_JS = """el => {
 
 def upload_files(page, profile, done):
     """Uploads each kind of file at most once per application (re-uploading a resume makes some sites wipe answers)."""
-    for inp in page.locator('input[type="file"]').all():
+    # handles, not .all(): Greenhouse removes a file input once its upload lands, which would shift the others
+    for inp in page.locator('input[type="file"]').element_handles():
         try:
             kind = inp.evaluate(FILE_KIND_JS)
+            if kind == "import" and "import-noted" not in done:
+                done.add("import-noted")
+                print("  left an 'import / autofill from file' upload box alone")
             if kind not in KIND_PATH or kind in done:
                 continue
             allowed, max_bytes = file_limits.limits(inp.evaluate(FILE_NEAR_JS), inp.get_attribute("accept"))
@@ -720,8 +731,16 @@ def upload_files(page, profile, done):
                 continue
             if not path:
                 continue
-            inp.set_input_files(path)
             done.add(kind)
+            widget = greenhouse_upload.widget_of(inp)
+            if widget:  # T44: only the form taking the file counts; fill_all pauses if it didn't
+                done.add("gh:" + widget)
+                if greenhouse_upload.send(page, inp, widget, path):
+                    print(f"  uploaded {Path(path).name} ({kind}), the form has it")
+                else:
+                    print(f"  {kind} did NOT register: {Path(path).name}")
+                continue
+            inp.set_input_files(path)
             print(f"  uploaded {Path(path).name} ({kind})")
             page.wait_for_timeout(7000)  # sites parse the file / prefill
         except Exception:
@@ -1058,7 +1077,12 @@ def fill_all(page, profile, rules, done):
     answers.ask_held(page, pause, lambda: (page.url, step_heading(page)))
     essays.ask_held(page, pause, lambda: (page.url, step_heading(page)))  # only with essays: in profile.yaml
     file_limits.ask_held(page, pause, lambda: (page.url, step_heading(page)))  # an upload box none of her files fit
+    greenhouse_upload.ask(page, pause, uploads_sent(done))  # T44: a Greenhouse upload the form doesn't have
     clear_markers(page)
+
+
+def uploads_sent(done):
+    return {d[3:] for d in done if d.startswith("gh:")}
 
 
 # Working markers set by dates.py, experience.py and richtext.py. Removed after each fill_all so the page
@@ -1272,6 +1296,7 @@ def apply_generic(page, profile, auto_submit=False):
     answers.reset()
     essays.reset()
     file_limits.reset()
+    greenhouse_upload.reset()
     rules = rules_for(profile)
     if not profile.get("full_name"):
         profile["full_name"] = f"{profile.get('first_name', '')} {profile.get('last_name', '')}".strip()
@@ -1343,7 +1368,8 @@ def apply_generic(page, profile, auto_submit=False):
             submit = find_button(page, APPLY_BTN)  # e.g. SuccessFactors: the final button just says "Apply"
         if submit and not nxt:
             if not auto_submit:
-                pause(page, "Review page. Check everything, then click Submit in the browser yourself.")
+                pause(page, greenhouse_upload.warning(page, uploads_sent(done))
+                      + "Review page. Check everything, then click Submit in the browser yourself.")
                 return assessments.submitted_note(page_text(page)) if page_outcome(page) == "confirmed" else "reviewed"
             safe_click(page, submit)
             page.wait_for_timeout(5000)

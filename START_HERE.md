@@ -69,6 +69,7 @@ The root `secrets.env` only holds shared keys (APIFY_TOKEN, FIRECRAWL_API_KEY). 
 - It stops at every **review page**. Check the page and decide whether to click Submit yourself, then press **Enter** in Terminal to move on.
 - If it says it **couldn't fill something**, fill it in the browser and **don't click Next**. Press Enter and it continues.
 - **CAPTCHAs** are always yours to do.
+- **If you submit one yourself during any pause**, press Enter (or Continue) as usual: if a confirmation page is open in any tab, the job is marked **submitted** and the run goes on. If it isn't noticed, press **I submitted it** on the web app's pause card instead (in Terminal: type `submitted` and press Enter).
 - Email codes are read from Gmail automatically.
 
 ---
@@ -174,7 +175,7 @@ Open it with `open tracker.csv`. Every job is one row, and the **status** column
 | new | Not tried yet. `apply.py` picks these up |
 | reviewed | Got to the review page. She decides whether to submit |
 | submitted? | Workday: the review page was gone after the pause, so she probably clicked Submit. Check the firm's site |
-| submitted | Submitted (only with --auto-submit) |
+| submitted | Submitted: with --auto-submit, or by you during a pause (the notes column says so) |
 | check | Workday: clicked Submit but saw no confirmation (only with --auto-submit). Check the firm's site |
 | manual | LinkedIn Easy Apply. Do it by hand |
 | retry_later | Site blocked it for now (e.g. too many code attempts). Run with --retry later |

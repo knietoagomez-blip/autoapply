@@ -1,0 +1,85 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Mock: Greenhouse job board resume upload</title>
+<!-- Markup copied from the real job-boards.greenhouse.io page (class names, nesting, the Autofill button
+     outside the form). The script imitates Greenhouse's upload component as read from its public code:
+     the file counts only once the form's own state (window.formState) holds it.
+     ?live=ms     the page's scripts start this late (a file chosen earlier is never heard about)
+     ?ready=ms    upload settings arrive this late (a file chosen earlier shows a script error)
+     ?storage=403 storage refuses the file (the progress bar never finishes)
+     ?cover=1     add a second upload box (cover letter) -->
+<style>.visually-hidden{position:absolute;clip:rect(1px,1px,1px,1px);width:1px;height:1px;overflow:hidden}</style>
+<div class="application--container">
+  <div class="job__description"><p>Send us your resume. Example Trading is hiring interns.</p></div>
+  <div class="application--header">
+    <h2 class="section-header">Apply for this job</h2>
+    <div class="application--header--buttons"><div class="application--header--autofill-with-greenhouse"><div class="autofill_button">
+      <button type="button" class="btn btn--pill" aria-disabled="false">Autofill my application</button></div></div></div>
+  </div>
+  <form id="application-form" onsubmit="return false">
+    <div class="field-wrapper"><label for="first_name">First Name*</label><input id="first_name" type="text"></div>
+    <div class="field-wrapper"><div id="slot-resume"></div></div>
+    <div class="field-wrapper"><div id="slot-cover_letter"></div></div>
+    <div class="education--container"><label for="start-year--0">Start date year</label><input id="start-year--0" type="number"></div>
+    <button type="button" id="check">Submit application</button>
+  </form>
+</div>
+<script>
+const q = new URLSearchParams(location.search);
+const LIVE = +q.get('live') || 0, READY = +q.get('ready') || 0, STORAGE = +q.get('storage') || 201;
+const born = Date.now();
+window.formState = {resume: null, cover_letter: null};
+window.attempts = 0;
+let required = false;  // the form's required check ran
+
+function widget(id, title, isRequired) {
+  const slot = document.getElementById('slot-' + id);
+  const view = {busy: false, name: '', error: ''};
+  function draw() {
+    const missing = required && isRequired && !window.formState[id];
+    const message = [missing ? title + ' is required.' : '', view.error].join(' ').trim();
+    slot.innerHTML = `<div role="group" aria-labelledby="upload-label-${id}" aria-required="${isRequired}" class="file-upload" data-allow-s3="false">
+      <div id="upload-label-${id}" class="label upload-label">${title}${isRequired ? '<span class="required">*</span>' : ''}</div>
+      <div class="file-upload__wrapper">` +
+      (!view.busy && !view.name ? `<div class="button-container">
+        <div class="secondary-button"><div><button type="button" class="btn btn--pill">Attach</button><label class="visually-hidden" for="${id}">Attach</label><input id="${id}" class="visually-hidden" type="file" accept=".pdf,.doc,.docx,.txt,.rtf"></div></div>
+        <div class="secondary-button"><button type="button" class="btn btn--pill">Dropbox</button></div>
+        <div class="secondary-button"><div><button type="button" class="btn btn--pill">Enter manually</button></div></div>
+        <p class="file-upload__filetypes">Accepted file types: pdf, doc, docx, txt, rtf</p></div>` : '') +
+      (!view.busy && view.name ? `<div class="file-upload__filename"><p class="body">${view.name}</p><button type="button" aria-label="Remove file">x</button></div>` : '') +
+      (view.busy ? `<div role="progressbar" class="file-upload__progressbar"><span></span></div>` : '') +
+      `</div>` + (message ? `<p id="${id}-error" class="helper-text helper-text--error">${message}</p>` : '') + `</div>`;
+    const input = slot.querySelector('input[type=file]');
+    if (input) setTimeout(() => input.addEventListener('change', choose), Math.max(0, LIVE - (Date.now() - born)));
+  }
+  function choose(e) {
+    view.busy = true;                       // like the real one: busy BEFORE looking whether a file was chosen
+    const file = e.target.files[0];
+    if (!file) { draw(); return; }
+    window.attempts++;
+    if (Date.now() - born < READY) {        // upload settings not here yet
+      view.busy = false; view.error = "Cannot read properties of undefined (reading 'uploadFile')";
+      window.formState[id] = null;
+      const keep = e.target;                // the real page keeps this input (and the file in it)
+      let p = slot.querySelector('.helper-text--error');
+      if (!p) { p = document.createElement('p'); p.id = id + '-error'; p.className = 'helper-text helper-text--error'; keep.closest('.file-upload').appendChild(p); }
+      p.textContent = view.error;
+      return;
+    }
+    draw();
+    setTimeout(() => {
+      if (STORAGE >= 300) return;           // the real uploader's promise never settles
+      view.busy = false; view.name = file.name;
+      window.formState[id] = {name: file.name, url: 'https://storage.invalid/' + file.name};
+      draw();
+    }, 600);
+  }
+  draw();
+  return draw;
+}
+
+const redraw = [widget('resume', 'Resume/CV', true)];
+if (q.get('cover')) redraw.push(widget('cover_letter', 'Cover Letter', false));
+document.getElementById('check').addEventListener('click', () => { required = true; redraw.forEach(f => f()); });
+window.loseResume = () => { window.formState.resume = null; required = true; redraw[0](); };  // form state lost, name still shown
+</script>

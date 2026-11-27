@@ -726,6 +726,8 @@ function bindActions(){
   document.querySelectorAll("[data-mark]").forEach(b=>b.onclick=()=>changeMany("/api/mark",{urls:picked().map(r=>r.url),status:b.dataset.mark}));
   $("#cont")&&($("#cont").onclick=post("/api/continue"));
   $("#skip")&&($("#skip").onclick=post("/api/skip"));
+  $("#sentIt")&&($("#sentIt").onclick=()=>{const job=S.run&&S.run.pause&&S.run.pause.job;
+    if(confirm(`Did you submit ${job?`"${jobName(job)}"`:"this application"} yourself?\n\nOK marks it submitted, so no run applies to it again, and moves on.`))post("/api/submitted")()});
   $("#stop")&&($("#stop").onclick=post("/api/stop"));
 }
 const post=p=>async()=>{try{await api(p,{})}catch(e){toast(e.message,true)}};
@@ -768,7 +770,8 @@ function upNext(){
   if(running()&&R.pause){const k=KIND[R.pause.kind]||KIND.other;
     return `<div class="panel upnext"><div class="row1"><span class="eyebrow">Needs you</span><span class="chip hot">now</span></div>
      <h2>${esc(k.title)}.</h2>${R.job?`<div class="job">${esc(jobName(R.job))}</div>`:""}<p class="sub" style="margin-top:8px">${k.tip}</p>
-     ${R.pause.kind==="linkedin"?`<button class="bar" id="skip">Skip this job ${ic("arrow")}</button>`:`<button class="bar hot" id="cont">${esc(k.btn)} ${ic("arrow")}</button>`}
+     ${R.pause.kind==="linkedin"?`<button class="bar" id="skip">Skip this job ${ic("arrow")}</button>`:`<button class="bar hot" id="cont">${esc(k.btn)} ${ic("arrow")}</button>
+     <button class="bar" id="sentIt" style="margin-top:10px">I submitted it ${ic("check")}</button>`}
      <button class="bar" data-s="run" style="margin-top:10px">Open live run ${ic("arrow")}</button></div>`}
   if(running())return `<div class="panel upnext"><div class="row1"><span class="eyebrow">Running</span><span class="chip">${R.kind==="find"?"search":R.results.length+" done"}</span></div>
      <h2>${R.kind==="find"?"Finding jobs.":"Applying now."}</h2><div class="job">${R.kind==="find"?"Searching LinkedIn and firm career pages":esc(R.job?jobName(R.job):"Starting Chrome…")}</div>
@@ -851,7 +854,7 @@ function vRun(){
   let card="";
   if(R.done)card=`<div class="needs done"><div class="what"><h2>${R.kind==="find"?"Search finished.":"Run finished."}</h2><p>${R.kind==="find"?"New jobs are on Discover jobs.":`${R.results.length} job(s) handled. Nothing was submitted by the app.`}${R.code?` The script exited with code ${R.code}; see the log.`:""}</p></div><button class="btn" data-s="${R.kind==="find"?"discover":"apps"}">${R.kind==="find"?"See new jobs":"Back to applications"}</button></div>`;
   else if(k)card=`<div class="needs"><div class="what"><h2>Needs you: ${k.title}.</h2><p>${k.tip}</p><pre>${esc(R.pause.msg)}</pre></div>
-    <div class="row">${R.pause.kind==="linkedin"?`<button class="btn" id="skip">Skip this job</button>`:`<button class="btn" id="fields">What's empty?</button><button class="btn primary" id="cont">${k.btn}</button>`}</div></div>`;
+    <div class="row">${R.pause.kind==="linkedin"?`<button class="btn" id="skip">Skip this job</button>`:`<button class="btn" id="fields">What's empty?</button><button class="btn" id="sentIt" title="Only after you pressed Submit yourself">I submitted it</button><button class="btn primary" id="cont">${k.btn}</button>`}</div></div>`;
   return `<div class="hero"><div><h1>${R.kind==="find"?"Finding jobs":"Applying"} for ${esc(label(me()))}.</h1><p class="sub">${R.done?"Finished.":"Chrome is working on this computer. This page follows along and asks for you when it has to stop."}</p></div>
    <button class="btn" id="stop" ${R.done?"disabled":""}>Stop run</button></div>
   ${card}<div id="dbg"></div>

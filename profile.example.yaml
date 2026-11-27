@@ -61,6 +61,20 @@ relocate: "Yes"
 transcript_path: ""             # e.g. "transcript.pdf" (put the file in this folder)
 cover_letter_path: ""
 
+# ---- Optional extras: leave blank and they're skipped. Write dropdown answers the way forms spell them ----
+middle_name: ""
+pronouns: ""                    # e.g. "She/Her"
+class_year: ""                  # year in school, e.g. "Junior"
+minor: ""
+honors: ""                      # e.g. "Dean's List (4 semesters)"
+coursework: ""                  # e.g. "Corporate Finance, Financial Accounting, Econometrics"
+sat_score: ""                   # only if you want it shared, e.g. "1480"
+act_score: ""
+skills: ""                      # e.g. "Excel, Python, Bloomberg"
+locations_ranked: []            # e.g. ["New York, NY", "Jersey City, NJ"]; dropdowns pick the first
+available_from: ""              # internship start date, e.g. "06/01/2027"
+citizenship_status: ""          # e.g. "U.S. Citizen"
+
 # Free-text boxes (first match wins)
 text_answers:
   - match: "relocation preferences"

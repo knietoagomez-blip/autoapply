@@ -5,8 +5,15 @@ from pathlib import Path
 import paths
 
 import answers
-from workday import ask_human, answer_for, rules_for, fill_radios, best_option, signature as step_heading
+import profile_fields
+from workday import ask_human, answer_for, fill_radios, best_option, signature as step_heading
 from workday import SOURCE_QUESTION, best_sources, word_re
+import workday
+
+
+def rules_for(profile):
+    """workday.rules_for plus the optional profile fields (profile_fields.py), which go last."""
+    return profile_fields.add_rules(workday.rules_for(profile), profile)
 
 LABEL_JS = """el => {
   const t = x => (x || '').trim();
@@ -112,7 +119,7 @@ def profile_field(label, profile):
         value = full_address(profile) if key == "_full_address" else profile.get(key)
         if value:
             return str(value), key
-    return None, None
+    return profile_fields.text_field(label, profile)  # middle name, pronouns, minor, skills...
 
 
 # ---------- React-style dropdowns (Greenhouse job-boards, many others): an <input role=combobox> inside a
@@ -403,7 +410,7 @@ def fill_textareas(page, profile):
                 ans = profile.get("work_history") or "Please see attached resume."
             if not ans:
                 value, key = profile_field(label, profile)
-                if key in ("school", "major", "full_name"):
+                if key in ("school", "major", "full_name", "honors", "coursework", "skills", "locations_ranked"):
                     ans = value
             if ans:
                 el.fill(ans)

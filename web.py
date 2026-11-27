@@ -632,6 +632,19 @@ class Handler(BaseHTTPRequestHandler):
         return self._send(404, {"error": "not found"})
 
 
+def setup_problems():
+    """T25: plain-English reasons the runs would fail, checked before the server starts."""
+    out = []
+    if sys.prefix == getattr(sys, "base_prefix", sys.prefix) and not os.environ.get("VIRTUAL_ENV"):
+        out.append("You're not in the project's venv. Run:  source venv/bin/activate  (Windows: venv\\Scripts\\activate)")
+    for mod, fix in (("yaml", "pip install -r requirements.txt"), ("playwright", "pip install -r requirements.txt")):
+        try:
+            __import__(mod)
+        except ImportError:
+            out.append(f"Python package '{mod}' is missing. Run:  {fix}")
+    return out
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--port", type=int, default=8765)
@@ -641,6 +654,8 @@ def main():
     srv.daemon_threads = True
     url = f"http://127.0.0.1:{a.port}/"
     print(f"AutoApply is running at {url}  (Ctrl+C to stop)")
+    for msg in setup_problems():
+        print("  WARNING:", msg)
     if not people():
         print("No profiles yet. Create one first: python new_profile.py NAME")
     if not a.no_open:

@@ -393,11 +393,24 @@ function connect(){
   if(S.es){S.es.close();S.es=null}
   S.run=null;S.log=[];
   const p=me();if(!p||!p.run)return;
-  S.run={...p.run,pause:null};
-  S.es=new EventSource(`/api/events?token=${TOKEN}&person=${encodeURIComponent(S.person)}&since=0`);
-  S.es.onmessage=ev=>onEvent(JSON.parse(ev.data));
-  S.es.addEventListener("none",()=>{S.es.close();S.es=null});
+  S.run={...p.run,pause:null};S.seen=0;S.retry=0;
+  openStream();
 }
+/* T25: the live log picks up where it left off after a dropped connection or laptop sleep (since = events already seen) */
+function openStream(){
+  if(S.es)return;
+  const es=new EventSource(`/api/events?token=${TOKEN}&person=${encodeURIComponent(S.person)}&since=${S.seen||0}`);
+  S.es=es;
+  es.onmessage=ev=>{S.seen=(S.seen||0)+1;S.retry=0;onEvent(JSON.parse(ev.data))};
+  es.addEventListener("none",()=>{es.close();if(S.es===es)S.es=null});
+  es.onerror=()=>{
+    es.close();if(S.es!==es)return;S.es=null;
+    if(!S.run||S.run.done)return;
+    const wait=Math.min(30000,2000*2**Math.min(S.retry||0,4));S.retry=(S.retry||0)+1;
+    setTimeout(()=>{if(!S.es&&S.run&&!S.run.done)openStream()},wait);
+  };
+}
+document.addEventListener("visibilitychange",()=>{if(!document.hidden&&!S.es&&S.run&&!S.run.done){S.retry=0;openStream()}});
 function onEvent(e){
   const R=S.run;if(!R)return;
   if(e.type==="start"){R.done=false;R.results=[];R.job=null;S.log=[]}

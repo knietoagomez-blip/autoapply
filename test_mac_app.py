@@ -1,0 +1,84 @@
+"""Mac launcher (AutoApply.app): install script builds the bundle, launcher starts or reopens the web app."""
+import os
+import plistlib
+import socket
+import subprocess
+import tempfile
+import unittest
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+
+
+def fake_bin(d):
+    """An `open` that logs its arguments instead of opening anything."""
+    log = Path(d) / "open.log"
+    stub = Path(d) / "open"
+    stub.write_text(f'#!/bin/bash\necho "$@" >> "{log}"\n')
+    stub.chmod(0o755)
+    return log
+
+
+class MacApp(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.dest = Path(self.tmp.name) / "Apps"
+        self.bin = Path(self.tmp.name) / "bin"
+        self.bin.mkdir()
+        self.log = fake_bin(self.bin)
+        self.env = dict(os.environ, PATH=f"{self.bin}:{os.environ['PATH']}")
+        r = subprocess.run(["bash", str(HERE / "install_mac_app.command"), "--dest", str(self.dest), "--no-reveal"],
+                           capture_output=True, text=True, env=self.env)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.app = self.dest / "AutoApply.app"
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def launch(self, port):
+        exe = self.app / "Contents" / "MacOS" / "AutoApply"
+        return subprocess.run([str(exe)], capture_output=True, text=True, timeout=20,
+                              env=dict(self.env, AUTOAPPLY_PORT=str(port)))
+
+    def test_bundle_layout(self):
+        info = plistlib.loads((self.app / "Contents" / "Info.plist").read_bytes())
+        self.assertEqual(info["CFBundleExecutable"], "AutoApply")
+        self.assertEqual(info["CFBundlePackageType"], "APPL")
+        self.assertEqual(info["CFBundleIconFile"], "AutoApply")
+        self.assertTrue((self.app / "Contents" / "Resources" / "AutoApply.icns").read_bytes().startswith(b"icns"))
+        self.assertTrue(os.access(self.app / "Contents" / "MacOS" / "AutoApply", os.X_OK))
+        self.assertEqual((self.app / "Contents" / "Resources" / "repo_path").read_text().strip(), str(HERE))
+
+    def test_starts_web_app_in_terminal(self):
+        with socket.socket() as s:
+            s.bind(("127.0.0.1", 0))
+            port = s.getsockname()[1]  # closed again: nothing listens there
+        r = self.launch(port)
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertEqual(self.log.read_text().strip(), f"-a Terminal {HERE / 'start.command'}")
+
+    def test_already_running_just_opens_page(self):
+        with socket.socket() as s:
+            s.bind(("127.0.0.1", 0))
+            s.listen(1)
+            port = s.getsockname()[1]
+            r = self.launch(port)
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertEqual(self.log.read_text().strip(), f"http://127.0.0.1:{port}/")
+
+    def test_moved_folder_is_reported(self):
+        (self.app / "Contents" / "Resources" / "repo_path").write_text("/nowhere/autoapply\n")
+        r = self.launch(1)
+        self.assertEqual(r.returncode, 1)
+        self.assertIn("install_mac_app.command again", r.stdout)
+        self.assertFalse(self.log.exists())
+
+    def test_reinstall_replaces_old_app(self):
+        (self.app / "Contents" / "stale").write_text("x")
+        subprocess.run(["bash", str(HERE / "install_mac_app.command"), "--dest", str(self.dest), "--no-reveal"],
+                       check=True, capture_output=True, env=self.env)
+        self.assertFalse((self.app / "Contents" / "stale").exists())
+
+
+if __name__ == "__main__":
+    unittest.main()

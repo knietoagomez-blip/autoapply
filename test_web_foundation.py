@@ -43,12 +43,12 @@ class AppFileTests(Base):
                   "/app/THEME.js", "/app/.env", "/app/theme.js/x"):
             self.assertIn(get(web, p)[0], (403, 404), p)
 
-    def test_route_table_needs_token_and_stubs_say_not_available(self):
+    def test_route_table_needs_token_and_unbuilt_routes_say_not_available(self):
         web = self.web(self.box([row("A", "new")]))
         self.assertEqual(get(web, "/api/history?person=tester")[0], 403)  # no token
-        code, j = web.call("/api/bulk", {"urls": [], "action": "skip"})
+        self.assertEqual(web.call("/api/bulk", {"urls": [], "action": "skip"})[0], 400)  # real since T39
+        code, j = web.call("/api/logo")
         self.assertEqual((code, j["error"]), (400, "Not available yet."))
-        self.assertEqual(web.call("/api/logo")[0], 400)
 
 
 class ClosesTests(Base):
@@ -111,6 +111,7 @@ class HookTests(Base):
         self.assertEqual(page.title(), "HandsOff")
         self.assertEqual(page.evaluate("document.documentElement.dataset.theme"), "dark")
         self.assertIn("This week", page.locator("#sideCard").text_content())  # chunk A's card (the only side-card slot)
+        page.evaluate("HO.slots['overview-after-stats']=[];render()")  # chunk B fills this slot with charts
         self.assertEqual(page.locator(".after-stats").count(), 0)
         self.assertEqual(page.locator(".rowlead").count(), 0)
         page.locator("#theme").click()
@@ -201,6 +202,7 @@ class HookTests(Base):
 
     def test_settings_dialog_opens_and_closes(self):
         page = self.open()
+        page.evaluate("HO.slots={};render()")  # features register their own slots; this test is about the empty state
         page.locator("#settings").click()
         self.assertTrue(page.locator("#settingsDlg").evaluate("d=>d.open"))
         self.assertIn("Appearance", page.locator("#settingsBody").inner_text())  # chunk A's settings fill it now
@@ -219,7 +221,7 @@ class HookTests(Base):
 
     def test_history_helper_is_cached_until_the_tracker_changes(self):
         page = self.open()
-        n = page.evaluate("""async()=>{let c=0;const f=window.fetch;window.fetch=(...a)=>{if(String(a[0]).includes("/api/history"))c++;return f(...a)};
+        n = page.evaluate("""async()=>{HO._h=null;let c=0;const f=window.fetch;window.fetch=(...a)=>{if(String(a[0]).includes("/api/history"))c++;return f(...a)};
           await HO.history();await HO.history();const a=c;await loadTracker();await HO.history();return [a,c]}""")
         self.assertEqual(n, [1, 2])
         h = page.evaluate("HO.history()")

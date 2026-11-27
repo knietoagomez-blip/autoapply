@@ -10,6 +10,7 @@ for Enter (CAPTCHA, review page, missing answers), the page shows a "needs you" 
 and its button sends the Enter. It never passes --auto-submit.
 """
 import argparse
+import base64
 import json
 import os
 import re
@@ -29,6 +30,7 @@ import yaml
 import answers
 import approval
 import csvstore
+import importer
 from csvstore import load_rows, save_rows
 
 ROOT = Path(__file__).resolve().parent
@@ -443,6 +445,51 @@ def annotate(name, url, interviewing=None, my_notes=None):
         save_rows(rows, tracker_file(name), user_cols=True)
 
 
+def _import_plan(name, body, rows):
+    try:
+        data = base64.b64decode(body.get("data") or "", validate=True)
+    except (ValueError, TypeError) as e:
+        raise ValueError("The file didn't come through. Pick it again.") from e
+    filename = os.path.basename(str(body.get("filename") or "sheet"))[:120]
+    header, table = importer.read_table(filename, data)
+    cols = body.get("columns") or {}
+    actions = body.get("actions") or {}
+    if not isinstance(cols, dict) or not isinstance(actions, dict):
+        raise ValueError("Bad import settings.")
+    return importer.plan(header, table, cols, actions, rows, source=filename)
+
+
+def import_preview(name, body):
+    p = _import_plan(name, body, load_rows(tracker_file(name)))
+    p.pop("rows")
+    return {**p, "fields": importer.FIELD_LABELS, "actions": list(importer.ACTIONS)}
+
+
+def terminal_run(name):
+    """Is an apply run going from Terminal (paths.lock's .run.lock with a live pid)?"""
+    try:
+        pid = int((folder(name) / ".run.lock").read_text().split()[0])
+    except (OSError, ValueError, IndexError):
+        return False
+    return pid != os.getpid() and csvstore._running(pid)
+
+
+def import_sheet(name, body):
+    """Add / update tracker rows from the person's own spreadsheet. A copy of the tracker is kept first."""
+    with LOCK:  # a run would save its own copy of the rows over the new ones
+        check_idle(name)
+        if terminal_run(name):
+            raise ValueError("An apply run started from Terminal is going for this person. Import after it ends.")
+        f = tracker_file(name)
+        p = _import_plan(name, body, load_rows(f))
+        if not (p["counts"]["add"] or p["counts"]["update"]):
+            raise ValueError("Nothing to add or update.")
+        if f.exists():
+            shutil.copy2(f, f.with_name(f"tracker.before-import-{time.strftime('%Y%m%d-%H%M%S')}.csv"))
+        save_rows(p["rows"], f, user_cols=True)
+    return {**tracker(name), "imported": p["counts"]}
+
+
 # ---------- HTTP ----------
 
 class Handler(BaseHTTPRequestHandler):
@@ -541,7 +588,10 @@ class Handler(BaseHTTPRequestHandler):
         if not self._authed({}):
             return self._send(403, {"error": "bad token, reload the page"})
         try:
-            body = json.loads(self.rfile.read(int(self.headers.get("Content-Length") or 0)) or b"{}")
+            size = int(self.headers.get("Content-Length") or 0)
+            if size > 8_000_000:
+                return self._send(413, {"error": "That's too big to send. Imports can be up to 5 MB."})
+            body = json.loads(self.rfile.read(size) or b"{}")
             name = body.get("person", "")
             if u.path == "/api/find":
                 return self._send(200, start(name, "find", body).state())
@@ -557,6 +607,10 @@ class Handler(BaseHTTPRequestHandler):
             if u.path == "/api/status":
                 set_status(name, body["url"], body["status"], body.get("notes"))
                 return self._send(200, tracker(name))
+            if u.path == "/api/import/preview":
+                return self._send(200, import_preview(name, body))
+            if u.path == "/api/import":
+                return self._send(200, import_sheet(name, body))
             if u.path == "/api/annotate":
                 annotate(name, body.get("url"), body.get("interviewing"), body.get("my_notes"))
                 return self._send(200, tracker(name))
@@ -573,7 +627,7 @@ class Handler(BaseHTTPRequestHandler):
                 return self._send(200, {"result": test_question(name, body.get("question", ""))})
         except KeyError as e:
             return self._send(404, {"error": str(e.args[0] if e.args else e)})
-        except (ValueError, subprocess.TimeoutExpired) as e:
+        except (ValueError, subprocess.TimeoutExpired) as e:  # importer.ImportError_ is a ValueError
             return self._send(400, {"error": str(e)})
         return self._send(404, {"error": "not found"})
 

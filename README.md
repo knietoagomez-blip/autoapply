@@ -69,6 +69,7 @@ Set a row back to `new` to retry it. The web app's status menu offers new, revie
 
 ## Optional extras (all off until you turn them on)
 - **Cost preview:** `python find_jobs.py --estimate` shows the searches and the most they can cost, and calls nothing. After a search, a summary shows what each query found.
+- **Import your own sheet:** Applications > Import my sheet (or `python import_tracker.py SHEET.csv --profile NAME`, add `--apply` to save) adds jobs you already applied to from a .csv or .xlsx. Rejected and ghosted rows are left out, Interviewing rows get the flag, and jobs already in the tracker are updated instead of added twice.
 - **Tracker cleanup:** `python tracker_review.py [--profile NAME] [--confirmed applied.csv]` lists applications already sent, duplicates and never-approved jobs. It's a dry run; `--apply` backs up the tracker and makes the sure changes only.
 - **Checked job boards:** `firms.watchlist.yaml` has 27 employer boards to copy into a person's `firms.yaml`. `ATS_MAP.md` says which job system every other employer uses.
 - **Approval and her own answers first:** `require_approval` and `profile_answers_first` in `profile.yaml` (commented in `profile.example.yaml`). Eligibility, duplicate checks and the broader role filter are also settings; they're documented in the handoff notes, not yet in this guide. Full-time jobs always stay manual.

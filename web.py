@@ -312,6 +312,15 @@ class Run:
         self.send("")
         self._clear_pause()
 
+    def submitted(self):
+        """The pause card's "I submitted it": the script marks the job submitted and goes on."""
+        was = self.pause
+        if not was or was["kind"] == "linkedin" or self.done:
+            # never queued: a word left waiting would mark whichever job paused next
+            raise ValueError("The run isn't paused on a job right now.")
+        self._clear_pause()
+        self.send("submitted")  # manual_submit.ANSWER
+
     def stop(self):
         if not self.done:
             self.proc.terminate()
@@ -667,6 +676,13 @@ class Handler(BaseHTTPRequestHandler):
                 return self._send(200, start(name, "find", body).state())
             if u.path == "/api/apply":
                 return self._send(200, start(name, "apply", body).state())
+            if u.path == "/api/submitted":
+                r = active(name)
+                if not r:
+                    raise ValueError("Nothing is running for this person.")
+                with LOCK:  # two clicks must not both get through
+                    r.submitted()
+                return self._send(200, r.state())
             if u.path in ("/api/continue", "/api/skip", "/api/stop"):
                 r = active(name)
                 if not r:

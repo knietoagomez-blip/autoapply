@@ -40,8 +40,12 @@ paths.ACTIVE.load_secrets()
 print(f"Profile: {paths.ACTIVE.label()}")
 from playwright.sync_api import sync_playwright
 
+from datetime import date
+
 import answers
 import approval
+import assessments
+import manual_submit
 import dedupe
 import firm_limits
 import stdin_peek
@@ -74,6 +78,14 @@ def set_result(job, result):
     job["status"] = status
     if note:
         job["notes"] = (job["notes"] + " | " + note).strip(" |")
+
+
+def record_submitted_by_hand(job, e):
+    """The person submitted during a pause (manual_submit.py). An assessment the page mentions is kept as a note."""
+    print("  you submitted this one yourself" + (" (button)" if e.how == "button" else ""))
+    set_result(job, assessments.submitted_note(e.text))
+    note = f"submitted by hand during pause {date.today().isoformat()}"
+    job["notes"] = (job["notes"] + " | " + note).strip(" |")
 
 
 def same_posting(rows, job):
@@ -374,10 +386,12 @@ def main():
                     save(job)
                     continue
             try:
+                manual_submit.start_job(ctx)  # confirmations already open don't count for this job
                 url, work = job["url"], page
                 if "Easy Apply" in job["notes"]:
                     page.goto(url)
-                    input("LinkedIn Easy Apply. Do it in the browser if she wants it, then press Enter... ")
+                    reply = input("LinkedIn Easy Apply. Do it in the browser if she wants it, then press Enter... ")
+                    manual_submit.after_pause(reply)
                     job["status"] = "manual"
                     save(job)
                     continue
@@ -405,9 +419,12 @@ def main():
                     set_result(job, apply_workday(work, url, profile, a.auto_submit))
                 else:
                     set_result(job, apply_generic(work, profile, a.auto_submit))
+            except manual_submit.SubmittedByHand as e:
+                record_submitted_by_hand(job, e)
             except Exception as e:
                 print("  error:", e)
                 job["status"], job["notes"] = "error", str(e)[:200]
+            manual_submit.stop()
             print("  ->", job["status"])
             save(job)
             for extra in ctx.pages[1:]:

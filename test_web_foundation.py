@@ -157,7 +157,7 @@ class HookTests(Base):
         page.locator("tbody tr").first.wait_for()
         page.locator("tbody tr").first.locator("summary").click()
         page.locator("#settings").click()
-        self.assertEqual(page.locator("#settingsBody").inner_text(), "Nothing to set yet.")
+        self.assertIn("Desktop alerts", page.locator("#settingsBody").inner_text())  # chunk E fills the slot
         self.assertEqual(page.locator("tbody tr").count(), 2)
         self.assertEqual(self.errors, [])
         self.assertTrue(any("boom" in m for m in self.logs))  # logged, not swallowed silently
@@ -199,7 +199,7 @@ class HookTests(Base):
         page = self.open()
         page.locator("#settings").click()
         self.assertTrue(page.locator("#settingsDlg").evaluate("d=>d.open"))
-        self.assertEqual(page.locator("#settingsBody").inner_text(), "Nothing to set yet.")
+        self.assertIn("Desktop alerts", page.locator("#settingsBody").inner_text())  # chunk E fills the slot
         page.locator("#setClose").click()
         self.assertTrue(page.locator("#settingsDlg").evaluate("d=>!d.open"))
         names = page.locator(".sidelink").evaluate_all("els=>els.map(e=>e.textContent.trim())")

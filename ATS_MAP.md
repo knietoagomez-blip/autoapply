@@ -37,6 +37,14 @@ These are in `firms.watchlist.yaml`, ready to copy into a person's firms.yaml.
 | Pharo | Greenhouse | 8 | no interns today |
 | Duetti | Lever | 11 | 2027 summer internships |
 
+## Also verified (added Nov 27, 2026)
+Proof from real applications instead of a loaded board. ats.py matches these names **exactly** (ignoring case, punctuation and words like Inc), so a short name can't catch a different firm. These are not in the counts above.
+
+| Name on job sites | System | Evidence |
+|---|---|---|
+| Galaxy | Greenhouse | LinkedIn's name for Galaxy Digital (board above). The application confirmation "Thank you for applying to Galaxy" came from no-reply@us.greenhouse-mail.io (Nov 10, 2026) |
+| Commerce Bank | Phenom | A real run filled the application through to the review page (CLAUDE.md, Status) |
+
 ## No direct feed: use LinkedIn search or careers_page
 `find_jobs.py` reads Workday, Greenhouse and Lever only. These employers use something else, so their jobs come in through LinkedIn (`search_queries`). A `careers_page:` entry is also possible, but it's read by Firecrawl, which costs credits on every run.
 

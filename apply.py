@@ -45,6 +45,7 @@ from datetime import date
 import answers
 import approval
 import assessments
+import ats
 import manual_submit
 import dedupe
 import firm_limits
@@ -294,6 +295,8 @@ def main():
                        "status": "new", "notes": "", "found": ""}
                 rows.append(job)
             jobs.append(job)
+            if "ats" not in job and ats.tracked(rows):
+                job["ats"] = ats.for_row(job)
     else:
         want = "retry_later" if a.retry else "new"
         jobs = [r for r in rows if r["status"] == want][: a.limit]
@@ -311,7 +314,7 @@ def main():
         disk = load_rows()  # write only this job's result, so other edits made during the run survive
         target = next((r for r in disk if r["url"] == job["url"]), None)
         if target is not None:
-            for k in ("status", "notes", *also):
+            for k in ("status", "notes", *(("ats",) if "ats" in job else ()), *also):
                 target[k] = job.get(k, "")
             save_rows(disk)
 
@@ -406,6 +409,7 @@ def main():
                         save(job)
                         continue
                     job["notes"] = (job["notes"] + " " + url).strip()
+                    ats.landed(job, url)  # T50: the company's real address beats the guess from the firm's name
                 if not is_workday(url):
                     if work.url != url:
                         work.goto(url, wait_until="domcontentloaded")
@@ -415,6 +419,7 @@ def main():
                         pass
                     work, url = follow_apply(ctx, work)
                     print("  landed on:", url[:90])
+                    ats.landed(job, url)
                 if is_workday(url):
                     set_result(job, apply_workday(work, url, profile, a.auto_submit))
                 else:

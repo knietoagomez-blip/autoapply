@@ -37,6 +37,7 @@ ROOT = Path(__file__).resolve().parent
 PROFILES = ROOT / "profiles"
 PAGE = ROOT / "webapp" / "index.html"
 FAVICON = ROOT / "webapp" / "favicon.png"
+FONTS = {"/fonts/montserrat-800.woff2": ROOT / "webapp" / "fonts" / "montserrat-800.woff2"}  # wordmark, works offline
 ROOT_NAME = "_root"  # stands for the old single-person layout (files in the repo root)
 STATUSES = list(csvstore.BASE_STATUSES)  # the one list lives in csvstore.py
 GATED_STATUSES = list(csvstore.GATED_STATUSES)  # only used when require_approval is on
@@ -525,6 +526,8 @@ class Handler(BaseHTTPRequestHandler):
             return self._send(200, html.encode(), "text/html; charset=utf-8")
         if u.path in ("/favicon.png", "/favicon.ico"):
             return self._send(200, FAVICON.read_bytes(), "image/png")
+        if u.path in FONTS:
+            return self._send(200, FONTS[u.path].read_bytes(), "font/woff2")
         if not self._authed(q):
             return self._send(403, {"error": "bad token, reload the page"})
         name = (q.get("person") or [""])[0]

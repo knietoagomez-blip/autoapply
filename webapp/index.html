@@ -7,6 +7,8 @@
 <link rel="icon" type="image/png" href="/favicon.png">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Newsreader:opsz,wght@6..72,400;6..72,500&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@300;400;500&display=swap">
 <style>
+/* HandsOff wordmark: Montserrat ExtraBold, bundled in webapp/fonts so it works offline (SIL OFL, see OFL.txt). */
+@font-face{font-family:"HandsOff Brand";src:local("Montserrat ExtraBold"),local("Montserrat-ExtraBold"),url("/fonts/montserrat-800.woff2") format("woff2");font-weight:800;font-style:normal;font-display:swap}
 /* Theme: cream sidebar, dark main area, coral accent, mono headings. Edit these tokens to change the look. */
 :root{
   --bg:#131216; --panel:#1a191e; --panel2:#211f25; --line:#2d2b32; --ink:#ece9e4; --muted:#9b97a1;
@@ -16,6 +18,13 @@
   --bad:#f08d87; --bad-soft:#3b1f22; --grey:#a8a4ad; --grey-soft:#26252b;
   --okcard:#142a23; --okline:#2c6a52; --badcard:#261a1d; --badline:#58303a;
   --code:#24222a; --radius:14px;
+  --brand-coral:#e8736b; --brand-ink:var(--side-ink);
+  /* glass + motion */
+  --glass:color-mix(in srgb,var(--panel) 68%,transparent); --glass2:color-mix(in srgb,var(--panel2) 58%,transparent);
+  --glass-line:color-mix(in srgb,var(--ink) 9%,transparent); --glass-hi:rgba(255,255,255,.06);
+  --glow1:rgba(226,112,106,.13); --glow2:rgba(140,120,230,.09);
+  --ease:cubic-bezier(.2,.8,.2,1); --spring:cubic-bezier(.34,1.56,.64,1);
+  --f-wordmark:"HandsOff Brand","Montserrat","Poppins","Avenir Next","Helvetica Neue",system-ui,sans-serif;
   --f-brand:"Newsreader", Georgia, serif;
   --f-body:"Inter", system-ui, -apple-system, sans-serif;
   --f-mono:"JetBrains Mono", ui-monospace, Menlo, monospace;
@@ -29,6 +38,9 @@
   --bad:#9e2a3a; --bad-soft:#f6dfe2; --grey:#6f675d; --grey-soft:#efebe3;
   --okcard:#e8f2ea; --okline:#a9cdb3; --badcard:#f8e8e8; --badline:#e3b9bd;
   --code:#f1ece3; color-scheme:light;
+  --glass:color-mix(in srgb,var(--panel) 72%,transparent); --glass2:color-mix(in srgb,var(--panel2) 62%,transparent);
+  --glass-line:color-mix(in srgb,var(--ink) 10%,transparent); --glass-hi:rgba(255,255,255,.7);
+  --glow1:rgba(226,112,106,.12); --glow2:rgba(140,120,230,.08);
 }
 *{box-sizing:border-box}
 html,body{margin:0}
@@ -41,8 +53,9 @@ svg.i{width:18px;height:18px;flex:none;stroke:currentColor;fill:none;stroke-widt
 /* ---------- sidebar ---------- */
 aside{background:var(--side);color:var(--side-ink);padding:30px 18px 18px;display:flex;flex-direction:column;gap:22px;position:sticky;top:0;height:100vh;overflow:auto}
 .brand{padding:0 10px}
-.brand b{display:block;font-family:var(--f-brand);font-weight:400;font-size:38px;letter-spacing:-.02em;line-height:1}
-.brand span{display:block;margin-top:10px;font-size:10.5px;letter-spacing:.16em;text-transform:uppercase;color:var(--side-muted);font-weight:500}
+.brand b{display:block;font-family:var(--f-wordmark);font-weight:800;font-size:33px;letter-spacing:-.035em;line-height:1;color:var(--brand-ink);white-space:nowrap}
+.brand b .off{color:var(--brand-coral)}
+.brand>span{display:block;margin-top:10px;font-size:10.5px;letter-spacing:.16em;text-transform:uppercase;color:var(--side-muted);font-weight:500}
 nav{display:flex;flex-direction:column;gap:4px}
 nav button{all:unset;white-space:nowrap;cursor:pointer;display:flex;align-items:center;gap:12px;padding:11px 14px;border-radius:12px;color:var(--side-ink);font-size:15px}
 nav button:hover{background:rgba(0,0,0,.04)}
@@ -251,8 +264,8 @@ textarea.yaml{width:100%;min-height:560px;font-family:var(--f-mono);font-size:12
   aside{position:static;height:auto;padding:18px 16px;gap:14px}
   nav{flex-direction:row;flex-wrap:wrap}
   nav button{padding:8px 12px;font-size:14px}
-  .cheer,.brand span{display:none}
-  .brand b{font-size:30px}
+  .cheer,.brand>span{display:none}
+  .brand b{font-size:28px}
   .who .menu{bottom:auto;top:56px;z-index:6}
   main{padding:18px 16px 32px}
   .stats{grid-template-columns:repeat(2,minmax(0,1fr))}
@@ -263,13 +276,61 @@ textarea.yaml{width:100%;min-height:560px;font-family:var(--f-mono);font-size:12
   .apps .head,.tabsbar,.tfoot{padding-left:16px;padding-right:16px}
   .panel{padding:18px}
 }
-@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+
+/* ---------- glass + motion (CSS only; solid fallback where backdrop-filter is missing) ---------- */
+main{background:radial-gradient(900px 520px at 85% -10%,var(--glow1),transparent 70%),radial-gradient(700px 500px at 0% 105%,var(--glow2),transparent 70%) fixed}
+.btn,.ibtn,.searchbox,.sel,.bar{background:var(--glass2);border-color:var(--glass-line);box-shadow:inset 0 1px 0 var(--glass-hi)}
+.panel,.stat,.q,.rule{background:var(--glass);border-color:var(--glass-line);box-shadow:inset 0 1px 0 var(--glass-hi),0 1px 2px rgba(0,0,0,.08)}
+.upnext{background:var(--glass2)}
+.stat.good{background:color-mix(in srgb,var(--okcard) 78%,transparent);border-color:var(--okline)}
+.stat.bad{background:color-mix(in srgb,var(--badcard) 78%,transparent);border-color:var(--badline)}
+@supports ((-webkit-backdrop-filter:blur(1px)) or (backdrop-filter:blur(1px))){
+  .btn,.ibtn,.searchbox,.bar{-webkit-backdrop-filter:blur(14px) saturate(1.5);backdrop-filter:blur(14px) saturate(1.5)}
+  .panel,.stat{-webkit-backdrop-filter:blur(20px) saturate(1.4);backdrop-filter:blur(20px) saturate(1.4)}
+}
+@supports not ((-webkit-backdrop-filter:blur(1px)) or (backdrop-filter:blur(1px))){
+  .btn,.ibtn,.searchbox,.sel,.bar{background:var(--panel2)}
+  .panel,.stat,.q,.rule{background:var(--panel)}
+}
+.btn,.ibtn,.bar,.stat,.tab,nav button,.sidelink,.person,.more>summary,.chip{transition:transform .35s var(--spring),box-shadow .3s var(--ease),background-color .25s var(--ease),border-color .25s var(--ease),color .2s var(--ease),filter .2s var(--ease)}
+.btn:hover:not(:disabled),.ibtn:hover,.bar:hover{transform:translateY(-1px);border-color:color-mix(in srgb,var(--ink) 22%,transparent);box-shadow:inset 0 1px 0 var(--glass-hi),0 6px 18px rgba(0,0,0,.18)}
+.btn:active:not(:disabled),.ibtn:active,.bar:active,.tab:active,nav button:active,.sidelink:active{transform:scale(.97);transition-duration:.08s}
+.btn.primary,.bar.hot{background:linear-gradient(180deg,color-mix(in srgb,var(--accent) 88%,#fff) 0%,var(--accent) 100%);border-color:color-mix(in srgb,var(--accent) 70%,#fff 10%);color:var(--on-accent);box-shadow:inset 0 1px 0 rgba(255,255,255,.28),0 4px 14px color-mix(in srgb,var(--accent) 32%,transparent)}
+.btn.primary:hover:not(:disabled),.bar.hot:hover{filter:brightness(1.05);border-color:color-mix(in srgb,var(--accent) 70%,#fff 10%);box-shadow:inset 0 1px 0 rgba(255,255,255,.32),0 8px 26px color-mix(in srgb,var(--accent) 48%,transparent)}
+.btn.ghost{background:color-mix(in srgb,var(--accent-soft) 80%,transparent);border-color:color-mix(in srgb,var(--accent) 22%,transparent)}
+.stat:hover{transform:translateY(-3px);border-color:color-mix(in srgb,var(--ink) 22%,transparent);box-shadow:inset 0 1px 0 var(--glass-hi),0 14px 32px rgba(0,0,0,.22)}
+.stat.good:hover{border-color:var(--ok)}.stat.bad:hover{border-color:var(--bad)}
+.stat:active{transform:translateY(-1px) scale(.985);transition-duration:.08s}
+nav button:hover{transform:translateX(2px)}
+nav button.on{box-shadow:inset 0 1px 0 rgba(255,255,255,.55),0 1px 3px rgba(60,40,20,.08)}
+.tab.on{box-shadow:0 0 0 3px color-mix(in srgb,var(--accent) 12%,transparent)}
+.more .menu,.who .menu{animation:pop .22s var(--ease) both;transform-origin:top right}
+.who .menu{transform-origin:bottom center}
+.more .menu{background:color-mix(in srgb,var(--panel2) 82%,transparent);-webkit-backdrop-filter:blur(20px) saturate(1.5);backdrop-filter:blur(20px) saturate(1.5)}
+dialog.note[open]{animation:pop .28s var(--ease) both}
+dialog.note::backdrop{-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px)}
+.toast{transition:opacity .3s var(--ease),transform .4s var(--spring)}
+/* screen change: cards fade and slide in, a little staggered (only when the screen changes, not on every refresh) */
+#view.enter>*{animation:rise .5s var(--ease) both}
+#view.enter>*:nth-child(2){animation-delay:.05s}#view.enter>*:nth-child(3){animation-delay:.1s}#view.enter>*:nth-child(n+4){animation-delay:.15s}
+#view.enter .stat{animation:rise .55s var(--ease) both}
+#view.enter .stat:nth-child(2){animation-delay:.04s}#view.enter .stat:nth-child(3){animation-delay:.08s}#view.enter .stat:nth-child(4){animation-delay:.12s}#view.enter .stat:nth-child(5){animation-delay:.16s}#view.enter .stat:nth-child(6){animation-delay:.2s}
+#view.enter .stat .n{animation:count .7s var(--ease) both;animation-delay:inherit}
+.stat .n.bump{animation:bump .6s var(--spring)}
+.needs:not(.done){animation:breathe 2.6s ease-in-out infinite}
+#view.enter .needs:not(.done){animation:rise .4s var(--ease) both,breathe 2.6s ease-in-out .5s infinite}
+@keyframes rise{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
+@keyframes count{from{opacity:0;transform:translateY(8px);filter:blur(3px)}to{opacity:1;transform:none;filter:none}}
+@keyframes bump{0%{transform:scale(1)}35%{transform:scale(1.12);color:var(--accent)}100%{transform:scale(1)}}
+@keyframes pop{from{opacity:0;transform:translateY(-4px) scale(.97)}to{opacity:1;transform:none}}
+@keyframes breathe{0%,100%{box-shadow:0 0 0 0 color-mix(in srgb,var(--accent) 0%,transparent)}50%{box-shadow:0 0 0 6px color-mix(in srgb,var(--accent) 14%,transparent)}}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{transition:none!important;animation:none!important}}
 </style>
 </head>
 <body>
 <div class="shell">
   <aside>
-    <div class="brand"><b>HandsOff</b><span>Summer 2027 internships</span></div>
+    <div class="brand"><b aria-label="HandsOff">Hands<span class="off">Off</span></b><span>Summer 2027 internships</span></div>
     <nav id="nav"></nav>
     <div class="cheer" id="cheer"></div>
     <div>
@@ -862,8 +923,13 @@ function render(){
   if(qi.value!==S.q)qi.value=S.q;
   if(!S.person){$("#view").innerHTML=`<div><h1>Welcome.</h1><p class="sub">There are no profiles yet. In Terminal run <span class="kbd">python new_profile.py NAME</span>, fill in profiles/NAME/profile.yaml, then reload this page.</p></div>`;return}
   const V={overview:[vOverview,bindTable],apps:[vApps,bindTable],discover:[vDiscover,bindTable],run:[vRun,bindRun],profile:[vProfile,bindProfile],help:[vHelp,()=>{}]}[S.screen];
+  const view=$("#view"),key=S.person+"|"+S.screen,old=[...view.querySelectorAll(".stat .n")].map(e=>e.textContent);
+  view.classList.toggle("enter",key!==S.viewKey);  // entrance motion only when the screen or person changes
+  if(key!==S.viewKey){clearTimeout(S.enterT);S.enterT=setTimeout(()=>view.classList.remove("enter"),900)}
+  const same=key===S.viewKey;S.viewKey=key;
   $("#view").innerHTML=(S.trackerError?`<div class="needs" id="trackerError" role="alert"><div class="what"><h2>This tracker can't be opened.</h2><p>${esc(S.trackerError)}</p></div></div>`:"")+V[0]();
   V[1]();bindActions();
+  if(same)view.querySelectorAll(".stat .n").forEach((e,i)=>{if(old[i]!==undefined&&old[i]!==e.textContent)e.classList.add("bump")});  // a count changed
 }
 bindImport();
 (async()=>{await loadPeople();if(S.person)await switchPerson(S.person);else render();

@@ -52,6 +52,17 @@ class WebUiTests(Base):
         self.assertTrue(r.body().startswith(b"\x89PNG"))
         self.assertEqual(page.locator('link[rel="icon"]').get_attribute("href"), "/favicon.png")
 
+    def test_wordmark_font(self):
+        page = self.open([row("A", "new")])
+        self.assertEqual(page.locator(".brand b .off").inner_text(), "Off")  # coral half
+        r = page.request.get(page.url.split("#")[0].rstrip("/") + "/fonts/montserrat-800.woff2")
+        self.assertEqual(r.status, 200)
+        self.assertEqual(r.headers["content-type"], "font/woff2")
+        self.assertTrue(r.body().startswith(b"wOF2"))
+        page.evaluate("document.fonts.ready")
+        self.assertTrue(page.evaluate('document.fonts.check(\'800 33px "HandsOff Brand"\')'))
+        self.assertEqual(page.request.get(page.url.split("#")[0].rstrip("/") + "/fonts/../web.py").status, 403)
+
     def test_single_approve_asks_first(self):
         page = self.open([row("a", "review"), row("b", "new")])
         menu = self.menu(page, "a")

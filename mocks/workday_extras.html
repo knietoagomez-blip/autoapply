@@ -1,0 +1,50 @@
+<!doctype html><html><body><main><h1>My Information</h1>
+<div data-automation-id="formField-middleName"><label for="mn">Middle Name</label><input id="mn" name="legalName--middleName" type="text"></div>
+<div data-automation-id="formField-pronouns"><label for="pr">Pronouns</label><input id="pr" type="text"></div>
+<div data-automation-id="formField-minor"><label for="mi">Minor*</label><input id="mi" type="text"></div>
+<div data-automation-id="formField-q1"><label for="am">Are you a minor?</label><input id="am" type="text"></div>
+<div data-automation-id="formField-sat"><label>SAT Score</label><input id="sat" type="text"></div>
+<div data-automation-id="formField-act"><label for="act">ACT Composite Score</label><input id="act" type="text"></div>
+<div data-automation-id="formField-q2"><label for="fcra">I have read the Fair Credit Reporting Act notice</label><input id="fcra" type="text"></div>
+<div data-automation-id="formField-skills"><label for="sk">Skills</label><input id="sk" type="text"></div>
+<div data-automation-id="formField-skillSearch"><label for="sks">Skills</label>
+  <div data-automation-id="multiSelectContainer"><input id="sks" type="text"></div></div>
+<div data-automation-id="formField-loc"><label for="loc">Preferred Office Locations</label><input id="loc" type="text"></div>
+<div data-automation-id="formField-avail"><label for="av">Available Start Date</label><input id="av" type="text"></div>
+<div data-automation-id="formField-startDate"><label for="sd">Start Date</label><input id="sd" type="text" placeholder="MM/YYYY"></div>
+<div data-automation-id="formField-seg"><label>When can you start?</label>
+  <input id="segm" type="text" role="spinbutton" aria-label="Month"><input id="segy" type="text" data-automation-id="dateSectionYear-input"></div>
+<div data-automation-id="formField-coc"><label for="coc">Country of Citizenship</label><input id="coc" type="text"></div>
+<div data-automation-id="formField-honors"><label for="hon">Honors and Awards</label><textarea id="hon"></textarea></div>
+<div data-automation-id="formField-course"><label for="cw">Relevant Coursework</label><textarea id="cw"></textarea></div>
+<fieldset><legend>Honors and Awards</legend>
+  <input id="g1" type="text" aria-label="Name of organization"><input id="g2" type="text"><input id="g3" type="text"></fieldset>
+<div data-automation-id="formField-prefilled"><label for="pre">Pronouns</label><input id="pre" type="text" value="typed by hand"></div>
+
+<div data-automation-id="formField-classYear"><label>Class Standing*</label>
+  <button type="button" id="cy" aria-haspopup="listbox" data-options="Freshman|Sophomore|Junior|Senior">Select One</button></div>
+<div data-automation-id="formField-citizenship"><label>Citizenship Status*</label>
+  <button type="button" id="cs" aria-haspopup="listbox" data-options="U.S. Citizen|Permanent Resident|Other">Select One</button></div>
+<div data-automation-id="formField-minorQ"><label>Are you a minor?*</label>
+  <button type="button" id="amd" aria-haspopup="listbox" data-options="Yes|No">Select One</button></div>
+<fieldset><legend>Are you a minor?*</legend>
+  <input type="radio" name="minorq" id="r-yes"><label for="r-yes">Yes</label>
+  <input type="radio" name="minorq" id="r-no"><label for="r-no">No</label></fieldset>
+
+<button type="button" data-automation-id="pageFooterNextButton">Submit</button>
+</main>
+<script>
+document.querySelectorAll('button[data-options]').forEach(b => b.addEventListener('click', () => {
+  document.querySelectorAll('[role=listbox]').forEach(l => l.remove());
+  const list = document.createElement('div');
+  list.setAttribute('role', 'listbox'); list.id = b.id + '-list';
+  b.setAttribute('aria-controls', list.id);
+  b.dataset.options.split('|').forEach(t => {
+    const o = document.createElement('div'); o.setAttribute('role', 'option'); o.textContent = t;
+    o.addEventListener('click', () => { b.textContent = t; list.remove(); });
+    list.appendChild(o);
+  });
+  document.body.appendChild(list);
+}));
+document.addEventListener('keydown', e => { if (e.key === 'Escape') document.querySelectorAll('[role=listbox]').forEach(l => l.remove()); });
+</script></body></html>

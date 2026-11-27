@@ -43,6 +43,7 @@ from playwright.sync_api import sync_playwright
 import answers
 import approval
 import dedupe
+import firm_limits
 import csvstore
 from csvstore import TrackerError
 from tracker import load_rows, save_rows
@@ -259,6 +260,7 @@ def main():
     try:
         gated = approval.required(profile)
         answers.enabled(profile)
+        firm_limits.limits(profile)
     except ValueError as e:
         raise SystemExit(str(e))
     if gated and a.auto_submit:
@@ -324,6 +326,16 @@ def main():
                     print(f"Not applying ({why}): {job['url']}")
                     continue
             print(f"\n== {job['firm']} | {job['title']} | {job['location']}\n   {job['url']}")
+            over = firm_limits.refusal(job, load_rows() if gated else rows, profile)
+            if over and not a.url:
+                print(f"  {over}, skipping (firm_limits in profile.yaml)")
+                job["status"] = "skipped"
+                job["notes"] = (job["notes"] + " | " + over).strip(" |")
+                save(job)
+                print("  ->", job["status"])
+                continue
+            if over:
+                print(f"  note: {over}. Applying anyway because you passed this link yourself.")
             if dedupe_mode:
                 kind, twin = dedupe.already_handled(job, rows)
                 if kind == "same":

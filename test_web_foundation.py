@@ -48,7 +48,7 @@ class AppFileTests(Base):
         self.assertEqual(get(web, "/api/history?person=tester")[0], 403)  # no token
         self.assertEqual(web.call("/api/bulk", {"urls": [], "action": "skip"})[0], 400)  # real since T39
         code, j = web.call("/api/logo")
-        self.assertEqual((code, j["error"]), (400, "Not available yet."))
+        self.assertEqual((code, j["error"]), (400, "Which firm?"))  # real since T38 (chunk C)
 
 
 class ClosesTests(Base):
@@ -200,13 +200,12 @@ class HookTests(Base):
         self.assertTrue(page.locator("#settingsDlg").evaluate("d=>!d.open"))
         self.assertEqual(self.errors, [])
 
-    def test_settings_dialog_opens_and_closes(self):
+    def test_settings_dialog_opens_and_shows_the_empty_text(self):
         page = self.open()
         page.evaluate("HO.slots={};render()")  # features register their own slots; this test is about the empty state
         page.locator("#settings").click()
         self.assertTrue(page.locator("#settingsDlg").evaluate("d=>d.open"))
-        self.assertIn("Appearance", page.locator("#settingsBody").inner_text())  # chunk A's settings fill it now
-        self.assertIn("Desktop alerts", page.locator("#settingsBody").inner_text())  # chunk E fills the slot
+        self.assertEqual(page.locator("#settingsBody").inner_text(), "Nothing to set yet.")
         page.locator("#setClose").click()
         self.assertTrue(page.locator("#settingsDlg").evaluate("d=>!d.open"))
         names = page.locator(".sidelink").evaluate_all("els=>els.map(e=>e.textContent.trim())")

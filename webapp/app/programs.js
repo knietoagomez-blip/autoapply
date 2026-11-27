@@ -4,7 +4,7 @@
    import_programs.py). Only my_status, my_notes and submitted_at can be changed here.
    Only registers with HO at load; everything else runs later from the screen's view and bind. */
 (()=>{
-const PG={rows:null,for:null,loading:false,error:"",kind:"program",fileOrder:null,open:new Set(),
+const PG={rows:null,for:null,loading:false,error:"",kind:"program",prio:null,open:new Set(),
   f:{type:"",status:"",priority:"",my:"",within:""},meta:{},files:[],folder:""};
 const TYPE_L={ambassador:"Ambassador",fellowship:"Fellowship",insight:"Insight",accelerator:"Accelerator",leadership:"Leadership",diversity:"Diversity"};
 const STATUS_L={open:"Open",opening_soon:"Opening soon",closed_monitor:"Closed, watching",already_applied:"Already applied",already_member:"Already a member"};
@@ -20,8 +20,9 @@ const utc=s=>Date.UTC(+s.slice(0,4),+s.slice(5,7)-1,+s.slice(8,10));
 const daysTo=s=>Math.round((utc(s)-utc(today()))/864e5);
 const https=u=>/^https:\/\//.test(u||"");
 const dlRank=d=>isDate(d)?[0,d]:[1+(WORDS.includes(d)?WORDS.indexOf(d):WORDS.length),""];
-/* default: priority, then real dates soonest first, rolling, Needs Verification, then the file's own order */
-function byDefault(a,b){
+/* default is the CSV's own order (urgent rows pinned on top by the person). Optional:
+   priority, then real dates soonest first, rolling, Needs Verification, then the file's own order */
+function byPriority(a,b){
   const pa=PRIO.indexOf(a.priority),pb=PRIO.indexOf(b.priority);
   if(pa!==pb)return (pa<0?9:pa)-(pb<0?9:pb);
   const da=dlRank(a.deadline),db=dlRank(b.deadline);
@@ -49,7 +50,7 @@ function shown(){
   return (PG.rows||[]).filter(r=>r.kind===PG.kind&&(!f.type||r.type===f.type)&&(!f.status||r.status===f.status)
     &&(!f.priority||r.priority===f.priority)&&(!f.my||r.my_status===f.my)
     &&(!f.within||(isDate(r.deadline)&&daysTo(r.deadline)>=0&&daysTo(r.deadline)<=+f.within)))
-    .sort(PG.fileOrder?byFile:byDefault);
+    .sort(PG.prio?byPriority:byFile);
 }
 const opt=(v,l,cur)=>`<option value="${esc(v)}" ${cur===v?"selected":""}>${esc(l)}</option>`;
 const filt=(k,lab,map)=>`<select class="sel pgf" data-pgf="${k}" aria-label="${lab}">${opt("",lab+": all",PG.f[k])}${Object.entries(map).map(([v,l])=>opt(v,l,PG.f[k])).join("")}</select>`;
@@ -87,7 +88,7 @@ function table(list){
 }
 
 function view(){
-  if(PG.fileOrder===null)PG.fileOrder=!!localGet("pg_file_order");
+  if(PG.prio===null)PG.prio=!!localGet("pg_priority_sort");
   if(PG.for!==S.person&&!PG.loading)load();
   const list=shown(),n=k=>(PG.rows||[]).filter(r=>r.kind===k).length,f=PG.f;
   return `<div class="hero"><div><h1>Programs.</h1><p class="sub">Fellowships, ambassador roles, insight and leadership programs, and internships you apply to by hand. Tracking only: nothing here is ever auto-applied.</p></div>
@@ -96,9 +97,9 @@ function view(){
    <div class="panel apps pgpanel"><div class="tabsbar">${KINDS.map(([k,l])=>`<button class="tab ${PG.kind===k?"on":""}" data-pgk="${k}">${l}<span class="c">${n(k)}</span></button>`).join("")}</div>
     <div class="pgbar">${filt("type","Type",TYPE_L)}${filt("status","Status",STATUS_L)}${filt("priority","Priority",PRIO_L)}${filt("my","My status",MY_L)}
      <select class="sel pgf" data-pgf="within" aria-label="Deadline within">${opt("","Any deadline",f.within)}${[7,14,30,60].map(d=>opt(String(d),`Due within ${d} days`,f.within)).join("")}</select>
-     <label class="pgtoggle"><input type="checkbox" id="pgFileOrder" ${PG.fileOrder?"checked":""}> Sort: file order</label></div>
+     <label class="pgtoggle"><input type="checkbox" id="pgPrio" ${PG.prio?"checked":""}> Sort: priority first</label></div>
     ${table(list)}
-    ${list.length?`<div class="tfoot"><span class="s">Showing ${list.length} of ${n(PG.kind)}. ${PG.fileOrder?"In the CSV's own order.":"Priority first, then the soonest deadline."}</span></div>`:""}</div>`;
+    ${list.length?`<div class="tfoot"><span class="s">Showing ${list.length} of ${n(PG.kind)}. ${PG.prio?"Priority first, then the soonest deadline.":"In the CSV's own order."}</span></div>`:""}</div>`;
 }
 
 async function load(){
@@ -118,7 +119,7 @@ function bind(){
   document.querySelectorAll("[data-pgk]").forEach(b=>b.onclick=()=>{PG.kind=b.dataset.pgk;render()});
   document.querySelectorAll("[data-pgf]").forEach(s=>s.onchange=()=>{PG.f[s.dataset.pgf]=s.value;render()});
   document.querySelectorAll("[data-pgclear]").forEach(b=>b.onclick=()=>{for(const k in PG.f)PG.f[k]="";render()});
-  const fo=document.getElementById("pgFileOrder");if(fo)fo.onchange=()=>{PG.fileOrder=fo.checked;localSet("pg_file_order",fo.checked?"1":"");render()};
+  const pr=document.getElementById("pgPrio");if(pr)pr.onchange=()=>{PG.prio=pr.checked;localSet("pg_priority_sort",pr.checked?"1":"");render()};
   document.querySelectorAll("[data-pgopen]").forEach(b=>b.onclick=()=>{const id=+b.dataset.pgopen;PG.open.has(id)?PG.open.delete(id):PG.open.add(id);render()});
   document.querySelectorAll("[data-pgmy]").forEach(s=>s.onchange=()=>{
     const r=PG.rows.find(x=>x.id===+s.dataset.pgmy),body={my_status:s.value};

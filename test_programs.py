@@ -146,11 +146,13 @@ class ImporterTests(Store):
         self.assertEqual(d["paid"], "$500, paid monthly")
         self.assertEqual(d["eligibility"], "Founders, any year")
 
-    def test_default_sort(self):
+    def test_default_sort_is_file_order_and_priority_sort(self):
         self.imp(GOOD)
-        names = [r["name"] for r in self.rows("program")]
-        self.assertEqual(names, ["Example Fellowship A", "Example Ambassador B", "Example Accelerator D",
-                                 "Example Insight C", "Example Leadership E"])
+        names = [r["name"] for r in self.rows("program")]  # Kenny, Nov 27: the CSV's own order is the default
+        self.assertEqual(names, ["Example Fellowship A", "Example Ambassador B", "Example Insight C", "Example Accelerator D", "Example Leadership E"])
+        self.assertEqual([r["name"] for r in sorted(self.rows("program"), key=programs.sort_key)],
+                         ["Example Fellowship A", "Example Ambassador B", "Example Accelerator D",
+                          "Example Insight C", "Example Leadership E"])
         rows = [dict(priority="apply_now", deadline=d, file_order=i)
                 for i, d in enumerate(["Needs Verification", "rolling", "2027-05-01", "2027-01-01"])]
         self.assertEqual([r["deadline"] for r in sorted(rows, key=programs.sort_key)],
@@ -267,12 +269,13 @@ class SafetyTests(unittest.TestCase):
                 names |= {a.name.split(".")[0] for a in n.names}
             elif isinstance(n, ast.ImportFrom) and n.module:
                 names.add(n.module.split(".")[0])
-            elif isinstance(n, ast.Constant) and isinstance(n.value, str) and n.value.startswith("programs."):
+            elif isinstance(n, ast.Constant) and isinstance(n.value, str) and n.value.startswith("programs.handle"):
                 names.add("programs")  # a webext.ROUTES target
         return names
 
     def test_no_code_path_from_programs_to_auto_apply(self):
         allowed = {"programs.py", "import_programs.py", "webext.py"}
+        self.assertNotIn("programs", self.imports(REPO / "program_guard.py"))  # apply.py's read-only check
         for f in sorted(REPO.glob("*.py")):
             if f.name in allowed or f.name.startswith("test_"):
                 continue
@@ -281,7 +284,7 @@ class SafetyTests(unittest.TestCase):
         targets = {k: v for k, v in __import__("webext").ROUTES.items() if v.startswith("programs.")}
         self.assertEqual(set(targets), {("GET", "/api/programs"), ("POST", "/api/programs/annotate"),
                                         ("POST", "/api/programs/import")})
-        self.assertEqual(self.imports(REPO / "programs.py") - {"programs"}, {"csv", "re", "sqlite3", "threading", "datetime", "pathlib"})
+        self.assertEqual(self.imports(REPO / "programs.py"), {"csv", "re", "sqlite3", "threading", "datetime", "pathlib"})
         src = (REPO / "programs.py").read_text()
         for word in ("web.start", "save_rows", "tracker_file", "Popen"):
             self.assertFalse(word in src, word)
@@ -298,6 +301,69 @@ class SafetyTests(unittest.TestCase):
             self.assertEqual(r.returncode, 1, f"{f.name} is a fixture and must be committed")
 
 
+class ApplyGuardTests(Base):
+    """apply.py refuses links saved in Programs, before it adds a tracker row or opens a browser (Jeremy's PR 72 check)."""
+    PROG = "https://example.com/a"
+
+    def setUp(self):
+        self.ok = "https://t.wd1.myworkdayjobs.com/job/ok-new"
+
+    def sandbox(self, gated, rows=None):
+        b = self.box(rows if rows is not None else [row("ok-new", "new", approved="2026-11-01")],
+                     setting="require_approval: true\n" if gated else "")
+        programs.import_file(programs.db_path(b.root), "someone", "program", GOOD)
+        return b
+
+    def test_program_link_refused_with_approval_on_and_off(self):
+        variants = [self.PROG, "http://www.example.com/a/", self.PROG + "?utm_source=linkedin&ref=x#apply",
+                    "https://EXAMPLE.com/a", "https://example.com/d/source"]
+        for gated in (False, True):
+            for extra in ([], ["--auto-submit"], ["--retry"]):
+                if gated and extra == ["--auto-submit"]:
+                    continue  # refused for another reason when approval is on
+                with self.subTest(gated=gated, extra=extra):
+                    b = self.sandbox(gated)
+                    before = b.tracker.read_bytes()
+                    r = b.apply("--yes", *extra, *variants)
+                    self.assertNotEqual(r.returncode, 0)
+                    self.assertEqual(r.stdout.count("listed in Programs"), len(variants), r.stdout + r.stderr)
+                    self.assertFalse(b.browser_opened())
+                    self.assertEqual(b.calls(), [])
+                    self.assertEqual(b.tracker.read_bytes(), before)
+
+    def test_other_links_still_apply_and_batch_skips_program_rows(self):
+        b = self.sandbox(False, [row("ok-new", "new"), {**row("prog", "new"), "url": self.PROG + "/"}])
+        r = b.apply("--yes", self.PROG, self.ok)
+        self.assertIn("listed in Programs", r.stdout)
+        self.assertEqual(b.applied(), [self.ok])
+        b2 = self.sandbox(False, [row("ok-new", "new"), {**row("prog", "new"), "url": self.PROG + "/"}])
+        r = b2.apply("--yes")
+        self.assertEqual(b2.applied(), [self.ok])
+        self.assertEqual({x["url"]: x["status"] for x in b2.rows()}[self.PROG + "/"], "new")
+
+    def test_unreadable_programs_db_stops_everything(self):
+        b = self.box([row("ok-new", "new")], setting="")
+        db = programs.db_path(b.root)
+        db.parent.mkdir()
+        db.write_bytes(b"not a database" * 100)
+        r = b.apply("--yes")
+        self.assertNotEqual(r.returncode, 0)
+        self.assertIn("Programs", r.stdout + r.stderr)
+        self.assertFalse(b.browser_opened())
+        self.assertEqual(b.calls(), [])
+
+    def test_no_programs_db_changes_nothing(self):
+        b = self.box([row("ok-new", "new")], setting="")
+        b.apply("--yes")
+        self.assertEqual(b.applied(), [self.ok])
+        self.assertFalse((b.root / "data").exists())
+
+    def test_clean(self):
+        import program_guard as g
+        self.assertEqual(g.clean("http://www.Example.com/jobs/1/?utm_campaign=x&b=2&a=1#top"), "https://example.com/jobs/1?a=1&b=2")
+        self.assertNotEqual(g.clean("https://x.com/job?gh_jid=1"), g.clean("https://x.com/job?gh_jid=2"))
+
+
 class ApiTests(Base):
     def setUp(self):
         self.sandbox = self.box([row("A", "new")], setting="")
@@ -310,7 +376,7 @@ class ApiTests(Base):
         self.assertEqual(j["folder"], "profiles/tester/programs/")
         programs.import_file(self.db, "tester", "program", GOOD)
         code, j = self.w.call("/api/programs")
-        self.assertEqual([r["name"] for r in j["rows"]][:2], ["Example Fellowship A", "Example Ambassador B"])
+        self.assertEqual([r["name"] for r in j["rows"]][:3], ["Example Fellowship A", "Example Ambassador B", "Example Insight C"])
         self.assertNotIn("profile", j["rows"][0])
 
     def test_annotate_only_own_fields(self):
@@ -386,14 +452,13 @@ class PageTests(Base):
         page.locator("tbody tr[data-pgrow]").first.wait_for()
         nav = page.locator("#nav button").all_inner_texts()
         self.assertEqual([n.split("\n")[0] for n in nav][:3], ["Overview", "Applications", "Programs"])
-        self.assertEqual(self.names(page), ["Example Fellowship A", "Example Ambassador B", "Example Accelerator D",
-                                            "Example Insight C", "Example Leadership E"])
+        self.assertEqual(self.names(page), ["Example Fellowship A", "Example Ambassador B", "Example Insight C", "Example Accelerator D", "Example Leadership E"])  # file order by default
         view = page.locator("#view")
         self.assertEqual(view.get_by_role("button", name="Apply").count(), 0)
         self.assertNotIn("Apply to", view.inner_text())
         self.assertEqual(page.locator("tr", has_text="Example Leadership E").locator(".pg-past").count(), 1)  # 2026-09-30
-        page.locator("#pgFileOrder").check()
-        self.assertEqual(self.names(page)[:3], ["Example Fellowship A", "Example Ambassador B", "Example Insight C"])
+        page.locator("#pgPrio").check()
+        self.assertEqual(self.names(page)[:3], ["Example Fellowship A", "Example Ambassador B", "Example Accelerator D"])
         page.locator('[data-pgf="priority"]').select_option("monitor")
         self.assertEqual(self.names(page), ["Example Leadership E"])
         page.locator('[data-pgf="priority"]').select_option("")

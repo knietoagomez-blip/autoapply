@@ -245,7 +245,7 @@ def _deadline_rank(v):
 
 
 def sort_key(r):
-    """Default order: priority, then dated deadlines (soonest first), rolling, Needs Verification, then file order."""
+    """The optional "priority first" order (the page's default is file order): priority, then dated deadlines (soonest first), rolling, Needs Verification, then file order."""
     p = r["priority"]
     return (PRIORITIES.index(p) if p in PRIORITIES else len(PRIORITIES), _deadline_rank(r["deadline"]), r["file_order"])
 
@@ -267,7 +267,7 @@ def list_rows(db, profile, kind=None):
         con.close()
     for r in rows:
         r["missing_from_latest_import"] = bool(r["missing_from_latest_import"])
-    return sorted(rows, key=lambda r: (KINDS.index(r["kind"]), sort_key(r)))
+    return sorted(rows, key=lambda r: (KINDS.index(r["kind"]), r["file_order"]))  # the CSV's own order
 
 
 def annotate(db, profile, row_id, my_status=None, my_notes=None, submitted_at=None):

@@ -78,7 +78,7 @@ open -e profile.yaml
 |---|---|
 | first_name, last_name, email, phone | Her info. The email is the one every new account gets made with |
 | address1, city, county, state, postal_code, country | Her home address |
-| school, major, degree | e.g. "Rutgers", "Finance", "Bachelor" |
+| school, major, degree | e.g. "Rutgers New Brunswick", "Finance", "Bachelor". Include the campus: dropdowns list Rutgers Camden, Newark and New Brunswick separately, and plain "Rutgers" is left for you to pick |
 | grad_year, grad_month | When she graduates, e.g. 2028 and "May" |
 | gpa, major_gpa | e.g. "3.6". Leave major_gpa blank to reuse gpa |
 | relocate | "Yes" or "No" |

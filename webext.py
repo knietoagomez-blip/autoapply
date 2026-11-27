@@ -13,6 +13,9 @@ ROUTES = {  # (method, path) -> "module.function"
     ("GET", "/api/history"): "history.handle_get",
     ("POST", "/api/bulk"): "bulk.handle",
     ("GET", "/api/logo"): "logos.handle",
+    ("GET", "/api/programs"): "programs.handle_list",  # T51, tracking only
+    ("POST", "/api/programs/annotate"): "programs.handle_annotate",
+    ("POST", "/api/programs/import"): "programs.handle_import",
 }
 
 

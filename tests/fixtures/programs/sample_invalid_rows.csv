@@ -1,0 +1,8 @@
+name,organization,type,url,application_platform,deadline,eligibility,paid,hours_per_week,notes,status,source_url,priority
+Example Bad Type,Example Org H,webinar,https://example.com/h,Portal,2027-01-01,All,No,1,Bad type,open,https://example.com/h/source,apply_now
+Example Bad Status,Example Org I,fellowship,https://example.com/i,Portal,2027-01-01,All,No,1,Bad status,pending,https://example.com/i/source,apply_now
+Example Bad Priority,Example Org J,fellowship,https://example.com/j,Portal,2027-01-01,All,No,1,Bad priority,open,https://example.com/j/source,urgent
+Example Bad Date,Example Org K,fellowship,https://example.com/k,Portal,2027-02-30,All,No,1,Bad date,open,https://example.com/k/source,apply_now
+Example Bad URL,Example Org L,fellowship,http://example.com/l,Portal,2027-01-01,All,No,1,Bad url,open,https://example.com/l/source,apply_now
+,Example Org M,fellowship,https://example.com/m,Portal,2027-01-01,All,No,1,Empty name,open,https://example.com/m/source,apply_now
+Example Fellowship A,Example Org A,fellowship,https://example.com/a-old,Old Portal,rolling,Old eligibility,No,8,Older copy of row A,opening_soon,https://example.com/a/source,monitor

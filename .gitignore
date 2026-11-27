@@ -38,3 +38,7 @@ profiles/
 # developers: keep this copy on its test branch (updater.py)
 .stay-on-branch
 logo-cache/
+
+# Programs (T51): each person's program CSVs and the imported rows, personal notes in both
+/data/
+/programs/

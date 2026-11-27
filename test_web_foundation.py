@@ -9,8 +9,8 @@ from playwright.sync_api import sync_playwright
 import csvstore
 from test_approval import Base, REPO, row
 
-JS_NAMES = "theme sidebar charts celebrate logos bulk views export notify retry deadlines keys pipeline settings details runconsole activity density focus palette ats".split()
-CSS_NAMES = "theme sidebar charts celebrate logos bulk views notify retry deadlines keys pipeline settings details runconsole activity density focus palette visual ats".split()
+JS_NAMES = "theme sidebar charts celebrate logos bulk views export notify retry deadlines keys pipeline settings details runconsole activity density focus palette ats programs".split()
+CSS_NAMES = "theme sidebar charts celebrate logos bulk views notify retry deadlines keys pipeline settings details runconsole activity density focus palette visual ats programs".split()
 SLOTS = ["side-card", "overview-actions", "overview-after-stats", "overview-side", "apps-actions", "apps-above-table",
          "row-lead", "row-badges", "row-menu", "help", "settings"]
 

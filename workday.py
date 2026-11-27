@@ -185,6 +185,91 @@ def on_application(page, timeout):
     return False
 
 
+# ---------- emailed codes and "too many attempts" (copied from generic.py, which imports this file) ----------
+
+TOO_MANY = re.compile(r"too many attempts|maximum number of attempts|try again (later|in \d+)", re.I)
+
+
+class TooManyAttempts(Exception):
+    """The site is refusing more tries for now. The job becomes retry_later."""
+
+
+def check_too_many(page):
+    try:
+        found = TOO_MANY.search(page.inner_text("body")[:3000])
+    except Exception:
+        return
+    if found:
+        raise TooManyAttempts(found.group(0))
+
+
+CODE_PAGE = re.compile(r"verification code|confirm your identity|enter the code|one.?time (pass)?(code|password)|\botp\b|passcode|security code|we sent (you )?a code", re.I)
+CODE_INPUTS = ('input[autocomplete="one-time-code"], input[maxlength="1"], input[maxlength="4"], input[maxlength="6"], '
+               'input[maxlength="8"], input[inputmode="numeric"], input[name*="otp" i], input[id*="otp" i], '
+               'input[name*="code" i]:not([name*="zip" i]):not([name*="postal" i]), input[id*="passcode" i], input[placeholder*="code" i]')
+VERIFY_BTN = re.compile(r"^\s*(verify|confirm|continue|next)", re.I)
+# every visible box you can type in is a code box. An application step with a "Phone Code" box isn't a code page.
+ONLY_CODE_BOXES_JS = r"""sel => {
+  const boxes = [...document.querySelectorAll('input, textarea')].filter(e => e.getClientRects().length
+    && ['', 'text', 'tel', 'number', 'email', 'password', 'search', 'url', 'textarea'].includes(
+         e.tagName === 'TEXTAREA' ? 'textarea' : (e.getAttribute('type') || '')));
+  return boxes.length > 0 && boxes.every(e => e.matches(sel));
+}"""
+
+
+def is_code_page(page):
+    try:
+        if not CODE_PAGE.search(page.inner_text("body")[:5000]):
+            return False
+        return page.evaluate(ONLY_CODE_BOXES_JS, CODE_INPUTS) is True
+    except Exception:
+        return False
+
+
+def verify_button(page):
+    """The code page's Verify / Continue button. Never one that says Submit."""
+    for b in page.get_by_role("button", name=VERIFY_BTN).locator("visible=true").all():
+        if not is_submit(page, b):
+            return b
+    return None
+
+
+def handle_code_page(page, profile):
+    """Gets the code from the inbox and enters it, once per application. Otherwise asks the person:
+    wrong codes tried again and again are how a site gets to "too many attempts"."""
+    from codes import fetch_code
+    code = None
+    if "code-tried" not in RUN:
+        RUN.add("code-tried")
+        started = time.time() - 240  # the email was triggered a moment before this page appeared
+        code = fetch_code(started, profile.get("email"))
+    if code:
+        try:
+            singles = page.locator('input[maxlength="1"]').locator("visible=true")
+            if singles.count() >= len(code):
+                for d, box in zip(code, singles.all()):
+                    box.fill(d)
+            else:
+                box = page.locator(CODE_INPUTS).locator("visible=true").first
+                box.click(timeout=3000)
+                box.fill("")
+                page.keyboard.type(code, delay=80)
+            page.wait_for_timeout(800)
+            btn = verify_button(page)
+            if btn:
+                press_loc(btn, use_click_filter=True)
+                print("  entered verification code")
+                page.wait_for_timeout(4000)
+                check_too_many(page)
+                return
+        except TooManyAttempts:
+            raise
+        except Exception as e:
+            print("  couldn't enter the code:", str(e).splitlines()[0][:100])
+    pause(page, "Enter the verification code from your email in the browser, click Verify, then press Enter here.")
+    check_too_many(page)
+
+
 # ---------- start + sign in ----------
 
 def start_application(page, url):
@@ -250,6 +335,7 @@ def create_account(page, email, pw):
         cb.first.check(force=True)
     press(page, "createAccountSubmitButton")
     page.wait_for_timeout(4000)
+    check_too_many(page)
     if page.get_by_text(re.compile(r"already (exists|in use|registered)", re.I)).count():
         print("  account already exists, signing in instead")
         return "exists"
@@ -271,6 +357,7 @@ def sign_in(page, email, pw):
     fill_visible(page, "password", pw)
     press(page, "signInSubmitButton")
     page.wait_for_timeout(4000)
+    check_too_many(page)
     if page.get_by_text(SIGNIN_FAIL).count() or (has_errors(page) and visible(page, A("signInSubmitButton"), 500)):
         print("  sign-in failed")
         return False
@@ -297,7 +384,17 @@ def authenticate(page, profile, tenant):
     if result == "created":  # the account exists now, even if email verification is still pending
         accounts[tenant] = email
         save_accounts(accounts)
+    check_too_many(page)
+    if is_code_page(page):
+        handle_code_page(page, profile)
     if not on_application(page, 15000):
+        check_too_many(page)
+        if is_code_page(page):  # it can show up late
+            handle_code_page(page, profile)
+            if on_application(page, 15000):
+                accounts[tenant] = email
+                save_accounts(accounts)
+                return
         pause(page, "Finish sign-in in the browser (CAPTCHA, email verification, etc.) until the application form shows.")
         if not on_application(page, 3000):
             print("  still not on the application form, so not saving this account")
@@ -2351,12 +2448,25 @@ def apply_workday(page, url, profile, auto_submit=False):
 
 
 def run_steps(page, url, profile, auto_submit):
+    try:
+        return application_steps(page, url, profile, auto_submit)
+    except TooManyAttempts:
+        print("  site says too many attempts, skipping for now")
+        dump_page(page, "too many attempts")
+        return "retry_later"
+
+
+def application_steps(page, url, profile, auto_submit):
     rules = profile_fields.add_rules(rules_for(profile), profile)
     start_application(page, url)
     authenticate(page, profile, tenant_of(url))
     tried, stalled_clicks = set(), 0
     for _ in range(15):
         page.wait_for_timeout(2000)
+        check_too_many(page)
+        if is_code_page(page):
+            handle_code_page(page, profile)
+            continue
         fill_page(page, profile, rules, tried)
         nxt = find_next(page)
         if not nxt:

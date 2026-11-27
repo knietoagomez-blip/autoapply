@@ -1,1 +1,15 @@
-/* views: styles for its own chunk. */
+/* views (T39) */
+.views{margin-top:10px;display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:2px 0 12px}
+.vchip{display:inline-flex;align-items:center;border:1px solid var(--line);background:var(--panel2);border-radius:999px;overflow:hidden}
+.vchip.on{border-color:var(--accent);background:var(--accent-soft)}
+.vchip button{border:0;background:transparent;color:var(--ink);font:inherit;font-size:13px;cursor:pointer}
+.vchip .vc{padding:5px 6px 5px 12px}
+.vchip .vx{padding:5px 10px 5px 4px;color:var(--muted);font-size:15px;line-height:1}
+.vchip .vx:hover,.vchip .vx:focus-visible{color:var(--accent)}
+.vchip button:focus-visible,.vadd:focus-visible{outline:2px solid var(--accent);outline-offset:-2px;border-radius:999px}
+.vadd{border:1px dashed var(--line);background:transparent;color:var(--muted);font:inherit;font-size:13px;padding:5px 12px;border-radius:999px;cursor:pointer}
+.vadd:hover{border-color:var(--muted);color:var(--ink)}
+.vform{display:inline-flex;align-items:center;gap:6px;flex-wrap:wrap}
+.vform input{height:32px;border:1px solid var(--line);background:var(--panel2);color:var(--ink);border-radius:9px;padding:0 10px;font:inherit;font-size:13px;width:200px}
+.verr{color:var(--bad);font-size:12px}
+.vmax{color:var(--muted)}

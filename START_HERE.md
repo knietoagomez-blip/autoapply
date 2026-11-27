@@ -95,7 +95,7 @@ open -e profile.yaml
 | work_history (optional) | For "list your past employers" boxes. Blank = "Please see attached resume." |
 | middle_name, pronouns, minor | Optional. Blank = those boxes are left alone |
 | class_year | Optional. Year in school for "class standing" dropdowns, e.g. "Junior" |
-| honors, coursework, skills | Optional. Typed into boxes with those labels, e.g. "Excel, Python, Bloomberg" |
+| honors, coursework, skills | Optional. Typed into boxes with those labels, e.g. "Excel, Python, Bloomberg". A box that takes several values (a multi-select list, or a "type and press Enter" tag box) gets one entry per item; `languages` and `locations_ranked` work the same way |
 | sat_score, act_score | Optional. Only fill these if she wants scores shared |
 | locations_ranked | Optional list, best first, e.g. ["New York, NY", "Jersey City, NJ"]. Text boxes get all of them, dropdowns the first |
 | available_from | Optional. Internship start date for "available start date" boxes, e.g. "06/01/2027" |
@@ -110,7 +110,7 @@ open -e profile.yaml
 
 **firm_limits (optional):** the most applications to send to one firm, written as `"Firm name": 4`. A tracker firm counts when its name starts with that name, so "Example Bank & Co. LLC" counts for "Example Bank". Sent means submitted, submitted? or check, or flagged interviewing. Once a firm is at its limit, `apply.py` skips its other jobs and writes why in the notes. A link you pass yourself still goes ahead, with a warning.
 
-**essays (optional):** her own pre-written answers for essay boxes ("Why are you interested in...", "Tell us about yourself"). Each one has `keywords` (every word must be in the question) or a `match` regex, an `answer`, and an optional `short` version for tight limits. Answers are cut to the box's word or character limit, ending on a full sentence. Once at least one essay is set, an essay box with no match pauses the run so she can write it herself. `essays: []` = essay boxes are left for her, as before.
+**essays (optional):** your own pre-written answers for essay boxes ("Why are you interested in...", "Tell us about yourself"). Each one has `keywords` (every word must be in the question) or a `match` regex, an `answer`, and an optional `short` version for tight limits. Answers are cut to the box's word or character limit, ending on a full sentence. They also go into rich-text editor boxes (the ones with a formatting toolbar). Once at least one essay is set, an essay box with no match pauses the run so you can write it yourself. `essays: []` = essay boxes are left for you, as before.
 
 **checkbox_answers (optional):** for "select all that apply" questions. The built-in defaults are:
 - Type of employment: Summer / Internship

@@ -19,6 +19,9 @@ ROUTES = {  # (method, path) -> "module.function"
     ("POST", "/api/email/scan"): "email_integration.scan",
     ("POST", "/api/email/review"): "email_integration.review",
     ("POST", "/api/email/disconnect"): "email_integration.disconnect",
+    ("GET", "/api/programs"): "programs.handle_list",  # T51, tracking only
+    ("POST", "/api/programs/annotate"): "programs.handle_annotate",
+    ("POST", "/api/programs/import"): "programs.handle_import",
 }
 
 

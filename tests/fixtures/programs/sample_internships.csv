@@ -1,0 +1,3 @@
+name,organization,type,url,application_platform,deadline,eligibility,paid,hours_per_week,notes,status,source_url,priority
+Example Diversity Internship F,Example Org F,diversity,https://example.com/f,Greenhouse,2027-02-01,First-generation students,Yes,40,Summer 2027,open,https://example.com/f/source,apply_now
+Example Leadership Internship G,Example Org G,leadership,https://example.com/g,Company site,rolling,Juniors,Yes,40,Needs a referral,opening_soon,https://example.com/g/source,apply_soon

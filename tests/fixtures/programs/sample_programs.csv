@@ -1,0 +1,6 @@
+name,organization,type,url,application_platform,deadline,eligibility,paid,hours_per_week,notes,status,source_url,priority
+Example Fellowship A,Example Org A,fellowship,https://example.com/a,Example Portal,2027-01-15,Sophomores and juniors,Yes,5,Two essays and one recommendation,open,https://example.com/a/source,apply_now
+Example Ambassador B,Example Org B,ambassador,https://example.com/b,Google Form,rolling,All students,Stipend,3,Short form,open,https://example.com/b/source,apply_now
+Example Insight C,Example Org C,insight,https://example.com/c,Workday,Needs Verification,"Juniors, any major",No,0,Info session first,opening_soon,https://example.com/c/source,needs_my_check
+Example Accelerator D,Example Org D,accelerator,https://example.com/d,Email,2027-03-01,"Founders, any year","$500, paid monthly",10,"Ask about ""demo day"", cohort size | 2 interviews, then a pitch",open,https://example.com/d/source,apply_soon
+Example Leadership E,Example Org E,leadership,https://example.com/e,Handshake,2026-09-30,Members only,No,2,Already in the program,already_member,https://example.com/e/source,monitor

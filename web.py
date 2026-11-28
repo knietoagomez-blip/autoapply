@@ -697,13 +697,6 @@ def ping_info():
             "pid": os.getpid()}
 
 
-class Server(ThreadingHTTPServer):
-    """The page asks for about 40 /app files at once; the stdlib's listen backlog of 5 made a busy Mac
-    reset some of those connections, so a random feature file never loaded."""
-    request_queue_size = 128
-    daemon_threads = True
-
-
 class Handler(BaseHTTPRequestHandler):
     server_version = "HandsOff"
 

@@ -34,12 +34,13 @@ import csvstore
 import importer
 import updater
 import webext
-import paths
 from csvstore import load_rows, save_rows
 
 ROOT = Path(__file__).resolve().parent
-DATA_ROOT = paths.DATA_ROOT
-PROFILES = paths.PROFILES
+# Same rule as paths.py, kept here because web.py must not import paths.py (it picks one person
+# at import, and a copy of web.py elsewhere would read that copy's paths.py folder).
+DATA_ROOT = Path(os.environ.get("HANDSOFF_DATA_DIR", ROOT)).expanduser().resolve()
+PROFILES = DATA_ROOT / "profiles"
 PAGE = ROOT / "webapp" / "index.html"
 FAVICON = ROOT / "webapp" / "favicon.png"
 STATIC = {  # fixed list of files the page loads, all local so the app works offline

@@ -51,6 +51,7 @@
     .concat((HO.keys||[]).map(k=>({combo:k.combo,fn:k.fn})));
 
   const typing=t=>{if(!t||!t.tagName)return false;const n=t.tagName;
+    if(t.closest&&t.closest("dialog:not([open])"))return false;   // a box in a dialog just closed can keep focus for a moment
     if(n==="TEXTAREA"||n==="SELECT"||t.isContentEditable)return true;
     return n==="INPUT"&&!/^(checkbox|radio|button|submit|reset|range|color|file)$/i.test(t.type||"text")};
   const reset=()=>{K.pending="";clearTimeout(K.timer)};

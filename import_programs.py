@@ -16,11 +16,15 @@ from pathlib import Path
 import programs
 
 ROOT = Path(__file__).resolve().parent
+ROOT_NAME = "_root"  # same name web.py uses for the old layout (files in the repo root)
 
 
 def pick_profile(given):
     name = given or os.environ.get("AUTOAPPLY_PROFILE", "").strip()
     folders = sorted(p.name for p in (ROOT / "profiles").iterdir() if p.is_dir()) if (ROOT / "profiles").is_dir() else []
+    if not folders and ((ROOT / "profile.yaml").exists() or (ROOT / "tracker.csv").exists()):
+        if name in ("", ROOT_NAME):  # old single-person layout: the web app calls this person "_root"
+            return ROOT_NAME
     if not name:
         if len(folders) == 1:
             return folders[0]

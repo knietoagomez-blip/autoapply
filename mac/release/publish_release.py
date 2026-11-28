@@ -11,8 +11,11 @@ from pathlib import Path
 OWNER = "knietoagomez-blip"
 REPO = "handsoff-releases"
 API = f"https://api.github.com/repos/{OWNER}/{REPO}"
+# Upload order matters: an app that checks for updates mid-publish sees a new signature with an
+# old zip (or a new zip with an old checksum), refuses it and keeps its installed version.
 ASSETS = (
     "HandsOff-macos-universal.dmg",
+    "handsoff-source.zip.sig",
     "handsoff-source.zip",
     "handsoff-source.sha256",
 )
@@ -52,7 +55,7 @@ def main():
     if code == 404:
         code, payload = gh.request(f"{API}/releases", "POST", {
             "tag_name": "beta", "target_commitish": "main", "name": "HandsOff Mac beta",
-            "body": "Unsigned universal Mac beta. Updated automatically from the private source repository.",
+            "body": "Universal Mac beta (app not notarized; source updates signed). Updated automatically from the private source repository.",
             "prerelease": True,
         })
     elif code != 200:
@@ -66,7 +69,7 @@ def main():
     revision = os.environ.get("GITHUB_SHA", "local build")
     code, _ = gh.request(f"{API}/releases/{release_id}", "PATCH", {
         "name": "HandsOff Mac beta",
-        "body": f"Unsigned universal Mac beta built from private autoapply revision {revision}. New main merges replace these assets.",
+        "body": f"Universal Mac beta built from private autoapply revision {revision}. The app is not notarized; source updates are signed with the HandsOff release key. New main merges replace these assets.",
         "prerelease": True,
     })
     if code != 200:
@@ -75,14 +78,12 @@ def main():
     if code != 200:
         raise SystemExit(f"Couldn't list old beta assets (HTTP {code}).")
     existing = {item["name"]: item["id"] for item in json.loads(payload)}
-    for name in ASSETS:
+    upload_base = release["upload_url"].split("{", 1)[0]
+    for name in ASSETS:  # replace one asset at a time, in ASSETS order
         if name in existing:
             code, _ = gh.request(f"{API}/releases/assets/{existing[name]}", "DELETE")
             if code not in (204, 404):
                 raise SystemExit(f"Couldn't replace beta asset {name} (HTTP {code}).")
-
-    upload_base = release["upload_url"].split("{", 1)[0]
-    for name in ASSETS:
         url = upload_base + "?" + urllib.parse.urlencode({"name": name})
         code, payload = gh.request(url, "POST", (asset_dir / name).read_bytes(), "application/octet-stream")
         if code != 201:

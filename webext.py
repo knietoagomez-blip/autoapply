@@ -26,6 +26,8 @@ ROUTES = {  # (method, path) -> "module.function"
     ("POST", "/api/report"): "support.handle_build",
     ("GET", "/api/report/download"): "support.handle_download",
     ("POST", "/api/report/reveal"): "support.handle_reveal",
+    # Doctor (Top 10 #10): health check, read-only
+    ("GET", "/api/doctor"): "doctor.handle",
 }
 
 

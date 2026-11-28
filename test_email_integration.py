@@ -147,14 +147,13 @@ class OAuthSetupTests(unittest.TestCase):
         with patch.dict(os.environ, {"HANDSOFF_GOOGLE_CLIENT_ID": "dev.apps.googleusercontent.com"}):
             self.assertEqual(email._client("gmail"), "dev.apps.googleusercontent.com")
 
-    def test_google_secret_is_carried_from_secure_store_to_token_exchange(self):
+    def test_google_desktop_pkce_exchange_does_not_require_a_client_secret(self):
         class Web:
             def __init__(self, folder): self._folder = folder
             def folder(self, name): return self._folder
 
         with tempfile.TemporaryDirectory() as d, patch.dict(os.environ, {}, clear=False), \
                 patch.object(email, "_load_token", return_value=None), \
-                patch.object(email, "_load_client_secret", return_value="secret-from-keychain"), \
                 patch.object(email, "_save_token"):
             os.environ.pop("HANDSOFF_GOOGLE_CLIENT_ID", None)
             result = email.connect(Web(Path(d)), "tester", {"provider": "gmail"})
@@ -169,7 +168,21 @@ class OAuthSetupTests(unittest.TestCase):
                 message, status = email.callback({"state": [state], "code": ["one-time-code"]})
         self.assertEqual(status, 200)
         self.assertIn("connected", message)
-        self.assertEqual(posted["client_secret"], "secret-from-keychain")
+        self.assertNotIn("client_secret", posted)
+        self.assertIn("code_verifier", posted)
+
+    def test_google_secret_error_explains_desktop_client_setup(self):
+        state = "client-secret-test-state"
+        email._PENDING[state] = {"name": "tester", "provider": "gmail", "client_id": email._DEFAULT_GOOGLE_CLIENT_ID,
+                                 "verifier": "verifier", "redirect": "http://127.0.0.1:8765",
+                                 "expires": dt.datetime.now().timestamp() + 600}
+        response = type("Response", (), {"ok": False, "status_code": 400, "json": lambda self: {
+            "error": "invalid_request", "error_description": "client_secret is missing"}})()
+        with patch.object(email.requests, "post", return_value=response):
+            message, status = email.callback({"state": [state], "code": ["one-time-code"]})
+        self.assertEqual(status, 400)
+        self.assertIn("Desktop OAuth client", message)
+        self.assertNotIn("one-time-code", message)
 
     def test_callback_reports_safe_provider_error_without_leaking_auth_code(self):
         state = "callback-test-state"

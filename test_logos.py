@@ -349,9 +349,10 @@ class PageTests(Base):
         web = self.web(self.box(rows))
         page = self.browser.new_page()
         self.addCleanup(page.close)
-        self.errors, self.logo_requests = [], []
+        self.errors, logo_requests = [], []
+        page.logo_requests = logo_requests
         page.on("pageerror", lambda e: self.errors.append(str(e)))
-        page.on("request", lambda r: "/api/logo" in r.url and self.logo_requests.append(r.url))
+        page.on("request", lambda r, seen=logo_requests: "/api/logo" in r.url and seen.append(r.url))
         if on:
             page.add_init_script("try{localStorage.setItem('aa_logos','1')}catch(e){}")
         if handler:
@@ -371,7 +372,7 @@ class PageTests(Base):
     def test_site_icons_are_requested_by_default_and_tiles_remain_as_fallback(self):
         page = self.open(self.rows(), handler=lambda route: route.fulfill(status=404, body="{}", content_type="application/json"))
         page.wait_for_timeout(300)
-        self.assertEqual(len(self.logo_requests), 2)
+        self.assertEqual(len(page.logo_requests), 2)
         tiles = page.locator("tbody .flogo")
         self.assertEqual(tiles.count(), 4)
         texts = {t.inner_text() for t in tiles.all()}
@@ -414,8 +415,8 @@ class PageTests(Base):
         # re-render a few times: filters, search
         page.locator("#view [data-f]").first.click()
         page.wait_for_timeout(200)
-        self.assertEqual(len(self.logo_requests), 2, self.logo_requests)
-        self.assertEqual(len([u for u in self.logo_requests if "firm=Goldman%20Sachs" in u]), 1)
+        self.assertEqual(len(page.logo_requests), 2, page.logo_requests)
+        self.assertEqual(len([u for u in page.logo_requests if "firm=Goldman%20Sachs" in u]), 1)
         self.assertEqual(page.locator('tbody .flogo[data-firm="Goldman Sachs"] img').count(), 2)
         self.assertEqual(page.locator('tbody .flogo[data-firm="Truist"] img').count(), 0)
         self.assertEqual(page.locator('tbody .flogo[data-firm="Truist"]').first.inner_text(), "T")  # tile stays
@@ -434,12 +435,12 @@ class PageTests(Base):
         page.locator("#settings").click()
         page.locator("#logosOpt").uncheck()
         self.assertEqual(page.locator("tbody .flogo img").count(), 0)
-        n = len(self.logo_requests)
+        n = len(page.logo_requests)
         page.locator("#setClose").click()
         page.locator('#nav [data-s="overview"]').click()
         page.locator('#nav [data-s="apps"]').click()
         page.wait_for_timeout(300)
-        self.assertEqual(len(self.logo_requests), n)
+        self.assertEqual(len(page.logo_requests), n)
         self.assertEqual(page.evaluate("localStorage.getItem('aa_logos')"), "0")
 
 

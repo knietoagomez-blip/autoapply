@@ -22,6 +22,11 @@ ROUTES = {  # (method, path) -> "module.function"
     ("GET", "/api/programs"): "programs.handle_list",  # T51, tracking only
     ("POST", "/api/programs/annotate"): "programs.handle_annotate",
     ("POST", "/api/programs/import"): "programs.handle_import",
+    # T8: answers typed by hand at a pause, saved only on the person's click (learn.py)
+    ("GET", "/api/learn"): "learn.handle_list",
+    ("POST", "/api/learn/save"): "learn.handle_save",
+    ("POST", "/api/learn/ignore"): "learn.handle_ignore",
+    ("POST", "/api/learn/test"): "learn.handle_test",
 }
 
 

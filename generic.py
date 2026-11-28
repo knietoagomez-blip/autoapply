@@ -7,6 +7,7 @@ import paths
 import answers
 import profile_fields
 import essays
+import learn
 import richtext
 import assessments
 import dates
@@ -826,41 +827,51 @@ def form_signature(page):
     return page.url + "#" + names
 
 
+def snapshot(page):
+    """What the script sees on the page: url, buttons, every field with label/value/options, file inputs."""
+    data = page.evaluate("""(LABEL) => {
+      const lab = eval(LABEL);
+      // password, passcode and PIN boxes: only whether they hold something is saved, never what
+      const secret = e => e.type === 'password' || /pass ?word|pass ?code|pass ?phrase|passwd|\\bpwd\\b|\\bpin\\b|\\bpin ?code\\b/i.test(
+        [lab(e), ...[...(e.labels || [])].map(l => l.innerText), e.name, e.id,
+         ...['autocomplete', 'placeholder', 'aria-label'].map(a => e.getAttribute(a))]
+          .join(' | ').replace(/([a-z0-9])([A-Z])/g, '$1 $2').replace(/[_\\-\\[\\].]+/g, ' '));
+      return [...document.querySelectorAll('input,select,textarea')].filter(e => e.offsetParent !== null && e.type !== 'hidden')
+        .map(e => ({tag: e.tagName, type: e.type, name: e.name, id: e.id, role: e.getAttribute('role'),
+                    label: (lab(e) || '').slice(0, 120), value: secret(e) ? (e.value ? '(hidden)' : '') : (e.value || '').slice(0, 60),
+                    options: e.tagName === 'SELECT' ? [...e.options].slice(0, 15).map(o => o.text) : undefined}));
+    }""", LABEL_JS)
+    files = page.evaluate("""() => [...document.querySelectorAll('input[type=file]')].map(e => {
+        let n = e, ctx = ''; for (let i = 0; i < 10; i++) { n = n.parentElement; if (!n) break;
+          if ((n.innerText || '').trim().length > 15) { ctx = n.innerText.slice(0, 200); break; } }
+        return {id: e.id, name: e.name, accept: e.accept, hidden: e.offsetParent === null, ctx}; })""")
+    buttons = page.evaluate("""() => [...document.querySelectorAll('button,a,label,span,div')]
+        .filter(e => e.offsetParent && /select file|upload|attach|choose file/i.test(e.innerText || '') && (e.innerText || '').length < 40)
+        .map(e => ({tag: e.tagName, text: e.innerText.trim(), cls: e.className.toString().slice(0, 60)}))""")
+    all_buttons = page.evaluate("""() => [...document.querySelectorAll('button,a[role=button],input[type=submit],input[type=button]')]
+        .filter(e => e.getClientRects().length).map(e => (e.innerText || e.value || e.getAttribute('aria-label') || '').trim().slice(0, 40))
+        .filter(Boolean)""")
+    return {"url": page.url, "buttons": all_buttons[:40], "fields": data, "file_inputs": files,
+            "upload_buttons": buttons[:20]}
+
+
 def dump_fields(page):
     """Writes what the script sees on the page to debug_fields.json, for troubleshooting."""
     import json
     try:
-        data = page.evaluate("""(LABEL) => {
-          const lab = eval(LABEL);
-          // password, passcode and PIN boxes: only whether they hold something is saved, never what
-          const secret = e => e.type === 'password' || /pass ?word|pass ?code|pass ?phrase|passwd|\\bpwd\\b|\\bpin\\b|\\bpin ?code\\b/i.test(
-            [lab(e), ...[...(e.labels || [])].map(l => l.innerText), e.name, e.id,
-             ...['autocomplete', 'placeholder', 'aria-label'].map(a => e.getAttribute(a))]
-              .join(' | ').replace(/([a-z0-9])([A-Z])/g, '$1 $2').replace(/[_\\-\\[\\].]+/g, ' '));
-          return [...document.querySelectorAll('input,select,textarea')].filter(e => e.offsetParent !== null && e.type !== 'hidden')
-            .map(e => ({tag: e.tagName, type: e.type, name: e.name, id: e.id, role: e.getAttribute('role'),
-                        label: (lab(e) || '').slice(0, 120), value: secret(e) ? (e.value ? '(hidden)' : '') : (e.value || '').slice(0, 60),
-                        options: e.tagName === 'SELECT' ? [...e.options].slice(0, 15).map(o => o.text) : undefined}));
-        }""", LABEL_JS)
-        files = page.evaluate("""() => [...document.querySelectorAll('input[type=file]')].map(e => {
-            let n = e, ctx = ''; for (let i = 0; i < 10; i++) { n = n.parentElement; if (!n) break;
-              if ((n.innerText || '').trim().length > 15) { ctx = n.innerText.slice(0, 200); break; } }
-            return {id: e.id, name: e.name, accept: e.accept, hidden: e.offsetParent === null, ctx}; })""")
-        buttons = page.evaluate("""() => [...document.querySelectorAll('button,a,label,span,div')]
-            .filter(e => e.offsetParent && /select file|upload|attach|choose file/i.test(e.innerText || '') && (e.innerText || '').length < 40)
-            .map(e => ({tag: e.tagName, text: e.innerText.trim(), cls: e.className.toString().slice(0, 60)}))""")
-        all_buttons = page.evaluate("""() => [...document.querySelectorAll('button,a[role=button],input[type=submit],input[type=button]')]
-            .filter(e => e.getClientRects().length).map(e => (e.innerText || e.value || e.getAttribute('aria-label') || '').trim().slice(0, 40))
-            .filter(Boolean)""")
-        paths.ACTIVE.debug.write_text(json.dumps({"url": page.url, "buttons": all_buttons[:40], "fields": data, "file_inputs": files,
-                                                         "upload_buttons": buttons[:20]}, indent=1))
+        paths.ACTIVE.debug.write_text(json.dumps(snapshot(page), indent=1))
     except Exception as e:
         paths.ACTIVE.debug.write_text(f"dump failed: {e}")
 
 
 def pause(page, msg):
+    before = learn.capture(page)
     dump_fields(page)
-    ask_human(msg)
+    ask_human(msg)  # a SubmittedByHand raised here goes straight up: nothing below runs
+    try:  # learning from the person's own answers must never break a run
+        learn.note_changes(paths.ACTIVE.dir, before, learn.capture(page), page.url)
+    except Exception:
+        pass
 
 
 def wait_until_stable(page, max_s=12):

@@ -198,6 +198,14 @@ class Web:
         raise AssertionError("run did not finish")
 
 
+def echo_page_problems(page, test):
+    """Print the page's console errors and failed loads to stderr, so a CI log shows why a page test failed."""
+    tag = f"[page {test.id().split('.', 1)[-1]}]"
+    page.on("console", lambda m: m.type in ("error", "warning") and print(tag, "console", m.type, m.text[:500], file=sys.stderr))
+    page.on("requestfailed", lambda r: print(tag, "request failed", r.url, r.failure, file=sys.stderr))
+    page.on("response", lambda r: r.status >= 400 and "/api/logo" not in r.url and print(tag, "HTTP", r.status, r.url, file=sys.stderr))
+
+
 class Base(unittest.TestCase):
     def box(self, rows, **kw):
         b = Sandbox(rows, **kw)

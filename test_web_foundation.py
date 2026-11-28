@@ -7,7 +7,7 @@ import urllib.request
 from playwright.sync_api import sync_playwright
 
 import csvstore
-from test_approval import Base, REPO, row
+from test_approval import Base, REPO, row, echo_page_problems
 
 JS_NAMES = "theme sidebar charts celebrate logos bulk views export notify retry deadlines keys pipeline settings details runconsole activity density focus palette ats programs email learn report doctor filled".split()
 CSS_NAMES = "theme sidebar charts celebrate logos bulk views notify retry deadlines keys pipeline settings details runconsole activity density focus palette visual ats programs email learn report doctor filled".split()
@@ -97,6 +97,7 @@ class HookTests(Base):
         self.addCleanup(page.close)
         self.errors, self.logs = [], []
         page.on("pageerror", lambda e: self.errors.append(str(e)))
+        echo_page_problems(page, self)
         page.on("console", lambda m: self.logs.append(m.text) if m.type == "error" else None)
         # These tests pin the bare foundation, so a feature that adds its own tiles and settings is served empty here.
         page.route("**/app/logos.*", lambda r: r.fulfill(status=200, body="", content_type="text/css" if r.request.url.endswith(".css") else "text/javascript"))

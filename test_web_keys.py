@@ -3,7 +3,7 @@ import unittest
 
 from playwright.sync_api import sync_playwright
 
-from test_approval import Base, row
+from test_approval import Base, row, echo_page_problems
 
 
 class KeysTests(Base):
@@ -24,6 +24,7 @@ class KeysTests(Base):
         self.addCleanup(page.close)
         self.errors = []
         page.on("pageerror", lambda e: self.errors.append(str(e)))
+        echo_page_problems(page, self)
         page.goto(web.base)
         page.locator("#nav button").first.wait_for()
         page.locator('#nav [data-s="apps"]').click()

@@ -52,7 +52,15 @@ HO.slot("row-lead",({row})=>{
   return `<span class="flogo c${colorOf(f)}" data-firm="${esc(f)}" aria-hidden="true">${esc(monogram(f))}</span>`;
 },10);
 HO.on("render",want);
-HO.on("person",()=>{for(const[k,v]of[...got])if(v==="")got.delete(k)});  // another tracker may know the firm's site
+let sawPerson=false,activePerson=null;
+HO.on("person",person=>{
+  // Startup may emit the selected person after the first render already started
+  // icon requests. Keep those results; only a later profile switch can retry misses.
+  if(!sawPerson){sawPerson=true;activePerson=person;return}
+  if(person===activePerson)return;
+  activePerson=person;
+  for(const[k,v]of[...got])if(v==="")got.delete(k);  // another tracker may know the firm's site
+});
 HO.slot("settings",()=>`<fieldset><legend>Firm logos</legend>
   <label class="logoopt"><input type="checkbox" id="logosOpt" ${on()?"checked":""}> Show each firm's own site icon</label>
   <p class="s">On by default. HandsOff downloads each firm's own site icon from that firm's website when available. Only the firm's web address is contacted; nothing about you is sent. A letter tile stays in place when no icon is found.</p></fieldset>`,40);

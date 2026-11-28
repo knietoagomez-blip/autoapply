@@ -2,8 +2,8 @@
 .detail-trigger,.detail-close{display:inline-grid;place-items:center;border:1px solid transparent;background:transparent;color:var(--muted);border-radius:9px;cursor:pointer}
 .detail-trigger{width:32px;height:32px}.detail-trigger svg{width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
 .detail-trigger:hover,.detail-close:hover{color:var(--accent);border-color:color-mix(in srgb,var(--accent) 34%,var(--line));background:var(--accent-soft)}
-dialog.detail-dialog{position:fixed;inset:0 0 0 auto;margin:0 0 0 auto;width:min(540px,100vw);height:100dvh;max-height:none;padding:0;border:1px solid var(--line);border-right:0;border-radius:18px 0 0 18px;background:linear-gradient(160deg,color-mix(in srgb,var(--panel) 91%,var(--accent) 9%),var(--panel) 32%);color:var(--ink);box-shadow:-24px 0 70px rgba(0,0,0,.28);overflow:hidden}
-dialog.detail-dialog[open]{animation:drawerIn .24s var(--ease) both}dialog.detail-dialog::backdrop{background:rgba(6,7,12,.55);backdrop-filter:blur(5px)}
+dialog.detail-dialog{position:fixed;inset:0 0 0 auto;margin:0 0 0 auto;width:min(540px,100vw);height:100dvh;max-height:none;padding:0;border:1px solid var(--line);border-right:0;border-radius:18px 0 0 18px;background:linear-gradient(160deg,color-mix(in srgb,var(--panel) 91%,var(--accent) 9%),var(--panel) 32%);color:var(--ink);box-shadow:-24px 0 70px var(--shadow-medium);overflow:hidden}
+dialog.detail-dialog[open]{animation:drawerIn .24s var(--ease) both}dialog.detail-dialog::backdrop{background:var(--backdrop-scrim);backdrop-filter:blur(5px)}
 @keyframes drawerIn{from{opacity:.6;transform:translateX(20px)}to{opacity:1;transform:none}}
 .detail-head{position:sticky;top:0;z-index:2;display:flex;align-items:center;justify-content:space-between;gap:16px;padding:24px 26px;background:color-mix(in srgb,var(--panel) 94%,transparent);backdrop-filter:blur(16px);border-bottom:1px solid var(--line)}
 .detail-title{display:flex;align-items:center;gap:14px;min-width:0}.detail-title .flogo{width:44px;height:44px;border-radius:13px;font-size:14px}

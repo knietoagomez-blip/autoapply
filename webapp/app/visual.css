@@ -1,13 +1,31 @@
+/* Shared visual tokens and app-wide accessibility styles. */
+:root{
+  --focus-ring:#b4a8f2;
+  --focus-backdrop:var(--bg);
+  --shadow-soft:rgba(0,0,0,.06);
+  --shadow-medium:rgba(0,0,0,.28);
+  --shadow-strong:rgba(0,0,0,.45);
+  --backdrop-scrim:rgba(6,7,12,.55);
+  --logo-1:#a63d2f; --logo-2:#3e5f8a; --logo-3:#6b4a8c; --logo-4:#2f6b4a;
+  --logo-5:#8a5a1f; --logo-6:#8c3a5a; --logo-7:#2b6a73; --logo-8:#5b5f2a;
+  --logo-ink:#fff; --logo-image-bg:#fff; --logo-highlight:rgba(255,255,255,.18);
+}
+:root[data-theme="light"]{--focus-ring:#5a4bb0}
+
+/* Keep focus clear across controls, links, dialogs, and custom widgets. */
+:focus-visible{outline:3px solid var(--focus-ring)!important;outline-offset:2px!important;box-shadow:0 0 0 2px var(--focus-backdrop)}
+tbody tr:focus-within>td:first-child{box-shadow:inset 3px 0 0 var(--focus-ring)}
+
 /* Calm-future visual system: ambient color, precise edges, quiet motion. */
 body{background:radial-gradient(ellipse at 77% -18%,color-mix(in srgb,var(--accent) 10%,transparent),transparent 43%),radial-gradient(ellipse at 22% 12%,color-mix(in srgb,var(--info) 7%,transparent),transparent 35%),var(--bg)}
 .hero{position:relative;isolation:isolate}.hero:before{content:"";position:absolute;z-index:-1;left:-26px;top:-26px;width:min(620px,80%);height:150px;background:radial-gradient(ellipse at 30% 45%,color-mix(in srgb,var(--accent) 10%,transparent),color-mix(in srgb,var(--info) 5%,transparent) 42%,transparent 75%);filter:blur(20px);pointer-events:none}
-.panel{background:linear-gradient(145deg,color-mix(in srgb,var(--panel) 94%,var(--info) 6%),var(--panel) 58%);border-color:color-mix(in srgb,var(--ink) 10%,var(--line));box-shadow:inset 0 1px 0 color-mix(in srgb,var(--ink) 4%,transparent),0 12px 30px rgba(0,0,0,.06)}
+.panel{background:linear-gradient(145deg,color-mix(in srgb,var(--panel) 94%,var(--info) 6%),var(--panel) 58%);border-color:color-mix(in srgb,var(--ink) 10%,var(--line));box-shadow:inset 0 1px 0 color-mix(in srgb,var(--ink) 4%,transparent),0 12px 30px var(--shadow-soft)}
 .stat{background:linear-gradient(145deg,color-mix(in srgb,var(--panel) 91%,var(--accent) 9%),var(--panel) 66%);border-color:var(--glass-line);box-shadow:inset 0 1px 0 color-mix(in srgb,var(--ink) 4%,transparent);transition:transform .18s var(--ease),border-color .18s,box-shadow .18s}
 .stat:hover{transform:translateY(-2px);border-color:color-mix(in srgb,var(--accent) 45%,var(--line));box-shadow:0 12px 28px color-mix(in srgb,var(--accent) 8%,transparent)}
 .stat.good{background:linear-gradient(145deg,color-mix(in srgb,var(--okcard) 88%,var(--ok) 12%),var(--okcard));border-color:var(--okline)}
 .stat.bad{background:linear-gradient(145deg,color-mix(in srgb,var(--badcard) 88%,var(--bad) 12%),var(--badcard));border-color:var(--badline)}
 .btn,.ibtn,.sidelink,.tab,.link,.chart-toggle,.focus-toggle,.density-toggle{transition:transform .16s var(--ease),border-color .16s,background-color .16s,color .16s,box-shadow .16s}
-.btn:not(:disabled):hover{transform:translateY(-1px);box-shadow:0 7px 18px rgba(0,0,0,.12)}
+.btn:not(:disabled):hover{transform:translateY(-1px);box-shadow:0 7px 18px var(--shadow-medium)}
 svg.i{filter:drop-shadow(0 0 4px color-mix(in srgb,currentColor 14%,transparent))}
 .top .activity-pulse{margin-left:auto}
 .empty-state{display:grid;justify-items:center;gap:9px;text-align:center;padding:34px 20px;min-height:210px;align-content:center}
@@ -17,4 +35,7 @@ svg.i{filter:drop-shadow(0 0 4px color-mix(in srgb,currentColor 14%,transparent)
 .empty-signal svg{width:23px;height:23px}
 tr.status-changed>td{animation:rowSignal .65s ease-out}
 @keyframes rowSignal{0%{background:color-mix(in srgb,var(--accent) 15%,var(--panel))}100%{background:transparent}}
-@media(prefers-reduced-motion:reduce){.stat,.btn,.ibtn,.sidelink,.tab,.link,.chart-toggle,.focus-toggle,.density-toggle{transition:none}.stat:hover,.btn:not(:disabled):hover{transform:none}tr.status-changed>td{animation:none}}
+@media(prefers-reduced-motion:reduce){
+  *,*::before,*::after{scroll-behavior:auto!important;animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}
+  .stat:hover,.btn:not(:disabled):hover{transform:none}
+}

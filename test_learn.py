@@ -442,5 +442,70 @@ class LearnPage(WebPage):
         self.assertEqual(self.errors, [])
 
 
+class Safety(unittest.TestCase):
+    """Review fixes: rules that are too broad, keyword essays, and profile.yaml edits that would read back wrong."""
+    def setUp(self):
+        self.d = Path(tempfile.mkdtemp())
+        (self.d / "profile.yaml").write_text(PROFILE_YAML, encoding="utf-8")
+        self.web = StubWeb(self.d)
+
+    def put(self, *items, labels=()):
+        learn._write(self.d, {"items": list(items), "labels": list(labels)})
+
+    def item(self, label, answer, **kw):
+        r = learn.rule_for(label, [])
+        return dict({"id": learn.hashlib.sha1(learn.norm(label).encode()).hexdigest()[:10], "kind": "answer",
+                     "block": "answers", "field": "select", "label": label, "answer": answer,
+                     "match": r["match"], "words": r["words"]}, **kw)
+
+    def test_broad_patterns_refused_even_with_no_other_question_seen(self):
+        label = "Have you ever studied abroad?"
+        for broad in (".*", "you", "have you ever", "(?:)", "ever"):
+            with self.assertRaises(ValueError, msg=broad):
+                learn.check_match(broad, label, [])
+        learn.check_match("studied.{0,40}abroad", label, [])  # a specific one still passes
+        self.put(self.item(label, "No"))
+        before = (self.d / "profile.yaml").read_bytes()
+        with self.assertRaises(ValueError):
+            learn.handle_save(self.web, "x", {"items": [{"id": self.item(label, "No")["id"], "match": "have you ever"}]})
+        self.assertEqual((self.d / "profile.yaml").read_bytes(), before)
+        self.assertFalse(learn.handle_test(self.web, "x", {"match": ".*", "label": label})["valid"])
+
+    def test_keyword_essay_checked_by_its_keywords(self):
+        label = "Why do you want to work here?"
+        other = "Here at our firm, what work do you want to do?"
+        it = self.item(label, LONG.strip(), kind="essay", block="essays", field="textarea",
+                       keywords=learn._pick(learn._words(label), 3))
+        self.assertTrue(learn.evaluate(dict(it, keywords=[]), [other])["ok"])   # the pattern alone looks fine
+        self.assertFalse(learn.evaluate(it, [other])["ok"])                    # the keywords that get saved don't
+        self.put(it, labels=[label, other])
+        with self.assertRaises(ValueError):
+            learn.handle_save(self.web, "x", {"items": [{"id": it["id"]}]})
+
+    def test_essay_override_saved_as_a_pattern_so_it_wins(self):
+        import essays
+        old = {"match": "want to work here", "answer": "Old essay. " * 40}
+        prof = dict(PROFILE, essays=[old])
+        f = {"kind": "textarea", "key": "w", "label": "Why do you want to work here at the bank?"}
+        it = learn._item(f, f["label"], LONG.strip(), prof, [])
+        self.assertEqual((bool(it.get("old_answer")), it.get("keywords")), (True, None))
+        raw = learn.insert_entries("essays:\n" + learn._entry(dict(old, block="essays", use_match=True), 2), "essays", [it], top=True)
+        self.assertEqual(essays.find(f["label"], yaml.safe_load(raw))["answer"], LONG.strip())
+
+    def test_profile_that_would_read_back_wrong_is_not_saved(self):
+        label = "Which office location do you prefer for the summer?"
+        for raw, answer in (('"answers":\n  - match: "18 years"\n    answer: "Yes"\n', "Chicago"),  # quoted key
+                            ("\ufeffanswers:\n  - match: x\n    answer: y\n", "Chicago"),         # byte order mark
+                            (PROFILE_YAML, "Chi\x85cago")):                                       # NEL
+            (self.d / "profile.yaml").write_text(raw, encoding="utf-8")
+            self.put(self.item(label, answer))
+            with self.assertRaises(ValueError, msg=repr(raw[:12])):
+                learn.handle_save(self.web, "x", {"items": [{"id": self.item(label, answer)["id"]}]})
+            self.assertEqual((self.d / "profile.yaml").read_text(encoding="utf-8"), raw)
+        (self.d / "profile.yaml").write_text(PROFILE_YAML, encoding="utf-8")
+        self.put(self.item(label, "Chicago"))
+        self.assertEqual(learn.handle_save(self.web, "x", {"items": [{"id": self.item(label, "Chicago")["id"]}]})["saved"], 1)
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -48,4 +48,7 @@ logo-cache/
 /programs/
 learn_pending.json
 learn_pending.json.tmp
+
+# Report a problem (support.py): redacted zips for the person to send
+/reports/
 filled_fields.json

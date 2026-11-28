@@ -27,6 +27,10 @@ ROUTES = {  # (method, path) -> "module.function"
     ("POST", "/api/learn/save"): "learn.handle_save",
     ("POST", "/api/learn/ignore"): "learn.handle_ignore",
     ("POST", "/api/learn/test"): "learn.handle_test",
+    # Report a problem (support.py): a redacted zip, nothing is uploaded
+    ("POST", "/api/report"): "support.handle_build",
+    ("GET", "/api/report/download"): "support.handle_download",
+    ("POST", "/api/report/reveal"): "support.handle_reveal",
     # Doctor (Top 10 #10): health check, read-only
     ("GET", "/api/doctor"): "doctor.handle",
     ("GET", "/api/filled"): "filled.handle_get",  # What I filled sheet at the review pause

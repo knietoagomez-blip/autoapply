@@ -832,9 +832,14 @@ def dump_fields(page):
     try:
         data = page.evaluate("""(LABEL) => {
           const lab = eval(LABEL);
+          // password, passcode and PIN boxes: only whether they hold something is saved, never what
+          const secret = e => e.type === 'password' || /pass ?word|pass ?code|pass ?phrase|passwd|\\bpwd\\b|\\bpin\\b|\\bpin ?code\\b/i.test(
+            [lab(e), ...[...(e.labels || [])].map(l => l.innerText), e.name, e.id,
+             ...['autocomplete', 'placeholder', 'aria-label'].map(a => e.getAttribute(a))]
+              .join(' | ').replace(/([a-z0-9])([A-Z])/g, '$1 $2').replace(/[_\\-\\[\\].]+/g, ' '));
           return [...document.querySelectorAll('input,select,textarea')].filter(e => e.offsetParent !== null && e.type !== 'hidden')
             .map(e => ({tag: e.tagName, type: e.type, name: e.name, id: e.id, role: e.getAttribute('role'),
-                        label: (lab(e) || '').slice(0, 120), value: (e.value || '').slice(0, 60),
+                        label: (lab(e) || '').slice(0, 120), value: secret(e) ? (e.value ? '(hidden)' : '') : (e.value || '').slice(0, 60),
                         options: e.tagName === 'SELECT' ? [...e.options].slice(0, 15).map(o => o.text) : undefined}));
         }""", LABEL_JS)
         files = page.evaluate("""() => [...document.querySelectorAll('input[type=file]')].map(e => {

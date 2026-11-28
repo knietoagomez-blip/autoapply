@@ -4,7 +4,7 @@ import unittest
 
 from playwright.sync_api import sync_playwright
 
-from test_approval import Base, row, url
+from test_approval import Base, row, url, echo_page_problems
 
 INIT = """
 window.__notes=[];
@@ -35,6 +35,7 @@ class Page(Base):
         self.addCleanup(page.close)
         self.errors = []
         page.on("pageerror", lambda e: self.errors.append(str(e)))
+        echo_page_problems(page, self)
         page.add_init_script(INIT)
         page.goto(w.base)
         page.locator("#nav").wait_for()

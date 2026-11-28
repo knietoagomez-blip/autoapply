@@ -120,10 +120,10 @@ def _poll(since_ts, fallback_email, timeout, pick, what):
                 _, msg = M.fetch(i, "(BODY.PEEK[])")
                 m = email.message_from_bytes(msg[0][1])
                 try:
-                    when = email.utils.parsedate_to_datetime(m["Date"])
-                    if when.tzinfo is None:  # "-0000" = zone not given: RFC 5322 says read it as UTC, not local time
-                        when = when.replace(tzinfo=timezone.utc)
-                    sent = when.timestamp()
+                    sent = email.utils.parsedate_to_datetime(m["Date"])
+                    if sent.tzinfo is None:  # "-0000" = zone not given: read it as UTC, not this Mac's local time
+                        sent = sent.replace(tzinfo=timezone.utc)
+                    sent = sent.timestamp()
                 except Exception:
                     continue
                 if sent < since_ts:

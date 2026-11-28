@@ -14,9 +14,8 @@ import sys
 from pathlib import Path
 
 import programs
-
-# Same rule as paths.py. Not imported: paths.py picks one person at import and stops when the
-# --profile folder has no profile.yaml yet, before this script can say what's wrong.
+# Same data folder as paths.DATA_ROOT, without importing paths.py: it picks a person at import and exits
+# on an unknown one, before pick_profile can answer (exit 2, old root layout as '_root').
 ROOT = Path(os.environ.get("HANDSOFF_DATA_DIR", Path(__file__).resolve().parent)).expanduser().resolve()
 ROOT_NAME = "_root"  # same name web.py uses for the old layout (files in the repo root)
 

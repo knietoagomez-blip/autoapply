@@ -1,7 +1,7 @@
 """QOL interactions: command palette, pipeline, compact list, and the application detail drawer."""
 from playwright.sync_api import sync_playwright
 
-from test_approval import Base, row
+from test_approval import Base, row, echo_page_problems
 
 
 class QolTests(Base):
@@ -22,6 +22,7 @@ class QolTests(Base):
         self.addCleanup(page.close)
         self.errors = []
         page.on("pageerror", lambda e: self.errors.append(str(e)))
+        echo_page_problems(page, self)
         page.goto(web.base)
         page.locator("#view .hero").wait_for()
         return page

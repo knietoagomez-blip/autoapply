@@ -1,0 +1,12 @@
+test_csvstore
+test_discovery
+test_email_integration
+test_firm_limits
+test_mac_app
+test_run_log
+test_sources
+test_status_list
+test_stdin_peek
+test_tracker_review
+test_watchlist
+test_workday

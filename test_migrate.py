@@ -1,4 +1,5 @@
 """Task 1: migration copies old HandsOff profiles without changing their source."""
+import ast
 import os
 import shutil
 import tempfile
@@ -73,6 +74,14 @@ class MigrationTests(unittest.TestCase):
     def post(self, source=None, people=None):
         return migrate.handle_post(self.web, "", {"source": str(source or self.source),
                                                    "people": people or [{"name": "ann"}]})
+
+    def test_migration_does_not_import_programs_feature(self):
+        tree = ast.parse(Path(migrate.__file__).read_text(encoding="utf-8"))
+        imported = {alias.name.split(".")[0] for node in ast.walk(tree) if isinstance(node, ast.Import)
+                    for alias in node.names}
+        imported.update(node.module.split(".")[0] for node in ast.walk(tree)
+                        if isinstance(node, ast.ImportFrom) and node.module)
+        self.assertNotIn("programs", imported)
 
     def test_get_is_release_only_and_lists_profile_metadata_without_values(self):
         plant_person(self.source)

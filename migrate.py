@@ -18,6 +18,19 @@ FIXED_FILES = ("profile.yaml", "secrets.env", "tracker.csv", "accounts.json", "f
 EMAIL_FILES = ("email_oauth.json", "email_suggestions.json", "email_events.json")
 NAME_RE = re.compile(r"[a-z0-9][a-z0-9_-]{0,30}\Z")
 DOC_PATTERNS = ("resume*", "transcript*", "cover*", "cover-letter*", "cover_letter*")
+PROGRAMS_SCHEMA = """
+CREATE TABLE IF NOT EXISTS programs (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  profile TEXT NOT NULL, kind TEXT NOT NULL, key_org TEXT NOT NULL, key_name TEXT NOT NULL,
+  name TEXT NOT NULL DEFAULT '', organization TEXT NOT NULL DEFAULT '', type TEXT NOT NULL DEFAULT '',
+  url TEXT NOT NULL DEFAULT '', application_platform TEXT NOT NULL DEFAULT '', deadline TEXT NOT NULL DEFAULT '',
+  eligibility TEXT NOT NULL DEFAULT '', paid TEXT NOT NULL DEFAULT '', hours_per_week TEXT NOT NULL DEFAULT '',
+  notes TEXT NOT NULL DEFAULT '', status TEXT NOT NULL DEFAULT '', source_url TEXT NOT NULL DEFAULT '',
+  priority TEXT NOT NULL DEFAULT '', file_order INTEGER NOT NULL DEFAULT 0, imported_at TEXT NOT NULL DEFAULT '',
+  source_file TEXT NOT NULL DEFAULT '', missing_from_latest_import INTEGER NOT NULL DEFAULT 0,
+  my_status TEXT NOT NULL DEFAULT 'not_started', my_notes TEXT NOT NULL DEFAULT '', submitted_at TEXT NOT NULL DEFAULT '',
+  UNIQUE (profile, kind, key_org, key_name))
+"""
 
 
 def _release():
@@ -345,9 +358,8 @@ def _copy_programs(source_root, web, mappings):
         cols = [r[1] for r in src.execute("PRAGMA table_info(programs)")]
         if not cols or "profile" not in cols:
             return 0
-        # Use the project's schema to initialize an empty target DB and retain newer target rows.
-        import programs
-        dst.executescript(programs.SCHEMA)
+        # Keep migration independent of the Programs feature and retain newer target rows.
+        dst.executescript(PROGRAMS_SCHEMA)
         dst.execute("BEGIN IMMEDIATE")
         insert_cols = [c for c in cols if c != "id"]
         colsql = ",".join('"' + c.replace('"', '""') + '"' for c in insert_cols)

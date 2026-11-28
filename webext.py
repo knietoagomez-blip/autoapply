@@ -27,6 +27,8 @@ ROUTES = {  # (method, path) -> "module.function"
     ("POST", "/api/learn/save"): "learn.handle_save",
     ("POST", "/api/learn/ignore"): "learn.handle_ignore",
     ("POST", "/api/learn/test"): "learn.handle_test",
+    # Doctor (Top 10 #10): health check, read-only
+    ("GET", "/api/doctor"): "doctor.handle",
 }
 
 

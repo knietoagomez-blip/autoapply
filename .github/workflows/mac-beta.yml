@@ -4,26 +4,50 @@ on:
   push:
     branches: [main]
   workflow_dispatch:
+    inputs:
+      publish:
+        description: "Publish the beta release (only runs on main)"
+        type: boolean
+        default: false
 
 permissions:
   contents: read
 
 concurrency:
-  group: handsoff-mac-beta
+  group: handsoff-mac-beta-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
-  build-and-publish:
-    if: github.ref == 'refs/heads/main'
+  test:
     runs-on: [self-hosted, macOS, ARM64]
-    timeout-minutes: 45
+    timeout-minutes: 60
+    env:
+      HANDSOFF_NO_UPDATE: "1"
+      CI: "1"
     steps:
       - uses: actions/checkout@v4
         with:
           ref: ${{ github.sha }}
-      - name: Build universal unsigned Mac app
-        run: mac/release/build.sh
+      - name: Build universal Mac app (signed source zip when publishing)
+        env:
+          HANDSOFF_GOOGLE_CLIENT_SECRET: ${{ secrets.HANDSOFF_GOOGLE_CLIENT_SECRET }}
+          HANDSOFF_SIGNING_KEY: ${{ (github.ref == 'refs/heads/main' && (github.event_name == 'push' || inputs.publish)) && secrets.HANDSOFF_SIGNING_KEY || '' }}
+          HANDSOFF_REQUIRE_SIGNING: ${{ (github.ref == 'refs/heads/main' && (github.event_name == 'push' || inputs.publish)) && '1' || '' }}
+        run: |
+          if [[ "$PUBLISH" == "true" && -z "${HANDSOFF_GOOGLE_CLIENT_SECRET:-}" ]]; then
+            echo "::error::Set HANDSOFF_GOOGLE_CLIENT_SECRET in repository Actions secrets before publishing the Mac beta."
+            exit 1
+          fi
+          mac/release/build.sh
+      - name: Keep the DMG from a build-only run
+        if: env.PUBLISH != 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: HandsOff-build-only
+          path: build/mac-universal/*.dmg
+          retention-days: 7
       - name: Publish public beta assets
+        if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || inputs.publish)
         env:
           HANDSOFF_PUBLIC_RELEASE_TOKEN: ${{ secrets.HANDSOFF_PUBLIC_RELEASE_TOKEN }}
           GITHUB_SHA: ${{ github.sha }}

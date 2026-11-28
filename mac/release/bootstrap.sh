@@ -1,77 +1,250 @@
 #!/bin/bash
-# Download/update the replaceable source and launch it with a private per-user runtime.
+# HandsOff Mac launcher. Finds the newest signed source, prepares its Python env, starts web.py,
+# and only marks a version as current once it has answered on the local port.
+#
+# Files in $SUPPORT (~/Library/Application Support/HandsOff):
+#   current, previous      source SHA-256 of the running and the last good version
+#   skip-version           a version that failed to start (or that the person left): not retried
+#   use-previous           set by the app's "Use previous version" button, honored once
+#   last-update.json       result of this launch (contract 2 in the Top 10 plan)
+#   logs/launcher.log      this script's and web.py's output, rotated at 5 MB (contract 3)
+#   versions/<sha>/        unpacked source; .env-name says which env it runs in
+#   envs/<arch>-<req hash> Python env, shared by every version with the same requirements.txt
+#
+# Every outside program can be swapped by a HANDSOFF_TEST_* variable so test_release.py can run
+# this script on Linux with fakes. The app removes HANDSOFF_TEST_* from its environment.
 set -euo pipefail
 
 OWNER_REPO="knietoagomez-blip/handsoff-releases"
 RELEASE="https://github.com/${OWNER_REPO}/releases/download/beta"
 SUPPORT="${HANDSOFF_SUPPORT_DIR:?missing support directory}"
 RESOURCES="${HANDSOFF_APP_RESOURCES:?missing app resources directory}"
-case "$(/usr/bin/uname -m)" in
+
+CURL="${HANDSOFF_TEST_CURL:-/usr/bin/curl}"
+SHASUM="${HANDSOFF_TEST_SHASUM:-/usr/bin/shasum}"
+UNZIP="${HANDSOFF_TEST_UNZIP:-/usr/bin/unzip}"
+DITTO="${HANDSOFF_TEST_DITTO:-/usr/bin/ditto}"
+OPEN="${HANDSOFF_TEST_OPEN:-/usr/bin/open}"
+UNAME="${HANDSOFF_TEST_UNAME:-/usr/bin/uname}"
+CAFFEINATE="${HANDSOFF_TEST_CAFFEINATE:-/usr/bin/caffeinate}"
+VERIFY="${HANDSOFF_TEST_VERIFY:-$RESOURCES/verify-source}"
+PUBKEY="$RESOURCES/release.pub"
+PORT="${HANDSOFF_TEST_PORT:-8765}"
+HEALTH_SECONDS="${HANDSOFF_TEST_HEALTH_SECONDS:-90}"
+BASE="http://127.0.0.1:$PORT"
+
+case "$("$UNAME" -m)" in
   arm64) ARCH="arm64" ;;
   x86_64) ARCH="x86_64" ;;
   *) echo "This beta supports Apple silicon and Intel Macs."; exit 1 ;;
 esac
-UV="$RESOURCES/uv-$ARCH"
-mkdir -p "$SUPPORT/versions" "$SUPPORT/envs" "$SUPPORT/data"
-chmod 700 "$SUPPORT" "$SUPPORT/data"
+UV="${HANDSOFF_TEST_UV:-$RESOURCES/uv-$ARCH}"
 
-# A second launch opens the running app instead of upgrading packages under a live server.
-if /usr/bin/curl -fsS --max-time 2 http://127.0.0.1:8765/ >/dev/null 2>&1; then
-  /usr/bin/open http://127.0.0.1:8765/
+mkdir -p "$SUPPORT/versions" "$SUPPORT/envs" "$SUPPORT/data" "$SUPPORT/logs"
+chmod 700 "$SUPPORT" "$SUPPORT/data" "$SUPPORT/logs"
+
+# ---------- launcher log (contract 3) ----------
+LOG="$SUPPORT/logs/launcher.log"
+if [[ -f "$LOG" ]] && (( $(/usr/bin/wc -c < "$LOG") > 5 * 1024 * 1024 )); then
+  if [[ -f "$LOG.1" ]]; then mv -f "$LOG.1" "$LOG.2"; fi
+  mv -f "$LOG" "$LOG.1"
+fi
+exec > >(/usr/bin/tee -a "$LOG") 2>&1
+export HANDSOFF_LOG_DIR="$SUPPORT/logs"
+
+say() { printf '%s %s\n' "$(date '+%Y-%m-%d %H:%M:%S')" "$*"; }
+
+# ---------- stopping ----------
+WEB=""
+CHILD=""
+TMP=""
+# Long steps run in the background and are waited for, so a quit signal is handled at once
+# instead of after a several-minute install.
+run() {
+  "$@" &
+  CHILD=$!
+  local code=0
+  wait "$CHILD" || code=$?
+  CHILD=""
+  return "$code"
+}
+stop_web() {  # SIGTERM web.py (it stops its runs and Chromium), SIGKILL after 15 s
+  [[ -n "$WEB" ]] || return 0
+  kill -TERM "$WEB" 2>/dev/null || true
+  local i
+  for ((i = 0; i < 30; i++)); do
+    kill -0 "$WEB" 2>/dev/null || break
+    sleep 0.5
+  done
+  kill -KILL "$WEB" 2>/dev/null || true
+  wait "$WEB" 2>/dev/null || true
+  WEB=""
+}
+on_signal() {
+  trap - TERM INT HUP
+  say "Closing HandsOff."
+  if [[ -n "$CHILD" ]]; then kill -TERM "$CHILD" 2>/dev/null || true; fi
+  stop_web
+  if [[ -n "$TMP" ]]; then rm -rf "$TMP"; fi
   exit 0
-fi
+}
+trap on_signal TERM INT HUP
+trap 'if [[ -n "$TMP" ]]; then rm -rf "$TMP"; fi' EXIT
 
-echo "Checking for the latest HandsOff beta…"
+# ---------- small helpers ----------
+sha_of() { "$SHASUM" -a 256 "$1" | /usr/bin/awk '{print tolower($1)}'; }
+is_sha() { [[ "$1" =~ ^[0-9a-f]{64}$ ]]; }
+installed() { is_sha "$1" && [[ -f "$SUPPORT/versions/$1/web.py" ]]; }
+read_sha() {  # prints the file's sha, or nothing if it is missing or not a sha
+  local value
+  value="$(/usr/bin/tr -d '[:space:]' < "$SUPPORT/$1" 2>/dev/null | /usr/bin/tr 'A-F' 'a-f' || true)"
+  if is_sha "$value"; then printf '%s' "$value"; fi
+}
+write_file() {  # atomic write of one line
+  printf '%s\n' "$2" > "$SUPPORT/$1.tmp"
+  mv -f "$SUPPORT/$1.tmp" "$SUPPORT/$1"
+}
+json_str() {  # "text" with JSON escapes, or null when empty
+  if [[ -z "$1" ]]; then printf 'null'; return; fi
+  local s="${1//\\/\\\\}"
+  s="${s//\"/\\\"}"
+  printf '"%s"' "$s"
+}
+
+# What answers on the port: handsoff, other or none. /api/ping first (contract 1), then the
+# Server header, which web.py has always sent as "HandsOff".
+probe() {
+  local body headers
+  if body="$("$CURL" -fsS --max-time 2 "$BASE/api/ping" 2>/dev/null)" && \
+     [[ "$body" =~ \"app\"[[:space:]]*:[[:space:]]*\"HandsOff\" ]]; then
+    echo handsoff; return
+  fi
+  headers="$("$CURL" -sS --max-time 2 -o /dev/null -D - "$BASE/" 2>/dev/null || true)"
+  if [[ -z "$headers" ]]; then echo none
+  elif printf '%s\n' "$headers" | /usr/bin/grep -qiE '^server:[[:space:]]*HandsOff'; then echo handsoff
+  else echo other
+  fi
+}
+
+# ---------- second launch ----------
+case "$(probe)" in
+  handsoff)
+    say "HandsOff is already running. Opening it."
+    "$OPEN" "$BASE/"
+    exit 0 ;;
+  other)
+    say "Port $PORT is used by another app. Quit it and open HandsOff again."
+    exit 1 ;;
+esac
+
 TMP="$SUPPORT/download-$$"
+rm -rf "$TMP"
 mkdir -p "$TMP"
-trap 'rm -rf "$TMP"' EXIT
-OLD="$(/bin/cat "$SUPPORT/current" 2>/dev/null || true)"
-if [[ ! "$OLD" =~ ^[[:xdigit:]]{64}$ ]]; then OLD=""; fi
-: > "$TMP/source.sha256"
-/usr/bin/curl --fail --location --silent --show-error --retry 2 \
-  "$RELEASE/handsoff-source.sha256" -o "$TMP/source.sha256" || true
-EXPECTED="$(/usr/bin/awk '{print $1}' "$TMP/source.sha256")"
-ACTUAL=""
-if [[ -n "$EXPECTED" && "$EXPECTED" == "$OLD" && -f "$SUPPORT/versions/$OLD/web.py" ]]; then
-  ACTUAL="$OLD"
-elif [[ -n "$EXPECTED" ]]; then
-  /usr/bin/curl --fail --location --silent --show-error --retry 2 \
-    "$RELEASE/handsoff-source.zip?fresh=$(date +%s)" -o "$TMP/source.zip" || true
-  if [[ -f "$TMP/source.zip" ]]; then
-    ACTUAL="$(/usr/bin/shasum -a 256 "$TMP/source.zip" | /usr/bin/awk '{print $1}')"
+CUR="$(read_sha current)"; installed "$CUR" || CUR=""
+PREV="$(read_sha previous)"; installed "$PREV" || PREV=""
+SKIP="$(read_sha skip-version)"
+CANDIDATE=""
+STATE=""
+MESSAGE=""
+REASON=""
+
+# Unpack a verified zip into versions/<sha>. A half copy is never left under the real name.
+install_zip() {
+  local zip="$1" sha="$2" dest="$SUPPORT/versions/$2"
+  rm -rf "$TMP/unpacked" "$dest.partial"
+  if ! "$UNZIP" -q "$zip" -d "$TMP/unpacked"; then REASON="its archive couldn't be unpacked"; return 1; fi
+  if [[ ! -f "$TMP/unpacked/handsoff/web.py" || ! -f "$TMP/unpacked/handsoff/requirements.txt" ]]; then
+    REASON="its archive is missing HandsOff files"; return 1
   fi
-fi
-if [[ -z "$ACTUAL" || ( -n "$EXPECTED" && "$EXPECTED" != "$ACTUAL" ) ]]; then
-  if [[ -n "$OLD" && -f "$SUPPORT/versions/$OLD/web.py" ]]; then
-    echo "The latest beta couldn't be downloaded or verified; keeping the installed source."
-    ACTUAL="$OLD"
-    EXPECTED="$OLD"
+  mkdir -p "$dest.partial"
+  "$DITTO" "$TMP/unpacked/handsoff" "$dest.partial" || { REASON="its files couldn't be copied"; return 1; }
+  rm -rf "$dest"
+  mv "$dest.partial" "$dest"
+}
+
+# Newest release from GitHub. Sets CANDIDATE, or REASON and returns 1.
+# A download is installed only when its SHA-256 matches AND its Ed25519 signature verifies.
+fetch_release() {
+  local expected actual fresh
+  fresh="$(date +%s)"
+  if ! "$CURL" --fail --location --silent --show-error --retry 2 --connect-timeout 15 --max-time 60 \
+       "$RELEASE/handsoff-source.sha256?fresh=$fresh" -o "$TMP/source.sha256"; then
+    REASON="GitHub couldn't be reached"; return 1
+  fi
+  expected="$(/usr/bin/awk 'NR==1{print tolower($1)}' "$TMP/source.sha256")"
+  if ! is_sha "$expected"; then REASON="the release checksum file is unreadable"; return 1; fi
+  if [[ "$expected" == "$CUR" ]]; then CANDIDATE="$CUR"; return 0; fi
+  if [[ "$expected" == "$SKIP" ]]; then
+    REASON="the latest beta didn't start last time (or you went back from it). A newer beta will be tried"
+    return 1
+  fi
+  if installed "$expected"; then CANDIDATE="$expected"; return 0; fi
+  say "Downloading HandsOff update ${expected:0:12}..."
+  if ! "$CURL" --fail --location --silent --show-error --retry 2 --connect-timeout 15 --max-time 600 \
+       "$RELEASE/handsoff-source.zip?fresh=$fresh" -o "$TMP/source.zip"; then
+    REASON="the update couldn't be downloaded"; return 1
+  fi
+  if ! "$CURL" --fail --location --silent --show-error --retry 2 --connect-timeout 15 --max-time 60 \
+       "$RELEASE/handsoff-source.zip.sig?fresh=$fresh" -o "$TMP/source.zip.sig"; then
+    REASON="the update has no signature"; return 1
+  fi
+  actual="$(sha_of "$TMP/source.zip")"
+  if [[ "$actual" != "$expected" ]]; then REASON="the download didn't match its SHA-256"; return 1; fi
+  if [[ ! -x "$VERIFY" || ! -s "$PUBKEY" ]]; then
+    REASON="this copy of the app can't check signatures. Download the latest HandsOff app"; return 1
+  fi
+  if ! "$VERIFY" "$(/usr/bin/tr -d '[:space:]' < "$PUBKEY")" "$TMP/source.zip" "$TMP/source.zip.sig" >/dev/null 2>&1; then
+    REASON="its signature didn't verify"; return 1
+  fi
+  say "Installing HandsOff update ${expected:0:12}..."
+  install_zip "$TMP/source.zip" "$expected" || return 1
+  CANDIDATE="$expected"
+}
+
+# The zip shipped inside the app: trusted because it came with the app. SHA-256 only catches damage.
+use_bundled() {
+  local expected actual
+  expected="$(/usr/bin/awk 'NR==1{print tolower($1)}' "$RESOURCES/handsoff-source.sha256" 2>/dev/null || true)"
+  actual="$(sha_of "$RESOURCES/handsoff-source.zip" 2>/dev/null || true)"
+  if ! is_sha "$expected" || [[ "$actual" != "$expected" ]]; then
+    say "The source included with this app failed its SHA-256 check. Nothing was installed."
+    return 1
+  fi
+  if ! installed "$expected"; then
+    install_zip "$RESOURCES/handsoff-source.zip" "$expected" || {
+      say "The source included with this app couldn't be installed: $REASON."; return 1; }
+  fi
+  CANDIDATE="$expected"
+}
+
+# ---------- choose the version to start ----------
+PINNED=""
+if [[ -f "$SUPPORT/use-previous" ]]; then
+  rm -f "$SUPPORT/use-previous"
+  if [[ -n "$PREV" ]]; then
+    say "Switching back to the previous version, as asked."
+    CANDIDATE="$PREV"
+    PINNED=1
+    if [[ -n "$CUR" ]]; then write_file skip-version "$CUR"; SKIP="$CUR"; fi
   else
-    echo "The latest beta couldn't be downloaded or verified; using the source included with this app."
-    cp "$RESOURCES/handsoff-source.zip" "$TMP/source.zip"
-    cp "$RESOURCES/handsoff-source.sha256" "$TMP/source.sha256"
-    EXPECTED="$(/usr/bin/awk '{print $1}' "$TMP/source.sha256")"
-    ACTUAL="$(/usr/bin/shasum -a 256 "$TMP/source.zip" | /usr/bin/awk '{print $1}')"
+    say "There is no previous version to go back to."
   fi
-  if [[ -z "$ACTUAL" || ( -n "$EXPECTED" && "$EXPECTED" != "$ACTUAL" ) ]]; then
-    echo "The included source archive failed its SHA-256 check. Nothing was installed."
-    exit 1
+fi
+if [[ -z "$CANDIDATE" ]]; then
+  say "Checking for the latest HandsOff beta..."
+  if fetch_release; then
+    if [[ "$CANDIDATE" == "$CUR" ]]; then STATE="same"; else STATE="updated"; fi
+  elif [[ -n "$CUR" ]]; then
+    say "Keeping the installed version: $REASON."
+    CANDIDATE="$CUR"; STATE="kept_installed"; MESSAGE="Kept the installed version: $REASON."
+  else
+    say "Using the version included with this app: $REASON."
+    use_bundled || exit 1
+    STATE="bundled"; MESSAGE="Installed the version included with the app: $REASON."
   fi
 fi
 
-VERSION="$SUPPORT/versions/$ACTUAL"
-if [[ ! -f "$VERSION/web.py" ]]; then
-  echo "Installing HandsOff update $ACTUAL…"
-  /usr/bin/unzip -q "$TMP/source.zip" -d "$TMP/unpacked"
-  SOURCE="$(/usr/bin/find "$TMP/unpacked" -type f -name web.py -print -quit | /usr/bin/sed 's#/web.py$##')"
-  if [[ -z "$SOURCE" || ! -f "$SOURCE/requirements.txt" ]]; then
-    echo "The release archive is missing HandsOff source files. Nothing was installed."
-    exit 1
-  fi
-  /bin/mkdir -p "$VERSION"
-  /usr/bin/ditto "$SOURCE" "$VERSION"
-fi
-
+# ---------- env (keyed by requirements.txt) ----------
 export UV_PYTHON_INSTALL_DIR="$SUPPORT/python/$ARCH"
 export UV_CACHE_DIR="$SUPPORT/uv-cache/$ARCH"
 export PLAYWRIGHT_BROWSERS_PATH="$SUPPORT/browsers/$ARCH"
@@ -79,54 +252,137 @@ export HANDSOFF_DATA_DIR="$SUPPORT/data"
 export HANDSOFF_RELEASE_MODE=1
 export PYTHONUNBUFFERED=1
 
-if ! "$UV" python find 3.12 >/dev/null 2>&1; then
-  echo "Preparing Python for this Mac (first launch only)…"
-  "$UV" python install 3.12
-fi
-ENV="$SUPPORT/envs/$ARCH-$ACTUAL"
-PY="$ENV/bin/python"
-if [[ ! -f "$ENV/.requirements-installed" ]]; then
-  echo "Installing app components…"
-  if ! "$UV" venv --python 3.12 "$ENV" || \
-     ! "$UV" pip install --python "$PY" -r "$VERSION/requirements.txt"; then
-    if [[ -n "$OLD" && -x "$SUPPORT/envs/$ARCH-$OLD/bin/python" && -f "$SUPPORT/versions/$OLD/web.py" ]]; then
-      echo "The update couldn't install its components. Starting the previous version instead."
-      ACTUAL="$OLD"
-      VERSION="$SUPPORT/versions/$ACTUAL"
-      ENV="$SUPPORT/envs/$ARCH-$ACTUAL"
-      PY="$ENV/bin/python"
-    else
-      echo "HandsOff couldn't install its components. Check your internet connection and try again."
-      exit 1
+PY=""
+prepare_env() {  # sets PY for version $1
+  local version="$SUPPORT/versions/$1" req_hash name env pw_line
+  req_hash="$(sha_of "$version/requirements.txt" | /usr/bin/cut -c1-16)"
+  name="$ARCH-$req_hash"
+  env="$SUPPORT/envs/$name"
+  if [[ ! -f "$env/.requirements-installed" ]]; then
+    if ! "$UV" python find 3.12 >/dev/null 2>&1; then
+      say "Preparing Python for this Mac (first launch only)..."
+      run "$UV" python install 3.12 || { say "Python couldn't be installed. Check your internet connection."; return 1; }
     fi
-  else
-    touch "$ENV/.requirements-installed"
+    say "Installing app components..."
+    rm -rf "$env"
+    if ! run "$UV" venv --python 3.12 "$env" || \
+       ! run "$UV" pip install --python "$env/bin/python" -r "$version/requirements.txt"; then
+      rm -rf "$env"
+      say "HandsOff couldn't install its components for version ${1:0:12}."
+      return 1
+    fi
+    touch "$env/.requirements-installed"
   fi
+  # Chromium only when the env is new or its playwright line changed (or the browsers were removed).
+  pw_line="$(/usr/bin/grep -iE '^[[:space:]]*playwright' "$version/requirements.txt" || true)"
+  if [[ "$(/bin/cat "$env/.playwright-chromium" 2>/dev/null || true)" != "$pw_line" ]] || \
+     ! /bin/ls -d "$PLAYWRIGHT_BROWSERS_PATH"/chromium* >/dev/null 2>&1; then
+    say "Preparing the browser (first launch may take a few minutes)..."
+    if ! run "$env/bin/python" -m playwright install chromium; then
+      say "HandsOff couldn't prepare the browser. Check your internet connection."
+      return 1
+    fi
+    printf '%s' "$pw_line" > "$env/.playwright-chromium"
+  fi
+  printf '%s\n' "$name" > "$version/.env-name"
+  PY="$env/bin/python"
+}
+
+# Start version $1 and wait for it to answer. 0 = answered, 1 = failed (and stopped).
+start_version() {
+  local sha="$1" i
+  prepare_env "$sha" || return 1
+  export HANDSOFF_VERSION="$sha"
+  say "Starting HandsOff ${sha:0:12}. Your profile files stay in Application Support."
+  (cd "$SUPPORT/versions/$sha" && exec "$PY" web.py --port "$PORT" --no-open) &
+  WEB=$!
+  for ((i = 0; i < HEALTH_SECONDS * 2; i++)); do
+    if ! kill -0 "$WEB" 2>/dev/null; then
+      wait "$WEB" 2>/dev/null || true
+      WEB=""
+      say "Version ${sha:0:12} stopped before it was ready."
+      return 1
+    fi
+    if [[ "$(probe)" == "handsoff" ]]; then return 0; fi
+    sleep 0.5
+  done
+  say "Version ${sha:0:12} didn't answer within $HEALTH_SECONDS seconds."
+  stop_web
+  return 1
+}
+
+promote() {  # $1 answered: it becomes current, the old current becomes previous
+  if [[ "$1" != "$CUR" ]]; then
+    if [[ -n "$CUR" ]]; then write_file previous "$CUR"; fi
+    write_file current "$1"
+    PREV="$CUR"
+    CUR="$1"
+  fi
+}
+
+write_status() {
+  local tmp="$SUPPORT/last-update.json.tmp"
+  printf '{"at": "%s", "version": %s, "previous": %s, "state": "%s", "message": %s}\n' \
+    "$(date -u '+%Y-%m-%dT%H:%M:%SZ')" "$(json_str "$1")" "$(json_str "$PREV")" "$STATE" \
+    "$(json_str "$MESSAGE")" > "$tmp"
+  mv -f "$tmp" "$SUPPORT/last-update.json"
+}
+
+# Shared Gmail Desktop OAuth client credential (PR 84), bundled in the app, never in the source zip.
+if [[ -f "$RESOURCES/gmail-oauth-client-secret" ]]; then
+  HANDSOFF_GOOGLE_CLIENT_SECRET="$(/bin/cat "$RESOURCES/gmail-oauth-client-secret")"
+  export HANDSOFF_GOOGLE_CLIENT_SECRET
 fi
-echo "Preparing the browser (first launch may take a few minutes)…"
-if ! "$PY" -m playwright install chromium; then
-  if [[ -n "$OLD" && "$ACTUAL" != "$OLD" && -x "$SUPPORT/envs/$ARCH-$OLD/bin/python" && -f "$SUPPORT/versions/$OLD/web.py" ]]; then
-    echo "The update couldn't prepare its browser. Starting the previous version instead."
-    ACTUAL="$OLD"
-    VERSION="$SUPPORT/versions/$ACTUAL"
-    PY="$SUPPORT/envs/$ARCH-$ACTUAL/bin/python"
-  else
-    echo "HandsOff couldn't prepare the browser. Check your internet connection and try again."
+
+RUNNING=""
+if start_version "$CANDIDATE"; then
+  RUNNING="$CANDIDATE"
+  if [[ -n "$PINNED" ]]; then STATE="rolled_back"; MESSAGE="Went back to the previous version, as asked."; fi
+else
+  FAILED="$CANDIDATE"
+  for fallback in "$CUR" "$PREV"; do
+    [[ -n "$fallback" && "$fallback" != "$FAILED" ]] || continue
+    say "Rolling back to version ${fallback:0:12}."
+    if start_version "$fallback"; then RUNNING="$fallback"; break; fi
+  done
+  if [[ -z "$RUNNING" ]]; then
+    STATE="failed"; MESSAGE="No installed version of HandsOff could start."
+    write_status ""
+    say "HandsOff couldn't start. You can try again, or download the app again."
     exit 1
   fi
+  write_file skip-version "$FAILED"
+  STATE="rolled_back"
+  MESSAGE="Version ${FAILED:0:12} didn't start, so HandsOff went back to ${RUNNING:0:12}."
+  say "$MESSAGE"
 fi
-echo "$ACTUAL" > "$SUPPORT/current"
+promote "$RUNNING"
+[[ -n "$MESSAGE" ]] || MESSAGE="Running version ${RUNNING:0:12}."
+write_status "$RUNNING"
+
+# Keep only current and previous, and the envs they use.
+keep_envs=" "
+for sha in "$CUR" "$PREV"; do
+  if [[ -n "$sha" && -f "$SUPPORT/versions/$sha/.env-name" ]]; then
+    keep_envs+="$(/usr/bin/tr -d '[:space:]' < "$SUPPORT/versions/$sha/.env-name") "
+  fi
+done
 for folder in "$SUPPORT"/versions/* "$SUPPORT"/envs/*; do
   [[ -e "$folder" ]] || continue
-  candidate="${folder##*/}"
-  if [[ "$folder" == "$SUPPORT"/versions/* && "$candidate" != "$ACTUAL" && "$candidate" != "$OLD" ]]; then
-    rm -rf "$folder"
-  elif [[ "$folder" == "$SUPPORT"/envs/* && "$candidate" != "$ARCH-$ACTUAL" && "$candidate" != "$ARCH-$OLD" ]]; then
+  name="${folder##*/}"
+  if [[ "$folder" == "$SUPPORT"/versions/* ]]; then
+    if [[ "$name" != "$CUR" && "$name" != "$PREV" ]]; then rm -rf "$folder"; fi
+  elif [[ "$keep_envs" != *" $name "* ]]; then
     rm -rf "$folder"
   fi
 done
 rm -rf "$TMP"
-trap - EXIT
-echo "Starting HandsOff. Your profile files stay in Application Support."
-cd "$VERSION"
-exec "$PY" web.py
+TMP=""
+
+"$OPEN" "$BASE/" || true
+"$CAFFEINATE" -i -w "$WEB" >/dev/null 2>&1 &  # no sleep while HandsOff is open; ends with web.py
+code=0
+wait "$WEB" || code=$?
+WEB=""
+say "HandsOff stopped."
+exit "$code"

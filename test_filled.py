@@ -37,7 +37,7 @@ PHENOM = """<html><body><form>
 <fieldset><legend>Are you currently enrolled in a degree program?</legend>
  <label><input type="radio" name="enr" id="enr1" value="y"> Yes</label><label><input type="radio" name="enr" id="enr2" value="n"> No</label></fieldset>
 <fieldset><legend>Type of employment you are seeking</legend>
- <label><input type="checkbox" id="t1"> Full-time</label><label><input type="checkbox" id="t2"> Summer Internship</label></fieldset>
+ <input type="checkbox" id="t1"><label for="t1">Full-time</label><input type="checkbox" id="t2"><label for="t2">Summer Internship</label></fieldset>
 <label for="rel">Relocation preferences</label><textarea id="rel" name="rel"></textarea>
 <label for="who">Tell us how you will add value to our team</label><textarea id="who" name="who"></textarea>
 </form></body></html>"""
@@ -200,7 +200,7 @@ class Fillers(unittest.TestCase):
 
     def test_phenom_style_page(self):
         by, page = self.fill(lambda p: p.set_content(PHENOM),
-                             profile={"text_answers": [{"match": "relocation", "answer": "Open to relocation"}]})
+                             profile={"checkbox_answers": [], "text_answers": [{"match": "relocation", "answer": "Open to relocation"}]})
         self.assertEqual((by["First name"]["value"], by["First name"]["source"], by["First name"]["kind"]),
                          ("Test", "profile:first_name", "text"))
         self.assertEqual(by["Email address"]["source"], "profile:email")
@@ -294,6 +294,7 @@ class Panel(Base):
         page.locator("details.filled").wait_for()
         self.assertIsNone(page.locator("details.filled").get_attribute("open"))
         page.locator("details.filled summary").click()
+        page.wait_for_function("FILLED_OPEN===true")
         page.evaluate("render()")
         self.assertEqual(page.locator("details.filled").get_attribute("open"), "")  # survives a live-event re-render
 

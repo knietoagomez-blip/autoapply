@@ -24,6 +24,12 @@ def get(web, path):
 
 
 class AppFileTests(Base):
+    def test_server_queue_holds_a_whole_page_load(self):
+        # ~60 files at once; macOS resets connections past the listen queue (5 by default) -> a script silently missing
+        web = self.web(self.box([row("A", "new")]))
+        self.assertGreaterEqual(web.srv.request_queue_size, 64)
+        self.assertTrue(web.srv.daemon_threads)
+
     def test_page_links_every_app_file_and_each_is_served(self):
         web = self.web(self.box([row("A", "new")]))
         html = get(web, "/")[2].decode()

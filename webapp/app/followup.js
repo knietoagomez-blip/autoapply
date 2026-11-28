@@ -6,7 +6,7 @@ const today=()=>{const d=new Date();return Date.UTC(d.getFullYear(),d.getMonth()
 const age=s=>Math.floor((today()-Date.parse(s+"T00:00:00Z"))/DAY);
 const days=()=>{const n=parseInt(localGet("followup_days"),10);return n>=1&&n<=365?n:14};
 const key=who=>"followup_dismissed_"+(who||"");
-let cache={who:null,history:null},inflight=null,stale=true,request=0;
+let cache={who:null,history:null},inflight=null,stale=true,request=0,refreshPending=false;
 function dismissed(who){try{const d=JSON.parse(localGet(key(who))||"{}");return d&&typeof d==="object"&&!Array.isArray(d)?d:{}}catch(e){return{}}}
 function eligible(){
   const who=S.person;
@@ -18,7 +18,7 @@ function eligible(){
     .sort((a,b)=>a._sent.localeCompare(b._sent)||String(a.firm||"").localeCompare(String(b.firm||"")));
 }
 function load(){
-  if(inflight||!S.person)return;
+  if(inflight||refreshPending||!S.person)return;
   const who=S.person,seq=++request;
   inflight=HO.history().then(h=>{if(request===seq&&S.person===who)cache={who,history:h}},()=>{if(request===seq&&S.person===who)cache={who,history:null}})
     .then(()=>{if(request===seq){inflight=null;if(S.person===who){stale=false;render()}}});
@@ -36,7 +36,16 @@ function card(){
 HO.slot("overview-side",card,45);
 HO.slot("row-badges",({row:r})=>eligible().some(x=>x.url===r.url)?'<span class="pill fu-badge">Follow up</span>':"",45);
 HO.slot("settings",()=>`<fieldset class="fu-settings"><legend>Follow-up nudges</legend><label for="followupDays">Remind me after <input id="followupDays" type="number" min="1" max="365" step="1" value="${days()}"> days</label><span class="s">1 to 365 days. Saved in this browser.</span></fieldset>`,55);
-function refresh(){stale=true;cache={who:null,history:null};request++;inflight=null;HO._h=null;load();if(S.screen==="overview")render()}
+function refresh(){
+  stale=true;cache={who:null,history:null};inflight=null;refreshPending=true;
+  const seq=++request,who=S.person;
+  queueMicrotask(()=>{
+    if(request!==seq)return;
+    refreshPending=false;
+    if(S.person!==who)return;
+    load();if(S.screen==="overview")render();
+  });
+}
 HO.on("tracker",refresh);HO.on("person",refresh);
 document.addEventListener("click",e=>{
   const see=e.target.closest("[data-fu-all]");

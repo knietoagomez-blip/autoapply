@@ -267,7 +267,7 @@ def _calendar_invite(body):
         elif in_event and ":" in line:
             lhs, value = line.split(":", 1)
             key, *params = lhs.split(";")
-            if key.upper() in {"SUMMARY", "DESCRIPTION", "DTSTART"}:
+            if key.upper() in {"SUMMARY", "DESCRIPTION", "DTSTART", "UID"}:
                 props[key.upper()] = (value, params)
     if not in_event or not props.get("DTSTART"):
         return None
@@ -299,7 +299,8 @@ def _calendar_invite(body):
     except ValueError:
         pass
     return {"summary": summary, "description": description, "when": when,
-            "timezone": timezone, "request": method == "REQUEST"}
+            "timezone": timezone, "request": method == "REQUEST",
+            "uid": unescape_ics(props.get("UID", ("", []))[0])}
 
 
 def _suggest(subject, body, sender, received, provider):
@@ -308,8 +309,12 @@ def _suggest(subject, body, sender, received, provider):
     text = _plain(" ".join((subject, body, event_text)))
     if not _JOB_HINT.search(text):
         return None
-    calendar_interview = bool(calendar and calendar.get("request") and
-                              re.search(r"\b(interview|phone screen|screening|candidate interview|recruiter screen)\b", event_text, re.I))
+    message_context = re.sub(r"(?is)BEGIN:VCALENDAR.*?END:VCALENDAR", " ", body or "")
+    invite_context = _plain(subject + " " + message_context)
+    explicit_interview = re.search(r"\b(interview|phone screen|screening|candidate interview|recruiter screen)\b", event_text, re.I)
+    career_appointment = (re.search(r"\b(career|recruit(?:er|ing)|job|application|candidate|internship|hiring)\b", invite_context, re.I)
+                         and re.search(r"\b(appointment|check.?in|meeting|call|interview|screen|chat)\b", event_text + " " + invite_context, re.I))
+    calendar_interview = bool(calendar and calendar.get("request") and (explicit_interview or career_appointment))
     kind = "interview" if calendar_interview else next((label for label, rx in _KINDS if rx.search(text)), None)
     if not kind:
         return None
@@ -317,6 +322,9 @@ def _suggest(subject, body, sender, received, provider):
     domain = re.search(r"@([A-Za-z0-9.-]+)", sender or "")
     company = domain.group(1).split(".")[0].replace("careers", "").replace("talent", "") if domain else ""
     company = re.sub(r"(?<=[a-z])(?=[A-Z])", " ", company).title()
+    event_company = re.match(r"^([A-Z][A-Z0-9&]{3,10})\b", (calendar or {}).get("summary", "")) if calendar_interview else None
+    if event_company:
+        company = event_company.group(1)
     prefix = re.match(r"^([A-Z][A-Za-z0-9& .'-]{2,40})\s+(?:[-:|])", subject or "")
     if prefix and not re.search(r"\b(interview|invitation|application|update|reminder|follow.?up|thank you|next steps)\b", prefix.group(1), re.I):
         company = prefix.group(1).strip()
@@ -335,7 +343,9 @@ def _suggest(subject, body, sender, received, provider):
     source = (_plain("Calendar invitation: " + event_text) if calendar_interview else text)[:360]
     confidence = 0.92 if company and role and when else (0.88 if calendar_interview and when else
                  0.82 if company and (role or when) else 0.68)
-    identity = hashlib.sha256((provider + "\0" + received + "\0" + subject).encode()).hexdigest()[:24]
+    identity_source = (provider + "\0calendar\0" + calendar["uid"] if calendar_interview and calendar.get("uid")
+                       else provider + "\0" + received + "\0" + subject)
+    identity = hashlib.sha256(identity_source.encode()).hexdigest()[:24]
     return {"id": identity, "company": company, "role": role, "type": kind,
             "when": when, "timezone": timezone, "source": source, "confidence": confidence,
             "provider": provider, "received": received, "accepted": False}
@@ -355,10 +365,41 @@ def _gmail_messages(access, after):
                                 params={"format": "full"}, headers={"Authorization": f"Bearer {access}"}, timeout=20)
         response.raise_for_status()
         msg = response.json()
-        headers = {h["name"].lower(): h["value"] for h in msg.get("payload", {}).get("headers", [])}
-        body = _gmail_body(msg.get("payload", {}))
+        payload = msg.get("payload", {})
+        headers = {h["name"].lower(): h["value"] for h in payload.get("headers", [])}
+        body = _gmail_body(payload)
+        attachments = _gmail_calendar_attachments(access, item["id"], payload)
+        if attachments:
+            body = (body + "\n" + "\n".join(attachments))[:24000]
         out.append((headers.get("subject", ""), body, headers.get("from", ""), headers.get("date", "")))
     return out
+
+
+def _gmail_calendar_attachments(access, message_id, payload):
+    """Fetch small iCalendar attachments only; message contents stay transient."""
+    found = []
+    headers = {"Authorization": f"Bearer {access}"}
+
+    def visit(part):
+        filename = part.get("filename", "")
+        mime = part.get("mimeType", "").lower()
+        is_calendar = filename.lower().endswith(".ics") or mime in {"text/calendar", "application/ics", "application/icalendar"}
+        attachment_id = part.get("body", {}).get("attachmentId")
+        if is_calendar and attachment_id:
+            response = requests.get(
+                f"https://gmail.googleapis.com/gmail/v1/users/me/messages/{message_id}/attachments/{attachment_id}",
+                headers=headers, timeout=20)
+            response.raise_for_status()
+            encoded = response.json().get("data", "")
+            if encoded:
+                raw = base64.urlsafe_b64decode(encoded + "=" * (-len(encoded) % 4))
+                if len(raw) <= 150_000:
+                    found.append(raw.decode("utf-8", "ignore")[:12000])
+        for child in part.get("parts", []):
+            visit(child)
+
+    visit(payload)
+    return found
 
 
 def _gmail_body(part):

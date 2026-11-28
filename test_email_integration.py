@@ -55,6 +55,48 @@ END:VCALENDAR"""
             "data": base64.urlsafe_b64encode(ics.encode()).decode().rstrip("=")}}
         self.assertEqual(email._gmail_body(part), ics)
 
+    def test_career_appointment_ics_invite_is_suggested_as_interview(self):
+        invite = """BEGIN:VCALENDAR
+METHOD:REQUEST
+BEGIN:VEVENT
+UID:appointment-123
+SUMMARY:AIIB Success CDA Check-In (via Zoom)
+DTSTART:20261109T170000Z
+END:VEVENT
+END:VCALENDAR"""
+        suggestion = email._suggest("SEO Career Appointment Confirmation", invite,
+                                    "reminders@ttmail.timetrade.com", "2026-11-01", "gmail")
+        self.assertEqual(suggestion["type"], "interview")
+        self.assertEqual(suggestion["company"], "AIIB")
+        self.assertEqual(suggestion["when"], "November 9, 2026 at 5:00 PM")
+        self.assertEqual(suggestion["timezone"], "UTC")
+
+    def test_calendar_invite_uid_deduplicates_confirmation_and_reminder(self):
+        invite = """BEGIN:VCALENDAR
+METHOD:REQUEST
+BEGIN:VEVENT
+UID:appointment-123
+SUMMARY:AIIB Career Check-In
+DTSTART:20261109T170000Z
+END:VEVENT
+END:VCALENDAR"""
+        confirmation = email._suggest("SEO Career Appointment Confirmation", invite,
+                                      "reminders@ttmail.timetrade.com", "2026-11-01", "gmail")
+        reminder = email._suggest("SEO Career Appointment Reminder", invite,
+                                  "reminders@ttmail.timetrade.com", "2026-11-08", "gmail")
+        self.assertEqual(confirmation["id"], reminder["id"])
+
+    def test_gmail_fetches_ics_attachment_transiently(self):
+        ics = "BEGIN:VCALENDAR\\nMETHOD:REQUEST\\nBEGIN:VEVENT\\nSUMMARY:Interview\\nEND:VEVENT\\nEND:VCALENDAR"
+        payload = {"mimeType": "multipart/mixed", "parts": [{"filename": "invite.ics",
+                   "mimeType": "application/octet-stream", "body": {"attachmentId": "att-1"}}]}
+        response = type("Response", (), {"json": lambda self: {
+            "data": base64.urlsafe_b64encode(ics.encode()).decode().rstrip("=")}, "raise_for_status": lambda self: None})()
+        with patch.object(email.requests, "get", return_value=response) as get:
+            result = email._gmail_calendar_attachments("access-token", "msg-1", payload)
+        self.assertEqual(result, [ics])
+        self.assertIn("/messages/msg-1/attachments/att-1", get.call_args.args[0])
+
     def test_suggestion_id_is_stable_for_scan_deduplication(self):
         args = ("Application deadline", "Please submit by Dec 2, 2026. Job application.",
                 "careers@company.com", "2026-11-20", "outlook")

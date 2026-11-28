@@ -171,6 +171,23 @@ class OAuthSetupTests(unittest.TestCase):
         self.assertNotIn("client_secret", posted)
         self.assertIn("code_verifier", posted)
 
+    def test_google_desktop_exchange_uses_secret_bundled_by_the_mac_app(self):
+        state = "packaged-client-secret-test-state"
+        email._PENDING[state] = {"name": "tester", "provider": "gmail", "client_id": email._DEFAULT_GOOGLE_CLIENT_ID,
+                                 "verifier": "verifier", "redirect": "http://127.0.0.1:8765",
+                                 "expires": dt.datetime.now().timestamp() + 600}
+        response = type("Response", (), {"ok": True, "json": lambda self: {"access_token": "access", "expires_in": 3600}})()
+        posted = {}
+        def post(_endpoint, data, timeout):
+            posted.update(data)
+            return response
+        with patch.dict(os.environ, {"HANDSOFF_GOOGLE_CLIENT_SECRET": "packaged-public-client-credential"}), \
+                patch.object(email.requests, "post", side_effect=post), patch.object(email, "_save_token"):
+            message, status = email.callback({"state": [state], "code": ["one-time-code"]})
+        self.assertEqual(status, 200)
+        self.assertIn("connected", message)
+        self.assertEqual(posted["client_secret"], "packaged-public-client-credential")
+
     def test_google_secret_error_explains_desktop_client_setup(self):
         state = "client-secret-test-state"
         email._PENDING[state] = {"name": "tester", "provider": "gmail", "client_id": email._DEFAULT_GOOGLE_CLIENT_ID,

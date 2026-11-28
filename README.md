@@ -48,6 +48,11 @@ Then, following the checklist:
    - `APIFY_TOKEN` (apify.com > Settings > API & Integrations). Searches LinkedIn logged out, so nobody's account is touched. About $0.40 per 1,000 jobs.
    - `FIRECRAWL_API_KEY` (optional, firecrawl.dev). Only needed for `careers_page` firms in firms.yaml.
 
+### Optional email connections
+In Settings, connect Gmail or Microsoft Outlook to find likely interview, deadline, follow-up, and materials-request emails. Email access is read-only; HandsOff never sends, deletes, or marks messages as read. Scans are limited to the last 90 days and at most 100 messages per connected inbox. Suggestions remain local until you accept them. OAuth tokens are stored in the operating system credential store; extracted excerpts and suggestions are profile-local.
+
+Gmail uses the shared HandsOff Google OAuth app, so you only need to click **Connect** and approve read-only access to your own account. The app is currently in Google's Testing mode and only accounts added as test users can connect; refresh tokens in Testing expire after seven days. Production use requires Google's OAuth verification for the restricted Gmail scope. For Outlook, create a Microsoft public app registration with delegated `Mail.Read`, set the localhost callback `http://127.0.0.1:8765/oauth/email/callback`, then enter its public client ID under Settings > Email connections > Setup. Replace `8765` if HandsOff runs on another port.
+
 Already had the old single-person layout (profile.yaml, tracker.csv etc. in the root)? Run `python new_profile.py kenny --from-root` once to move them into `profiles/kenny/`.
 
 ## Several people

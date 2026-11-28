@@ -574,6 +574,14 @@ class Handler(BaseHTTPRequestHandler):
             return self._send(403, {"error": "local only"})
         u = urlparse(self.path)
         q = parse_qs(u.query)
+        if u.path == "/oauth/email/callback" or (u.path == "/" and "state" in q and ("code" in q or "error" in q)):
+            if not self._ok_host():
+                return self._send(403, "Local only", "text/plain; charset=utf-8")
+            import email_integration
+            message, code = email_integration.callback(q)
+            return self._send(code, ("<!doctype html><meta charset=utf-8><title>HandsOff email</title>"
+                              "<body style='font:16px system-ui;background:#19171c;color:#eee;padding:48px'>" +
+                              __import__("html").escape(message) + "</body>").encode(), "text/html; charset=utf-8")
         if u.path in ("/", "/index.html"):
             html = PAGE.read_text(encoding="utf-8").replace("__TOKEN__", TOKEN)
             return self._send(200, html.encode(), "text/html; charset=utf-8")
@@ -786,6 +794,7 @@ def main():
     ap.add_argument("--no-open", action="store_true")
     a = ap.parse_args()
     srv = ThreadingHTTPServer(("127.0.0.1", a.port), Handler)  # first, so a second copy stops here
+    os.environ["HANDSOFF_PORT"] = str(a.port)
     srv.daemon_threads = True
     if os.environ.get("HANDSOFF_UPDATED"):  # this start came from an update: show its result
         os.environ.pop("HANDSOFF_UPDATED")

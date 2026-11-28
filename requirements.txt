@@ -2,3 +2,4 @@ playwright>=1.44
 pyyaml
 requests
 apify-client
+keyring

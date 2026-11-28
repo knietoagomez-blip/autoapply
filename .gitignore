@@ -18,6 +18,9 @@ run.log
 debug_fields.json
 status_history.json
 status_history.bad-*.json
+email_suggestions.json
+email_events.json
+email_oauth.json
 
 # ---- Machine junk ----
 venv/

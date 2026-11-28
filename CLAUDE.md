@@ -97,7 +97,7 @@ wait_until_stable -> if the form is in an iframe (EMBED_HOSTS: iCIMS, Taleo, Suc
 - BDO: retry_later (Oracle "too many code attempts"). Run `--retry`.
 - Charles Schwab (iCIMS): login page fills inside the iframe. **Later iCIMS pages untested** (Jeremy).
 - Workday: Hyperion still to test (Jeremy). WORKDAY_PASSWORD must be set in the person's secrets.env.
-- CI: `.github/workflows/tests.yml` runs every `test_*.py` headless on each PR and push to main (about 20 minutes). Keep it green; add a test with each fix.
+- CI: `.github/workflows/tests.yml` runs every `test_*.py` headless on each PR (about 20 minutes); on pushes to main the full suite runs inside mac-beta.yml's single test-build-publish job instead (one job, so the Mac runner isn't given away between tests and build). Keep it green; add a test with each fix.
 
 ## Next up
 The roadmap is GitHub issue #3 ("Roadmap"), task IDs T1 to T33. Jeremy owns workday.py (T1, T2, T7, T30, T34); check with him before editing it.

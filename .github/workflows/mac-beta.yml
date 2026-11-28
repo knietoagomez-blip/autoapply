@@ -18,12 +18,15 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  test:
+  # One job on purpose: the Mac runner takes one job at a time, and a second job would go
+  # back into the queue after the tests, where a "tests" or PR run could take the runner first.
+  # The steps run in order and stop at the first failure, so a failing test still stops the
+  # build and the publish.
+  test-build-publish:
     runs-on: [self-hosted, macOS, ARM64]
-    timeout-minutes: 60
+    timeout-minutes: 100
     env:
-      HANDSOFF_NO_UPDATE: "1"
-      CI: "1"
+      PUBLISH: ${{ github.ref == 'refs/heads/main' && (github.event_name == 'push' || inputs.publish) }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -36,21 +39,19 @@ jobs:
           "$RUNNER_TEMP/venv/bin/pip" install --quiet -r requirements.txt
           "$RUNNER_TEMP/venv/bin/python" -m playwright install chromium
       - name: Run tests (headless, mock pages only, no real sites or secrets)
+        timeout-minutes: 60
+        env:
+          HANDSOFF_NO_UPDATE: "1"
+          CI: "1"
         run: |
           export PLAYWRIGHT_BROWSERS_PATH="$HOME/Library/Caches/handsoff-ci-browsers"
           "$RUNNER_TEMP/venv/bin/python" -m unittest discover -p "test_*.py"
-
-  build-and-publish:
-    needs: test
-    runs-on: [self-hosted, macOS, ARM64]
-    timeout-minutes: 45
-    env:
-      PUBLISH: ${{ github.ref == 'refs/heads/main' && (github.event_name == 'push' || inputs.publish) }}
-    steps:
+      # Fresh checkout of the same commit, so nothing the tests wrote ends up in the build.
       - uses: actions/checkout@v4
         with:
           ref: ${{ github.sha }}
       - name: Build universal Mac app (signed source zip when publishing)
+        timeout-minutes: 45
         env:
           HANDSOFF_GOOGLE_CLIENT_SECRET: ${{ secrets.HANDSOFF_GOOGLE_CLIENT_SECRET }}
           HANDSOFF_SIGNING_KEY: ${{ (github.ref == 'refs/heads/main' && (github.event_name == 'push' || inputs.publish)) && secrets.HANDSOFF_SIGNING_KEY || '' }}

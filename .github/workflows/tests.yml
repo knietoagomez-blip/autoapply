@@ -1,9 +1,9 @@
 name: tests
 
+# No push-to-main trigger: mac-beta.yml already runs the full suite on every push to main,
+# on the same single Mac runner. Running it here too made the beta wait behind a duplicate run.
 on:
   pull_request:
-  push:
-    branches: [main]
   workflow_dispatch:
 
 concurrency:

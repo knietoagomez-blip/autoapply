@@ -49,3 +49,4 @@ logo-cache/
 
 # Report a problem (support.py): redacted zips for the person to send
 /reports/
+filled_fields.json

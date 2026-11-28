@@ -697,6 +697,13 @@ def ping_info():
             "pid": os.getpid()}
 
 
+class Server(ThreadingHTTPServer):
+    """The page asks for about 40 /app files at once; the stdlib's listen backlog of 5 made a busy Mac
+    reset some of those connections, so a random feature file never loaded."""
+    request_queue_size = 128
+    daemon_threads = True
+
+
 class Handler(BaseHTTPRequestHandler):
     server_version = "HandsOff"
 
@@ -967,7 +974,7 @@ def main():
     ap.add_argument("--port", type=int, default=8765)
     ap.add_argument("--no-open", action="store_true")
     a = ap.parse_args()
-    srv = ThreadingHTTPServer(("127.0.0.1", a.port), Handler)  # first, so a second copy stops here
+    srv = Server(("127.0.0.1", a.port), Handler)  # first, so a second copy stops here
     os.environ["HANDSOFF_PORT"] = str(a.port)
     srv.daemon_threads = True
     if os.environ.get("HANDSOFF_UPDATED"):  # this start came from an update: show its result

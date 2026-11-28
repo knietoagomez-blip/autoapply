@@ -159,7 +159,8 @@ class Web:
         finally:
             sys.path.remove(str(REPO))
         self.box = box
-        self.srv = self.m.ThreadingHTTPServer(("127.0.0.1", 0), self.m.Handler)
+        # Server (large listen backlog) when this copy of web.py has it; older refs only have the stdlib class.
+        self.srv = getattr(self.m, "Server", self.m.ThreadingHTTPServer)(("127.0.0.1", 0), self.m.Handler)
         self.srv.daemon_threads = True
         threading.Thread(target=self.srv.serve_forever, daemon=True).start()
         self.base = f"http://127.0.0.1:{self.srv.server_address[1]}"

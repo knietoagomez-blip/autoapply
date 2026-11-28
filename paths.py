@@ -9,6 +9,7 @@ With exactly one folder in profiles/ you can leave it out.
 With no profiles/ folder at all, the old layout (files in the repo root) still works.
 """
 import os
+import shutil
 import sys
 from pathlib import Path
 
@@ -23,6 +24,32 @@ PROFILES = DATA_ROOT / "profiles"
 # Keys that belong to one person. Never borrowed from the shared root secrets.env
 # or the shell when a profile is active, so one person's logins can't leak into another's run.
 PERSONAL_KEYS = ("EMAIL_APP_PASSWORD", "EMAIL_ADDRESS", "EMAIL_IMAP_HOST", "WORKDAY_PASSWORD")
+
+
+def shared_firms(root=None, data_root=None):
+    """Return shared search settings, keeping a release copy outside the replaceable bundle."""
+    root = Path(root or ROOT)
+    data_root = Path(data_root or DATA_ROOT)
+    if data_root == root:
+        return root / "firms.yaml"
+
+    target = data_root / "firms.yaml"
+    if not target.exists():
+        target.parent.mkdir(parents=True, exist_ok=True)
+        source = root / "firms.yaml"
+        with source.open("rb") as src:
+            try:
+                dst = target.open("xb")
+            except FileExistsError:
+                return target
+            try:
+                with dst:
+                    shutil.copyfileobj(src, dst)
+                target.chmod(source.stat().st_mode & 0o777)
+            except Exception:
+                target.unlink(missing_ok=True)
+                raise
+    return target
 
 
 def _arg_profile(argv):
@@ -71,7 +98,7 @@ class Person:
         self.browser = d / "browser-profile"
         self.run_log = d / "run.log"
         self.debug = d / "debug_fields.json"
-        self.firms = d / "firms.yaml" if (d / "firms.yaml").exists() else ROOT / "firms.yaml"
+        self.firms = d / "firms.yaml" if (d / "firms.yaml").exists() else shared_firms()
 
     def file(self, p):
         """Resolve a file named in profile.yaml (resume.pdf etc.): the person's folder first, then the repo root."""

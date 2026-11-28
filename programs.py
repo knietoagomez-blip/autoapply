@@ -313,7 +313,7 @@ def _files(web, name):
 
 def handle_list(web, name, args):
     web.folder(name)  # KeyError for an unknown person
-    return {"rows": list_rows(db_path(web.ROOT), name), "files": _files(web, name),
+    return {"rows": list_rows(db_path(web.DATA_ROOT), name), "files": _files(web, name),
             "folder": "programs/" if name == web.ROOT_NAME else f"profiles/{name}/programs/",
             "types": TYPES, "statuses": STATUSES, "priorities": PRIORITIES, "my_statuses": MY_STATUSES}
 
@@ -327,7 +327,7 @@ def handle_annotate(web, name, body):
         row_id = int(body["id"])
     except (TypeError, ValueError):
         raise ValueError("Bad program id")
-    return {"row": annotate(db_path(web.ROOT), name, row_id, **fields)}
+    return {"row": annotate(db_path(web.DATA_ROOT), name, row_id, **fields)}
 
 
 def handle_import(web, name, body):
@@ -338,7 +338,7 @@ def handle_import(web, name, body):
         raise ValueError("Pick a .csv file from the programs folder")
     kind = body.get("kind") or guess_kind(f)
     try:
-        out = import_file(db_path(web.ROOT), name, kind, Path(web.folder(name)) / "programs" / f)
+        out = import_file(db_path(web.DATA_ROOT), name, kind, Path(web.folder(name)) / "programs" / f)
     except HeaderError as e:
         raise ValueError(str(e))
     return {"summary": out, "text": summary_text(out)}

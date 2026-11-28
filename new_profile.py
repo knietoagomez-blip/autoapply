@@ -11,7 +11,7 @@ import re
 import shutil
 import sys
 
-from paths import PERSONAL_KEYS, PROFILES, ROOT
+from paths import DATA_ROOT, PERSONAL_KEYS, PROFILES, ROOT
 
 SECRETS_TEMPLATE = """# This person's own passwords. Never share or commit this file.
 # Gmail app password for THEIR inbox (Google Account > Security > 2-Step Verification > App passwords)
@@ -30,7 +30,7 @@ PERSONAL_FILES = ["profile.yaml", "tracker.csv", "accounts.json", "browser-profi
 
 def split_root_secrets(dest):
     """Personal keys from the root secrets.env go to the person; shared keys (Apify, Firecrawl) stay."""
-    src = ROOT / "secrets.env"
+    src = DATA_ROOT / "secrets.env"
     if not src.exists():
         (dest / "secrets.env").write_text(SECRETS_TEMPLATE, encoding="utf-8")
         return
@@ -61,10 +61,10 @@ def main():
 
     if a.from_root:
         for n in PERSONAL_FILES:
-            if (ROOT / n).exists():
-                shutil.move(str(ROOT / n), str(dest / n))
+            if (DATA_ROOT / n).exists():
+                shutil.move(str(DATA_ROOT / n), str(dest / n))
                 print(f"  moved {n}")
-        for f in list(ROOT.glob("*.pdf")) + list(ROOT.glob("*.docx")) + list(ROOT.glob("*.doc")):
+        for f in list(DATA_ROOT.glob("*.pdf")) + list(DATA_ROOT.glob("*.docx")) + list(DATA_ROOT.glob("*.doc")):
             shutil.move(str(f), str(dest / f.name))
             print(f"  moved {f.name}")
         split_root_secrets(dest)
@@ -76,7 +76,7 @@ def main():
     for f in dest.glob("secrets.env"):
         os.chmod(f, 0o600)
 
-    rel = dest.relative_to(ROOT)
+    rel = dest.relative_to(DATA_ROOT)
     print(f"""
 Created {rel}/
 Next:

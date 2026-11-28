@@ -8,6 +8,14 @@ Full user guide: [START_HERE.md](START_HERE.md). Notes for Claude Code: [CLAUDE.
 
 **Mac only for now.** `apply.py` checks for keypresses with `select.select` on stdin, which crashes on Windows. On Windows, use WSL or a Mac until that is fixed.
 
+## Mac beta app (no Terminal setup)
+
+Download **HandsOff-macos-universal.dmg** for Apple silicon or Intel Macs from [GitHub Releases](https://github.com/knietoagomez-blip/handsoff-releases/releases/tag/beta). Open the disk image, drag HandsOff to Applications, then open it. The app window prepares Python, the required packages and Chromium on first launch, then opens the local dashboard. That first setup needs an internet connection and can take several minutes. The public release repository is separate from the private development repository. The current beta checks for updated app source each time it opens.
+
+This is an unsigned beta. macOS may block its first launch. If it does, open Applications, Control-click HandsOff, choose **Open**, then confirm **Open** in the dialog. If you later replace the app with a newer download, macOS may ask again. Source-code updates install on launch without replacing the app. No Developer ID account is needed for this beta.
+
+HandsOff stores profiles, resumes, trackers, credentials and browser sign-ins in `~/Library/Application Support/HandsOff/data`, outside the replaceable app code. The native launcher and beta release process are described in [docs/mac-beta-distribution.md](docs/mac-beta-distribution.md).
+
 ## Had HandsOff before it updated itself? Update once by hand
 HandsOff now gets the newest version by itself every time it opens. Copies set up before that (before November 27, 2026) don't have this yet, so they need one last update by hand. It takes about two minutes and doesn't touch your profile, tracker, passwords or resume.
 

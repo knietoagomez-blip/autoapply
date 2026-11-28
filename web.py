@@ -33,10 +33,12 @@ import csvstore
 import importer
 import updater
 import webext
+import paths
 from csvstore import load_rows, save_rows
 
 ROOT = Path(__file__).resolve().parent
-PROFILES = ROOT / "profiles"
+DATA_ROOT = paths.DATA_ROOT
+PROFILES = paths.PROFILES
 PAGE = ROOT / "webapp" / "index.html"
 FAVICON = ROOT / "webapp" / "favicon.png"
 STATIC = {  # fixed list of files the page loads, all local so the app works offline
@@ -66,14 +68,14 @@ def people():
         names = sorted(p.name for p in PROFILES.iterdir() if p.is_dir() and (p / "profile.yaml").exists())
         if names:
             return names
-    if (ROOT / "profile.yaml").exists() or (ROOT / "tracker.csv").exists():
+    if (DATA_ROOT / "profile.yaml").exists() or (DATA_ROOT / "tracker.csv").exists():
         return [ROOT_NAME]
     return []
 
 
 def folder(name):
     if name == ROOT_NAME:
-        return ROOT
+        return DATA_ROOT
     if name not in people():
         raise KeyError(f"No profile '{name}'")
     return PROFILES / name
@@ -86,7 +88,7 @@ def profile_args(name):
 def read_secret_names(name):
     """Which keys are set (never their values). Personal keys come only from the person's file."""
     have = {}
-    files = [ROOT / "secrets.env"] if name == ROOT_NAME else [ROOT / "secrets.env", folder(name) / "secrets.env"]
+    files = [DATA_ROOT / "secrets.env"] if name == ROOT_NAME else [DATA_ROOT / "secrets.env", folder(name) / "secrets.env"]
     personal = {"EMAIL_APP_PASSWORD", "EMAIL_ADDRESS", "EMAIL_IMAP_HOST", "WORKDAY_PASSWORD"}
     for i, f in enumerate(files):
         if not f.exists():
@@ -138,8 +140,9 @@ def profile_info(name):
     for k in ("resume_path", "transcript_path", "cover_letter_path"):
         p = resolve_file(name, prof.get(k))
         files[k] = {"name": prof.get(k) or "", "exists": bool(p and p.exists())}
-    basics = {k: prof.get(k, "") for k in ("first_name", "last_name", "email", "phone", "school", "major",
-                                            "degree", "grad_year", "gpa", "state", "linkedin_url", "accept_terms")}
+    basics = {k: prof.get(k, "") for k in ("first_name", "last_name", "email", "phone", "address1", "city",
+                                            "postal_code", "country", "school", "school_start", "major", "degree",
+                                            "degree_full", "grad_year", "gpa", "state", "linkedin_url", "accept_terms")}
     return {"raw": raw, "error": err, "basics": basics, "files": files,
             "answers": prof.get("answers") or [], "text_answers": prof.get("text_answers") or [],
             "secrets": read_secret_names(name), **({"profileFirst": True} if profile_first(prof) else {})}
@@ -169,6 +172,110 @@ def save_profile(name, raw):
     if f.exists():
         shutil.copy2(f, f.with_name("profile.yaml.bak"))
     f.write_text(raw, encoding="utf-8")
+
+
+def save_profile_basics(name, values):
+    fields = ("first_name", "last_name", "email", "phone", "address1", "city", "state", "postal_code", "country",
+              "school", "school_start", "major", "degree", "degree_full", "grad_year", "gpa", "linkedin_url")
+    prof_file = folder(name) / "profile.yaml"
+    try:
+        current = yaml.safe_load(prof_file.read_text(encoding="utf-8")) or {}
+    except yaml.YAMLError as e:
+        raise ValueError(f"The profile file has a YAML mistake. Use Edit file to repair it first: {e}")
+    if not isinstance(current, dict):
+        raise ValueError("Profile file is not a valid set of fields. Use Edit file to repair it.")
+    changes = {}
+    for key in fields:
+        value = str(values.get(key, "")).strip()
+        if len(value) > 300 or "\n" in value or "\r" in value:
+            raise ValueError(f"Check {key.replace('_', ' ')} and try again.")
+        changes[key] = value
+    changes["accept_terms"] = bool(values.get("accept_terms"))
+    lines = prof_file.read_text(encoding="utf-8").splitlines()
+    for key, value in changes.items():
+        pattern = re.compile(r"^\s*#?\s*" + re.escape(key) + r"\s*:")
+        replacement = f"{key}: {json.dumps(value, ensure_ascii=False)}" if isinstance(value, str) else f"{key}: {'true' if value else 'false'}"
+        for i, line in enumerate(lines):
+            if pattern.match(line):
+                lines[i] = replacement
+                break
+        else:
+            lines.append(replacement)
+    prof_file.write_text("\n".join(lines) + "\n", encoding="utf-8")
+    os.chmod(prof_file, 0o600)
+    return profile_info(name)
+
+
+def create_profile(name):
+    """Create a private, blank applicant profile without needing the command line."""
+    name = str(name or "").strip().lower()
+    if not re.fullmatch(r"[a-z0-9][a-z0-9_-]{0,30}", name) or name == "all":
+        raise ValueError("Choose a short name using letters, numbers, hyphens or underscores.")
+    dest = PROFILES / name
+    if (dest / "profile.yaml").exists():
+        raise ValueError("That profile already exists.")
+    dest.mkdir(parents=True, exist_ok=True)
+    os.chmod(dest, 0o700)
+    template = (ROOT / "profile.example.yaml").read_text(encoding="utf-8")
+    template = template.replace('first_name: ""', f'first_name: "{name.title()}"', 1)
+    template = template.replace("accept_terms: true", "accept_terms: false", 1)
+    (dest / "profile.yaml").write_text(template, encoding="utf-8")
+    from new_profile import SECRETS_TEMPLATE
+    secret_file = dest / "secrets.env"
+    secret_file.write_text(SECRETS_TEMPLATE, encoding="utf-8")
+    os.chmod(secret_file, 0o600)
+    return name
+
+
+def upload_profile_file(name, field, encoded):
+    fields = {"resume": "resume_path", "transcript": "transcript_path", "cover_letter": "cover_letter_path"}
+    if field not in fields:
+        raise ValueError("Unknown profile file.")
+    try:
+        content = base64.b64decode(encoded, validate=True)
+    except (ValueError, TypeError):
+        raise ValueError("That file could not be read. Choose it again and retry.")
+    if not content or len(content) > 20 * 1024 * 1024:
+        raise ValueError("Choose a PDF smaller than 20 MB.")
+    if not content.startswith(b"%PDF-"):
+        raise ValueError("Choose a PDF file.")
+    dest = folder(name)
+    filename = {"resume": "resume.pdf", "transcript": "transcript.pdf",
+                "cover_letter": "cover-letter.pdf"}[field]
+    target = dest / filename
+    target.write_bytes(content)
+    os.chmod(target, 0o600)
+    prof = dest / "profile.yaml"
+    lines = prof.read_text(encoding="utf-8").splitlines()
+    key = fields[field]
+    pattern = re.compile(r"^\s*#?\s*" + re.escape(key) + r"\s*:")
+    for i, line in enumerate(lines):
+        if pattern.match(line):
+            lines[i] = f'{key}: "{filename}"'
+            break
+    else:
+        lines.append(f'{key}: "{filename}"')
+    prof.write_text("\n".join(lines) + "\n", encoding="utf-8")
+    return profile_info(name)
+
+
+def save_secret(name, key, value):
+    allowed = set(SECRET_KEYS)
+    if key not in allowed:
+        raise ValueError("Unknown setting.")
+    value = str(value or "")
+    if "\n" in value or "\r" in value:
+        raise ValueError("Enter one line of text.")
+    personal = {"EMAIL_APP_PASSWORD", "EMAIL_ADDRESS", "EMAIL_IMAP_HOST", "WORKDAY_PASSWORD"}
+    target = (folder(name) / "secrets.env") if name != ROOT_NAME and key in personal else DATA_ROOT / "secrets.env"
+    target.parent.mkdir(parents=True, exist_ok=True)
+    old = target.read_text(encoding="utf-8").splitlines() if target.exists() else []
+    kept = [line for line in old if line.split("=", 1)[0].strip().removeprefix("export ").strip() != key]
+    if value:
+        kept.append(f"{key}={value}")
+    target.write_text("\n".join(kept) + ("\n" if kept else ""), encoding="utf-8")
+    os.chmod(target, 0o600)
+    return {key: bool(value)}
 
 
 def test_question(name, question):
@@ -669,10 +776,20 @@ class Handler(BaseHTTPRequestHandler):
             return self._send(403, {"error": "bad token, reload the page"})
         try:
             size = int(self.headers.get("Content-Length") or 0)
-            if size > 8_000_000:
-                return self._send(413, {"error": "That's too big to send. Imports can be up to 5 MB."})
+            max_size = 30_000_000 if u.path == "/api/profile/upload" else 8_000_000
+            if size > max_size:
+                message = ("That request is too large. PDFs can be up to 20 MB." if max_size > 8_000_000
+                           else "That's too big to send. Imports can be up to 5 MB.")
+                return self._send(413, {"error": message})
             body = json.loads(self.rfile.read(size) or b"{}")
             name = body.get("person", "")
+            if u.path == "/api/profiles":
+                created = create_profile(body.get("name", ""))
+                return self._send(201, {"name": created})
+            if u.path == "/api/profile/upload":
+                return self._send(200, upload_profile_file(name, body.get("field"), body.get("data")))
+            if u.path == "/api/secrets":
+                return self._send(200, save_secret(name, body.get("key"), body.get("value", "")))
             if ("POST", u.path) in webext.ROUTES:
                 return self._ext("POST", u.path, name, body)
             if u.path == "/api/update":
@@ -717,6 +834,8 @@ class Handler(BaseHTTPRequestHandler):
             if u.path == "/api/profile":
                 save_profile(name, body.get("raw", ""))
                 return self._send(200, profile_info(name))
+            if u.path == "/api/profile/basics":
+                return self._send(200, save_profile_basics(name, body))
             if u.path == "/api/test-question":
                 return self._send(200, {"result": test_question(name, body.get("question", ""))})
         except KeyError as e:

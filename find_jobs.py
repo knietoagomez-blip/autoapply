@@ -19,7 +19,7 @@ if paths.ACTIVE:
     paths.ACTIVE.load_secrets()
 else:  # --profile all: only the shared keys (Apify, Firecrawl) are needed
     from envfile import load_secrets
-    load_secrets(paths.ROOT / "secrets.env", skip=paths.PERSONAL_KEYS)
+    load_secrets(paths.DATA_ROOT / "secrets.env", skip=paths.PERSONAL_KEYS)
 
 import approval
 import ats

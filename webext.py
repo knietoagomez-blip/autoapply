@@ -13,6 +13,12 @@ ROUTES = {  # (method, path) -> "module.function"
     ("GET", "/api/history"): "history.handle_get",
     ("POST", "/api/bulk"): "bulk.handle",
     ("GET", "/api/logo"): "logos.handle",
+    ("GET", "/api/email/status"): "email_integration.status",
+    ("POST", "/api/email/connect"): "email_integration.connect",
+    ("POST", "/api/email/configure"): "email_integration.configure",
+    ("POST", "/api/email/scan"): "email_integration.scan",
+    ("POST", "/api/email/review"): "email_integration.review",
+    ("POST", "/api/email/disconnect"): "email_integration.disconnect",
 }
 
 

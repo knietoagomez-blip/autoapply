@@ -524,8 +524,10 @@ class WebRuleTesterTests(unittest.TestCase):
         replies = []
         for ref in (BASE, None):
             web = self.make_web({}, ref=ref)
-            replies.append([self.ask_web(web, q) for q in (PROTECTED_Q, NEEDED_Q, APPLIED[0], "zzz")]
-                           + [web.call("/api/profile")[1]])
+            profile = web.call("/api/profile")[1]
+            # Later versions list more Basics boxes; an empty new box isn't a changed reply.
+            profile["basics"] = {k: v for k, v in (profile.get("basics") or {}).items() if v != ""}
+            replies.append([self.ask_web(web, q) for q in (PROTECTED_Q, NEEDED_Q, APPLIED[0], "zzz")] + [profile])
         self.assertEqual(replies[0], replies[1])
 
 

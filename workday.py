@@ -6,6 +6,7 @@ import time
 from pathlib import Path
 from urllib.parse import urlparse
 
+import yaml
 from playwright.sync_api import TimeoutError as PWTimeout
 
 import answers
@@ -67,8 +68,10 @@ def press_loc(btn, use_click_filter=True):
 
 def tenant_of(url):
     u = urlparse(url)
-    if "myworkdaysite.com" in u.netloc:
+    if "myworkdaysite.com" in u.netloc:  # shared host: /recruiting/<tenant>/..., sometimes after /en-US
         parts = [p for p in u.path.split("/") if p]
+        if "recruiting" in parts[:-1]:
+            return parts[parts.index("recruiting") + 1]
         return parts[1] if len(parts) > 1 else u.netloc
     return u.netloc.split(".")[0]
 
@@ -79,6 +82,29 @@ def load_accounts():
 
 def save_accounts(a):
     ACCOUNTS.write_text(json.dumps(a, indent=2))
+
+
+# Optional, one per person, next to accounts.json: firms where the bot must not sign in. Names only.
+#   pause_signin: [tenant, ...]      their password isn't WORKDAY_PASSWORD, or they use another email
+#   pause_signin_hosts: [wd999, ...] same, for every tenant on that Workday server
+SIGNIN_TRIED = set()  # tenants given their one sign-in (or account creation) this run. NOT cleared between jobs.
+BY_HAND = "Sign in by hand, then press Continue"
+
+
+def pause_reason(tenant, url=""):
+    """Why the person has to sign in at this firm themselves, or None."""
+    path = ACCOUNTS.parent / "workday_firms.yaml"
+    if not path.exists():
+        return None
+    try:
+        lists = yaml.safe_load(path.read_text(encoding="utf-8")) or {}
+        names = {str(n).strip().lower() for n in lists.get("pause_signin") or []}
+        hosts = {str(n).strip().lower() for n in lists.get("pause_signin_hosts") or []}
+    except (OSError, UnicodeError, yaml.YAMLError, AttributeError, TypeError):
+        return f"couldn't read {short_path(path)}"  # unsure which firms are safe: try none
+    if tenant.lower() in names or hosts & set((urlparse(url).hostname or "").lower().split(".")):
+        return "this firm is on your sign-in-by-hand list"
+    return None
 
 
 DUMP_JS = r"""() => {
@@ -293,7 +319,9 @@ def start_application(page, url):
 CREATE_TEXT = re.compile(r"^\s*create account\s*$", re.I)
 CREATE_FORM = f'{A("verifyPassword")}, {A("createAccountSubmitButton")}'
 SIGNIN_FAIL = re.compile(r"wrong email|incorrect|invalid (email|password|credentials|user)|"
-                         r"(does not|doesn't) exist|not recognized|no account", re.I)
+                         r"(does not|doesn't) exist|not recognized|no account|"
+                         r"might be locked|account (is |has been |was )?(temporarily )?locked", re.I)
+EMAIL_TAKEN = re.compile(r"already (exists|in use|been used|registered|taken)|already have an account (with|for) this", re.I)
 
 
 def fill_visible(page, aid, value):
@@ -338,7 +366,7 @@ def create_account(page, email, pw):
     press(page, "createAccountSubmitButton")
     page.wait_for_timeout(4000)
     check_too_many(page)
-    if page.get_by_text(re.compile(r"already (exists|in use|registered)", re.I)).count():
+    if page.get_by_text(EMAIL_TAKEN).locator("visible=true").count():
         print("  account already exists, signing in instead")
         return "exists"
     if has_errors(page) and visible(page, CREATE_FORM, 500):
@@ -366,26 +394,56 @@ def sign_in(page, email, pw):
     return True
 
 
-def authenticate(page, profile, tenant):
+def signed_in_by_hand(page, profile, why):
+    """Pauses for the person to sign in. True once the application form shows."""
+    # "sign-in" in the message gives the web app's sign-in pause card (web.pause_kind)
+    pause(page, f"{BY_HAND}. No automatic sign-in: {why}. Finish sign-in until the application form shows.")
+    check_too_many(page)
+    if is_code_page(page):
+        handle_code_page(page, profile)
+    if on_application(page, 15000):
+        return True
+    print("  still not on the application form, so not saving this account")
+    return False
+
+
+def authenticate(page, profile, tenant, url=""):
+    """At most one sign-in per firm per run, and never a second try: repeated wrong passwords lock accounts.
+    After a failed sign-in the person takes over; Create Account is never clicked as a fallback."""
     email = profile["email"]
+    accounts = load_accounts()
+
+    def remember():
+        accounts[tenant] = email
+        save_accounts(accounts)
+
+    if on_application(page, 4000):  # still signed in from last time
+        remember()
+        return
+    why = pause_reason(tenant, url)
+    if not why and tenant in SIGNIN_TRIED:
+        why = "already tried once at this firm in this run"
+    if why:
+        print("  not signing in:", why)
+        if signed_in_by_hand(page, profile, why):
+            remember()
+        return
     pw = os.environ.get("WORKDAY_PASSWORD")
     if not pw:
         raise SystemExit("Set WORKDAY_PASSWORD first (see README).")
-    accounts = load_accounts()
-    if on_application(page, 4000):  # still signed in from last time
-        accounts[tenant] = email
-        save_accounts(accounts)
-        return
+    SIGNIN_TRIED.add(tenant)
     result = create_account(page, email, pw) if tenant not in accounts else None
-    if result != "created":
-        if not sign_in(page, email, pw) and result is None:
-            # no account yet, or the saved account list was wrong: try creating one from the sign-in page
-            result = create_account(page, email, pw)
-            if result == "exists":
-                sign_in(page, email, pw)
     if result == "created":  # the account exists now, even if email verification is still pending
-        accounts[tenant] = email
-        save_accounts(accounts)
+        remember()
+    else:
+        if result == "exists":
+            remember()
+        # no account on record and the create form failed or wasn't found: signing in is the one try left
+        if not sign_in(page, email, pw):
+            check_too_many(page)
+            if signed_in_by_hand(page, profile, "the sign-in didn't go through"):
+                remember()
+            return
     check_too_many(page)
     if is_code_page(page):
         handle_code_page(page, profile)
@@ -394,15 +452,12 @@ def authenticate(page, profile, tenant):
         if is_code_page(page):  # it can show up late
             handle_code_page(page, profile)
             if on_application(page, 15000):
-                accounts[tenant] = email
-                save_accounts(accounts)
+                remember()
                 return
-        pause(page, "Finish sign-in in the browser (CAPTCHA, email verification, etc.) until the application form shows.")
-        if not on_application(page, 3000):
-            print("  still not on the application form, so not saving this account")
+        if not signed_in_by_hand(page, profile, "the application form isn't showing yet; "
+                                 "there may be a check to complete or an email to verify"):
             return
-    accounts[tenant] = email
-    save_accounts(accounts)
+    remember()
 
 
 # ---------- filling ----------
@@ -2461,7 +2516,7 @@ def run_steps(page, url, profile, auto_submit):
 def application_steps(page, url, profile, auto_submit):
     rules = profile_fields.add_rules(rules_for(profile), profile)
     start_application(page, url)
-    authenticate(page, profile, tenant_of(url))
+    authenticate(page, profile, tenant_of(url), url)
     tried, stalled_clicks = set(), 0
     for _ in range(15):
         page.wait_for_timeout(2000)

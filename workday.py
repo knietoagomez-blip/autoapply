@@ -203,9 +203,65 @@ def is_submit(page, button):
     return any(name and SUBMIT_TEXT.search(name) for name in names)
 
 
+# ---------- "already applied" and removed postings ----------
+
+# Narrower than generic.py's wording on purpose (and generic imports this file): a job marked skipped is never
+# applied to, and descriptions say things like "until the position is filled".
+ALREADY_APPLIED = re.compile(r"(?<!if )\byou(?:['’]ve| have) already (?:applied|submitted (?:an|your) application)\b", re.I)
+POSTING_GONE = re.compile(r"page you are looking for (?:doesn['’]t|does not) exist|"
+                          r"(?<!until )this (?:job|job posting|position|posting|requisition) (?:is no longer "
+                          r"(?:available|open|active|posted|accepting applications)|has (?:been (?:closed|filled|removed)|expired))|"
+                          r"no longer accepting applications for this (?:job|position|role)", re.I)
+# anything that means there is still something to do here
+STILL_OPEN = ", ".join(A(a) for a in ("adventureButton", "autofillWithResume", "applyManually", "createAccountLink",
+                                       "signInLink", "signInSubmitButton", "createAccountSubmitButton",
+                                       "file-upload-input-ref"))
+
+
+class JobUnavailable(Exception):
+    """The page says there is nothing to apply to. `status` is what the tracker gets."""
+
+    def __init__(self, status, words):
+        super().__init__(words)
+        self.status, self.words = status, words
+
+
+def unavailable(page):
+    """(tracker status, the page's words) when it plainly says already applied or posting gone, else None.
+    Only a short page with no fields, no Apply, sign-in or Next button counts."""
+    try:
+        text = page.inner_text("body")
+        if len(text) > 1500:
+            return None
+        text = " ".join(text.split())
+        for status, rx in (("skipped:already applied", ALREADY_APPLIED), ("skipped:posting closed", POSTING_GONE)):
+            found = rx.search(text)
+            if not found:
+                continue
+            fields = page.locator("input:not([type=hidden]):not([type=search]), select, textarea")
+            apply_button = re.compile(r"^\s*apply\b", re.I)
+            for loc in (fields, page.locator(STILL_OPEN), page.get_by_role("button", name=apply_button),
+                        page.get_by_role("link", name=apply_button)):
+                if loc.locator("visible=true").count():
+                    return None
+            if find_next(page):
+                return None
+            return status, found.group(0)
+    except Exception:  # the page is changing under us: not a clear statement
+        return None
+    return None
+
+
+def check_unavailable(page):
+    found = unavailable(page)
+    if found:
+        raise JobUnavailable(*found)
+
+
 def on_application(page, timeout):
     end = time.time() + timeout / 1000
     while time.time() < end:
+        check_unavailable(page)
         if not page.locator(AUTH_FORM).locator("visible=true").count() and (
                 find_next(page) or page.locator(A("file-upload-input-ref")).count()):
             return True
@@ -309,6 +365,7 @@ def start_application(page, url):
     if found:
         page.click(A("adventureButton"))
     elif not visible(page, already, 3000):
+        check_unavailable(page)
         pause(page, "Couldn't find the Apply button. Click Apply yourself.")
     for aid in ("autofillWithResume", "applyManually"):
         if visible(page, A(aid), 5000):
@@ -2511,6 +2568,10 @@ def run_steps(page, url, profile, auto_submit):
         print("  site says too many attempts, skipping for now")
         dump_page(page, "too many attempts")
         return "retry_later"
+    except JobUnavailable as e:
+        print(f"  the page says: {e.words!r}")
+        dump_page(page, f"skipped: {e.words}")  # kept so a wrong skip can be checked
+        return e.status
 
 
 def application_steps(page, url, profile, auto_submit):
@@ -2527,6 +2588,7 @@ def application_steps(page, url, profile, auto_submit):
         fill_page(page, profile, rules, tried)
         nxt = find_next(page)
         if not nxt:
+            check_unavailable(page)
             pause(page, "Can't find the Next button. Get the form to the next step yourself.")
             continue
         if is_submit(page, nxt):

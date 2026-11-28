@@ -250,6 +250,14 @@ class CliTests(unittest.TestCase):
         r = self.run_cli("--profile", "nobody", GOOD)
         self.assertEqual(r.returncode, 2)
 
+    def test_old_root_layout(self):
+        shutil.rmtree(self.root / "profiles")
+        (self.root / "profile.yaml").write_text("first_name: Test\n")
+        for args in (["--profile", "_root"], []):
+            r = self.run_cli(*args, "--dry-run", GOOD)
+            self.assertEqual(r.returncode, 0, r.stdout)
+            self.assertIn("for _root:", r.stdout)
+
     def test_kind_from_file_name_and_dry_run(self):
         f = self.root / "my_internships_2027.csv"
         shutil.copy(INTERN, f)

@@ -81,30 +81,9 @@ def _delete_token(name, provider):
         pass
 
 
-def _load_client_secret(name, provider):
-    try:
-        return _keyring().get_password("HandsOff Email", _key(name, f"{provider}:client_secret")) or ""
-    except Exception as exc:
-        raise ValueError("HandsOff could not read the OAuth secret from the operating system credential store.") from exc
-
-
-def _save_client_secret(name, provider, value):
-    try:
-        if value:
-            _keyring().set_password("HandsOff Email", _key(name, f"{provider}:client_secret"), value)
-        else:
-            _keyring().delete_password("HandsOff Email", _key(name, f"{provider}:client_secret"))
-    except Exception as exc:
-        # Removing a missing credential is harmless; other keyring errors are not.
-        if not value and "not found" in str(exc).lower():
-            return
-        raise ValueError("HandsOff could not update the OAuth secret in the operating system credential store.") from exc
-
-
 def status(web, name, args):
     web.folder(name)
-    return {"providers": {p: {"connected": bool(_load_token(name, p)), "configured": bool(_client(p, name, web.folder(name))),
-                              "secret_configured": bool(_load_client_secret(name, p)) if p == "gmail" else False}
+    return {"providers": {p: {"connected": bool(_load_token(name, p)), "configured": bool(_client(p, name, web.folder(name)))}
                            for p in _SCOPES}, "suggestions": _read_queue(web, name)}
 
 
@@ -125,13 +104,7 @@ def configure(web, name, args):
     path.write_text(json.dumps(config, indent=2), encoding="utf-8")
     try: path.chmod(0o600)
     except OSError: pass
-    if provider == "gmail" and "client_secret" in args:
-        secret = str(args.get("client_secret", "")).strip()
-        if len(secret) > 500:
-            raise ValueError("The OAuth client secret is too long.")
-        _save_client_secret(name, provider, secret)
-    return {"providers": {p: {"connected": bool(_load_token(name, p)), "configured": bool(_client(p, name, web.folder(name))),
-                              "secret_configured": bool(_load_client_secret(name, p)) if p == "gmail" else False}
+    return {"providers": {p: {"connected": bool(_load_token(name, p)), "configured": bool(_client(p, name, web.folder(name)))}
                            for p in _SCOPES}, "suggestions": _read_queue(web, name)}
 
 
@@ -151,7 +124,6 @@ def connect(web, name, args):
     challenge = base64.urlsafe_b64encode(__import__("hashlib").sha256(verifier.encode()).digest()).decode().rstrip("=")
     with _LOCK:
         _PENDING[state] = {"name": name, "provider": provider, "client_id": client,
-                           "client_secret": _load_client_secret(name, provider) if provider == "gmail" else "",
                            "verifier": verifier, "redirect": redirect,
                            "expires": dt.datetime.now().timestamp() + 600}
     if provider == "gmail":
@@ -181,8 +153,6 @@ def callback(query):
                 "https://login.microsoftonline.com/common/oauth2/v2.0/token")
     data = {"client_id": flow["client_id"], "code": code, "code_verifier": flow["verifier"],
             "redirect_uri": flow["redirect"], "grant_type": "authorization_code"}
-    if flow.get("client_secret"):
-        data["client_secret"] = flow["client_secret"]
     try:
         resp = requests.post(endpoint, data=data, timeout=20)
     except requests.RequestException:
@@ -203,6 +173,8 @@ def callback(query):
         safe_detail = re.sub(r"[^a-zA-Z0-9 .,;:_()/\[\]-]", " ", safe_detail)
         safe_detail = re.sub(r"\s+", " ", safe_detail).strip()[:180] or "provider details withheld"
         print(f"[email-oauth] {provider} token exchange: HTTP {getattr(resp, 'status_code', '?')}, {safe_error}; {safe_detail}", flush=True)
+        if provider == "gmail" and "client_secret is missing" in description.lower():
+            return "Google rejected this OAuth client because it expects a client secret. HandsOff uses a Desktop OAuth client with PKCE and should not need one. Update to the latest HandsOff build and confirm the client ID is the HandsOff Desktop client, not a Web application client.", 400
         return f"{provider_label} could not finish authorization ({safe_error}: {safe_detail}). Return to HandsOff and try again.", 400
     try:
         token = resp.json()

@@ -1,0 +1,19 @@
+/* Health check screen. Colors only from the theme variables (both themes). */
+.dr-sum{padding:0 26px 16px;font-size:15px}
+.dr-group{margin:0 26px 16px;padding:18px 20px}
+.dr-group .eyebrow{margin-bottom:8px}
+.dr-row{display:flex;align-items:flex-start;gap:14px;padding:12px 0;border-top:1px solid var(--line)}
+.dr-group .eyebrow + .dr-row{border-top:0}
+.dr-badge{flex:none;min-width:38px;text-align:center;font-size:11.5px;font-weight:600;padding:3px 8px;border-radius:7px;border:1px solid transparent}
+.dr-ok .dr-badge{background:var(--ok-soft);color:var(--ok);border-color:color-mix(in srgb,var(--ok) 25%,transparent)}
+.dr-warn .dr-badge{background:var(--warn-soft);color:var(--warn);border-color:color-mix(in srgb,var(--warn) 25%,transparent)}
+.dr-fail .dr-badge{background:var(--bad-soft);color:var(--bad);border-color:color-mix(in srgb,var(--bad) 25%,transparent)}
+.dr-unknown .dr-badge{background:var(--grey-soft);color:var(--grey);border-color:var(--line)}
+.dr-main{flex:1;min-width:0}
+.dr-title{font-weight:500}
+.dr-detail{font-size:13px;color:var(--muted);margin-top:2px;overflow-wrap:anywhere}
+.dr-fix{font-size:13px;margin-top:6px}
+.dr-go{height:34px;font-size:13px;padding:0 12px;flex:none}
+.dr-wait{padding:0 26px}
+.dr-dot{margin-left:auto;width:8px;height:8px;border-radius:50%;background:var(--bad);flex:none}
+@media (max-width:700px){.dr-sum{padding:0 16px 14px}.dr-group{margin:0 16px 14px;padding:14px}.dr-row{flex-wrap:wrap}.dr-go{margin-left:52px}}

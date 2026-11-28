@@ -13,7 +13,7 @@ import imaplib
 import os
 import re
 import time
-from datetime import datetime
+from datetime import datetime, timezone
 from email.header import decode_header
 
 HINT = re.compile(r"code|verif|one.?time|passcode|confirm|security|sign.?in", re.I)
@@ -120,7 +120,10 @@ def _poll(since_ts, fallback_email, timeout, pick, what):
                 _, msg = M.fetch(i, "(BODY.PEEK[])")
                 m = email.message_from_bytes(msg[0][1])
                 try:
-                    sent = email.utils.parsedate_to_datetime(m["Date"]).timestamp()
+                    when = email.utils.parsedate_to_datetime(m["Date"])
+                    if when.tzinfo is None:  # "-0000" = zone not given: RFC 5322 says read it as UTC, not local time
+                        when = when.replace(tzinfo=timezone.utc)
+                    sent = when.timestamp()
                 except Exception:
                     continue
                 if sent < since_ts:

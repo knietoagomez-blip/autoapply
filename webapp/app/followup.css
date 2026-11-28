@@ -1,0 +1,9 @@
+/* T8: follow-up reminder card and tracker badge. */
+.fucard .fuhead{display:flex;align-items:baseline;justify-content:space-between;gap:10px;margin-bottom:6px}
+.fucard .furow{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 0;border-top:1px solid var(--line)}
+.fucard .fuinfo{min-width:0}.fucard .t{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.fucard .fuactions{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:5px;flex:none}
+.fucard .fuactions .btn{padding:5px 9px;font-size:11px}.fucard .fuquiet{background:transparent;color:var(--muted)}
+.fucard .fusee{display:block;margin:8px 0 0 auto}
+.fu-badge{margin-left:6px;background:var(--accent-soft);color:var(--accent);border-color:color-mix(in srgb,var(--accent) 25%,transparent)}
+.fu-settings label{display:flex;align-items:center;gap:7px}.fu-settings input{width:76px}

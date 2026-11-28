@@ -142,6 +142,11 @@ Never share this file.
 - **search_queries:** the LinkedIn searches. Add or remove lines like `"2027 summer analyst restructuring"`.
 - **locations:** e.g. `["New York", "NJ"]`. Leave `[]` for anywhere.
 - **date_posted:** day, week or month.
+- **apify_build (optional):** pin the LinkedIn scraper to an Apify build ID. Omit it to use the actor's default build.
+- **apify_max_usd_per_run (optional):** skip LinkedIn searches if their maximum estimated cost would pass this dollar limit.
+- **apify_max_usd_per_month (optional):** cap LinkedIn search cost for the current UTC month. HandsOff records estimated reservations and actual result costs in `DATA_ROOT/apify_spend.json`; a failed search keeps its reservation because its cost is unknown. `--estimate` shows searches skipped by either cap.
+- **apify_price_per_1000 (optional):** cost per 1,000 results for the estimate and both caps. Set it to the price for your Apify plan.
+- **LinkedIn result shape check:** if more than half of a search's results are missing a title, company, link or posting date, HandsOff skips that search instead of adding malformed rows.
 - **firms (optional):** add a firm's careers link to check it directly every run.
   `firms.watchlist.yaml` has 27 checked boards (Blackstone, KKR, Houlihan Lokey, Apollo...) ready to copy in. `ATS_MAP.md` says which firms can't be read directly and come in through LinkedIn instead.
 

@@ -24,6 +24,7 @@ email_oauth.json
 
 # ---- Machine junk ----
 venv/
+/build/
 __pycache__/
 *.pyc
 .DS_Store

@@ -14,8 +14,9 @@ import sys
 from pathlib import Path
 
 import programs
+import paths
 
-ROOT = Path(__file__).resolve().parent
+ROOT = paths.DATA_ROOT
 ROOT_NAME = "_root"  # same name web.py uses for the old layout (files in the repo root)
 
 

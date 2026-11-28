@@ -6,11 +6,13 @@ applied to by hand. Read-only: the database is opened with mode=ro and never cre
 Stdlib only, and it does not import programs.py.
 """
 import sqlite3
+import os
 from pathlib import Path
 from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
 
 ROOT = Path(__file__).resolve().parent
-DB = ROOT / "data" / "programs.db"
+DATA_ROOT = Path(os.environ.get("HANDSOFF_DATA_DIR", ROOT)).expanduser()
+DB = DATA_ROOT / "data" / "programs.db"
 REFUSAL = "listed in Programs, apply to it by hand"
 TRACKING = {"ref", "refid", "src", "source", "trk", "trackingid", "gclid", "fbclid", "msclkid", "gh_src",
             "lever-source", "lever-origin", "iis", "iisn", "mode", "sid", "share"}

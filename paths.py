@@ -15,7 +15,10 @@ from pathlib import Path
 import yaml
 
 ROOT = Path(__file__).resolve().parent
-PROFILES = ROOT / "profiles"
+# Packaged builds keep mutable applicant data outside the replaceable app bundle. In a
+# source checkout the default remains ROOT, preserving the existing developer workflow.
+DATA_ROOT = Path(os.environ.get("HANDSOFF_DATA_DIR", ROOT)).expanduser().resolve()
+PROFILES = DATA_ROOT / "profiles"
 
 # Keys that belong to one person. Never borrowed from the shared root secrets.env
 # or the shell when a profile is active, so one person's logins can't leak into another's run.
@@ -59,7 +62,7 @@ class Person:
 
     def __init__(self, name):
         self.name = name
-        self.dir = PROFILES / name if name else ROOT
+        self.dir = PROFILES / name if name else DATA_ROOT
         d = self.dir
         self.profile = d / "profile.yaml"
         self.secrets = d / "secrets.env"
@@ -98,9 +101,9 @@ class Person:
     def load_secrets(self):
         from envfile import load_secrets
         if self.name is None:
-            load_secrets(ROOT / "secrets.env")
+            load_secrets(DATA_ROOT / "secrets.env")
             return
-        load_secrets(ROOT / "secrets.env", skip=PERSONAL_KEYS)  # shared keys only (Apify, Firecrawl)
+        load_secrets(DATA_ROOT / "secrets.env", skip=PERSONAL_KEYS)  # shared keys only (Apify, Firecrawl)
         for k in PERSONAL_KEYS:
             os.environ.pop(k, None)
         load_secrets(self.secrets)

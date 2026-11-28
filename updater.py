@@ -120,6 +120,10 @@ def _count(rng):
 
 def _local_problem():
     """A result saying why updating isn't safe here, or None when it is."""
+    # Packaged builds are refreshed by the HandsOff launcher from GitHub beta releases.
+    # The replaceable source tree deliberately has no .git directory.
+    if os.environ.get("HANDSOFF_RELEASE_MODE") == "1":
+        return result("off", None)
     if os.environ.get("HANDSOFF_NO_UPDATE"):
         return result("off", None)
     if not _own_repo():

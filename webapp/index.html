@@ -585,7 +585,7 @@ function renderSide(){
       return `<button class="person ${x.name===S.person?"on":""}" data-p="${esc(x.name)}"><span class="av" style="background:${colorOf(x.name)}">${esc(x.label[0])}</span>
       <span><div>${esc(x.label)}</div><div class="meta">${x.counts.new||0} to apply · ${x.counts.reviewed||0} at review</div>
       ${waiting?'<div class="busy">● needs you</div>':live?'<div class="busy">● running</div>':""}</span></button>`}).join("")
-      :`<span class="s" style="padding:8px">No profiles yet. In Terminal: <span class="kbd">python new_profile.py NAME</span></span>`}</div>`;
+      :`<button class="person" data-create-profile><span class="av">+</span><span>Create your profile</span></button>`}</div>`;
   $("#who").open=open;
   $("#crumb").innerHTML=`HandsOff<i>/</i><b>${esc(NAMES[S.screen]||"")}</b>`;
   $("#acct").innerHTML=ic("user")+esc(label(p)||"Profile");
@@ -596,6 +596,7 @@ function renderSide(){
 function go(s){S.screen=s;if(s==="profile"&&!S.profile)loadProfile().then(render);render();window.scrollTo(0,0)}
 document.addEventListener("click",e=>{
   const p=e.target.closest("[data-p]");if(p){$("#who").open=false;if(p.dataset.p!==S.person)switchPerson(p.dataset.p);return}
+  if(e.target.closest("[data-create-profile]")){S.person=null;render();return}
   const s=e.target.closest("[data-s]");if(s){if(s.dataset.f)S.filter=s.dataset.f;go(s.dataset.s);return}
   document.querySelectorAll("details.more[open]").forEach(d=>{if(!d.contains(e.target))d.open=false});
   if(!e.target.closest("#who"))$("#who").open=false;
@@ -916,12 +917,19 @@ function vProfile(){
   const t=S.ptab;let body="";
   if(t==="basics"){
     const b=Pf.basics,F=Pf.files,sec=Object.entries(Pf.secrets);
+    const fields=[["first_name","First name"],["last_name","Last name"],["email","Email"],["phone","Phone"],["address1","Street address"],["city","City"],["state","State"],["postal_code","ZIP or postal code"],["country","Country"],["school","School"],["school_start","School start year"],["major","Major"],["degree","Degree"],["degree_full","Full degree name"],["grad_year","Graduation year"],["gpa","GPA"],["linkedin_url","LinkedIn profile URL"]];
     body=`<div class="grid2">
-     <div class="panel"><h2>About</h2><div class="kv">${[["Name",(b.first_name||"")+" "+(b.last_name||"")],["Email",b.email],["Phone",b.phone],["School",b.school],["Major",b.major],["Degree",b.degree],["Grad year",b.grad_year],["GPA",b.gpa],["State",b.state],["LinkedIn",b.linkedin_url],["Ticks agree boxes",b.accept_terms?"Yes":"No"]].map(([k,v])=>`<span>${k}</span><span>${esc(String(v??"").trim())||'<span class="err">missing</span>'}</span>`).join("")}</div></div>
+     <form class="panel" id="basicsForm"><h2>Your details</h2><p class="s">Used to fill application forms. Check each field; HandsOff won’t submit applications for you.</p>
+      <div class="grid2" style="gap:10px;margin-top:14px">${fields.map(([k,l])=>`<label>${l}<input class="field" data-basic="${k}" value="${esc(b[k]||"")}" autocomplete="off" ${["first_name","last_name","email"].includes(k)?"required":""}></label>`).join("")}</div>
+      <label class="row" style="margin-top:14px;align-items:flex-start"><input type="checkbox" data-basic="accept_terms" ${b.accept_terms?"checked":""}> I authorize HandsOff to check agreement and certification boxes using the details I provided.</label>
+      <div class="row" style="margin-top:14px"><button class="btn primary" type="submit">Save details</button><span id="basicsStatus" class="s" aria-live="polite"></span></div>
+     </form>
      <div class="panel"><h2>Files</h2><div class="kv">${[["Resume","resume_path"],["Transcript","transcript_path"],["Cover letter","cover_letter_path"]].map(([l,k])=>`<span>${l}</span><span>${F[k].name?`${esc(F[k].name)} ${F[k].exists?pill("submitted").replace("Submitted","found"):'<span class="pill p-error">not found</span>'}`:'<span class="s">not set</span>'}</span>`).join("")}</div>
-      <p class="s" style="margin-top:12px">Put the files in this person's profile folder and name them in profile.yaml.</p>
+      <p class="s" style="margin-top:12px">Choose PDFs here. They stay in this profile on this Mac (up to 20 MB each).</p>
+      <div class="row" style="margin-top:10px;gap:10px">${[["resume","Resume"],["transcript","Transcript"],["cover_letter","Cover letter"]].map(([k,l])=>`<label class="btn small">Add ${l}<input type="file" accept="application/pdf,.pdf" data-upload="${k}" hidden></label>`).join("")}</div><p class="s" id="uploadStatus" aria-live="polite"></p>
       <h2 style="margin-top:22px">Passwords and keys</h2><p class="s">Only whether each is set. Values stay in secrets.env and never reach this page.</p>
-      <div class="row" style="margin-top:10px;gap:6px">${sec.map(([k,v])=>`<span class="pill ${v?"p-submitted":"p-skipped"}">${k} ${v?"set":"not set"}</span>`).join("")}</div></div></div>`;
+      <div class="row" style="margin-top:10px;gap:6px">${sec.map(([k,v])=>`<span class="pill ${v?"p-submitted":"p-skipped"}">${k} ${v?"set":"not set"}</span><button class="btn small" data-secret="${esc(k)}">${v?"Change":"Set"}</button>`).join("")}</div>
+      <p class="s" style="margin-top:10px">APIFY_TOKEN is needed to search jobs. Workday password is used for accounts HandsOff creates. Values are stored in a private file on this Mac.</p></div></div>`;
   } else if(t==="rules"){
     const T=S.test;
     body=`<div class="grid2" style="grid-template-columns:minmax(0,1.6fr) minmax(280px,1fr)">
@@ -944,6 +952,21 @@ function vProfile(){
 }
 function bindProfile(){
   document.querySelectorAll("[data-t]").forEach(b=>b.onclick=()=>{S.ptab=b.dataset.t;render()});
+  const basics=$("#basicsForm");if(basics)basics.onsubmit=async e=>{e.preventDefault();const values={};
+    basics.querySelectorAll("[data-basic]").forEach(input=>values[input.dataset.basic]=input.type==="checkbox"?input.checked:input.value);
+    const button=basics.querySelector('button[type="submit"]'),status=$("#basicsStatus");button.disabled=true;status.textContent="Saving…";
+    try{S.profile=await api("/api/profile/basics",values);status.textContent="Saved on this Mac."}
+    catch(err){status.textContent=err.message;status.classList.add("err")}
+    finally{button.disabled=false}};
+  document.querySelectorAll("[data-secret]").forEach(b=>b.onclick=async()=>{const key=b.dataset.secret;
+    const value=prompt(`Enter ${key}. Leave blank to remove it. HandsOff stores this value locally on this Mac.`,"");if(value===null)return;
+    try{const result=await api("/api/secrets",{key,value});S.profile.secrets[key]=result[key];render();toast(result[key]?`${key} saved`:`${key} removed`)}catch(e){toast(e.message,true)}});
+  document.querySelectorAll("[data-upload]").forEach(input=>input.onchange=async()=>{const f=input.files?.[0];if(!f)return;
+    const status=$("#uploadStatus");if(f.size>20*1024*1024){status.textContent="Choose a PDF smaller than 20 MB.";input.value="";return}
+    status.textContent=`Saving ${f.name}…`;
+    try{const raw=await new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(String(reader.result).split(",")[1]);reader.onerror=()=>reject(new Error("Couldn't read that file."));reader.readAsDataURL(f)});
+      S.profile=await api("/api/profile/upload",{field:input.dataset.upload,data:raw});S.draft=null;status.textContent=`Saved ${f.name}.`;render()
+    }catch(e){status.textContent=e.message;input.value=""}});
   const run=async()=>{const q=$("#tq").value;try{const j=await api("/api/test-question",{question:q});S.test={q,result:j.result};render()}catch(e){toast(e.message,true)}};
   $("#tgo")&&($("#tgo").onclick=run);
   $("#tq")&&($("#tq").onkeydown=e=>{if(e.key==="Enter")run()});
@@ -994,7 +1017,18 @@ setInterval(()=>{
 function render(){
   renderSide();
   if(qi.value!==S.q)qi.value=S.q;
-  if(!S.person){$("#view").innerHTML=`<div><h1>Welcome.</h1><p class="sub">There are no profiles yet. In Terminal run <span class="kbd">python new_profile.py NAME</span>, fill in profiles/NAME/profile.yaml, then reload this page.</p></div>`;return}
+  if(!S.person){
+    $("#view").innerHTML=`<div><h1>Welcome to HandsOff.</h1><p class="sub">Create a profile to keep your applications, resume and browser sign-ins together on this Mac.</p></div>
+      <form class="panel" id="createProfile" style="max-width:620px;display:flex;flex-direction:column;gap:14px">
+       <h2>Your profile</h2><label>Your first name<input class="field" name="name" autocomplete="given-name" required maxlength="31" placeholder="e.g. Alex"></label>
+       <p class="s" style="margin:0">Next, fill in your application details, add your resume and transcript, then review them before using HandsOff. Your profile stays on this Mac.</p>
+       <div><button class="btn primary" type="submit">Create profile</button></div><div class="err" id="createError" role="alert"></div>
+      </form>`;
+    $("#createProfile").onsubmit=async e=>{e.preventDefault();const b=e.currentTarget.querySelector("button[type=submit]"),err=$("#createError");b.disabled=true;err.textContent="";
+      try{const fd=new FormData(e.currentTarget),j=await api("/api/profiles",{name:fd.get("name")});await loadPeople();S.person=j.name;localSet("person",j.name);S.screen="profile";S.ptab="basics";await switchPerson(j.name)}
+      catch(x){err.textContent=x.message;b.disabled=false}};
+    return
+  }
   const V={overview:[vOverview,bindTable],apps:[vApps,bindTable],discover:[vDiscover,bindTable],run:[vRun,bindRun],profile:[vProfile,bindProfile],help:[vHelp,()=>{}],...Object.fromEntries(HO.screens.map(s=>[s.key,[s.view,s.bind||(()=>{})]]))}[S.screen];
   const view=$("#view"),key=S.person+"|"+S.screen,old=[...view.querySelectorAll(".stat .n")].map(e=>e.textContent);
   view.classList.toggle("enter",key!==S.viewKey);  // entrance motion only when the screen or person changes

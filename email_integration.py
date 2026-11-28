@@ -27,7 +27,7 @@ _SCOPES = {
     "gmail": "https://www.googleapis.com/auth/gmail.readonly",
     "outlook": "offline_access https://graph.microsoft.com/Mail.Read",
 }
-_KINDS = [("interview", re.compile(r"\b(interview|phone screen|onsite|video call|meet with)\b", re.I)),
+_KINDS = [("interview", re.compile(r"\b(interview invitation|interview scheduled|interview confirmed|interview on|phone screen|onsite interview|screening interview|schedule.{0,30}interview|invite.{0,30}interview)\b", re.I)),
           ("deadline", re.compile(r"\b(deadline|apply by|due date|submit by)\b", re.I)),
           ("follow-up", re.compile(r"\b(follow.?up|following up|checking in|update on your application)\b", re.I)),
           ("request", re.compile(r"\b(please send|please provide|requested materials|submit (your )?(resume|transcript|portfolio))\b", re.I))]
@@ -247,11 +247,70 @@ def _plain(value):
     return re.sub(r"\s+", " ", html.unescape(_STRIP.sub(" ", value or ""))).strip()
 
 
+def _calendar_invite(body):
+    """Read the useful fields from an iCalendar VEVENT embedded in a message."""
+    if not body or "BEGIN:VEVENT" not in body.upper():
+        return None
+    unfolded = re.sub(r"\r?\n[ \t]", "", body.replace("\r", ""))
+    lines = unfolded.splitlines()
+    in_event = False
+    props = {}
+    method = ""
+    for line in lines:
+        upper = line.upper()
+        if upper.startswith("METHOD:"):
+            method = line.split(":", 1)[1].strip().upper()
+        elif upper == "BEGIN:VEVENT":
+            in_event = True
+        elif upper == "END:VEVENT" and in_event:
+            break
+        elif in_event and ":" in line:
+            lhs, value = line.split(":", 1)
+            key, *params = lhs.split(";")
+            if key.upper() in {"SUMMARY", "DESCRIPTION", "DTSTART"}:
+                props[key.upper()] = (value, params)
+    if not in_event or not props.get("DTSTART"):
+        return None
+
+    def unescape_ics(value):
+        return (value.replace("\\n", " ").replace("\\N", " ")
+                .replace("\\,", ",").replace("\\;", ";").replace("\\\\", "\\").strip())
+
+    summary = unescape_ics(props.get("SUMMARY", ("", []))[0])
+    description = unescape_ics(props.get("DESCRIPTION", ("", []))[0])
+    raw_start, params = props["DTSTART"]
+    tzid = next((p.split("=", 1)[1] for p in params if p.upper().startswith("TZID=")), "")
+    value_type = next((p.split("=", 1)[1].upper() for p in params if p.upper().startswith("VALUE=")), "")
+    when, timezone = "", ""
+    try:
+        if value_type == "DATE" or re.fullmatch(r"\d{8}", raw_start):
+            start = dt.datetime.strptime(raw_start, "%Y%m%d")
+            when = f"{start.strftime('%B')} {start.day}, {start.year}"
+        else:
+            utc = raw_start.endswith("Z")
+            raw = raw_start[:-1] if utc else raw_start
+            fmt = "%Y%m%dT%H%M%S" if len(raw) == 15 else "%Y%m%dT%H%M"
+            start = dt.datetime.strptime(raw, fmt)
+            when = f"{start.strftime('%B')} {start.day}, {start.year} at {start.strftime('%I:%M %p').lstrip('0')}"
+            tz_names = {"America/New_York": "ET", "America/Toronto": "ET", "America/Chicago": "CT",
+                        "America/Winnipeg": "CT", "America/Denver": "MT", "America/Edmonton": "MT",
+                        "America/Los_Angeles": "PT", "America/Vancouver": "PT"}
+            timezone = "UTC" if utc else tz_names.get(tzid, tzid)
+    except ValueError:
+        pass
+    return {"summary": summary, "description": description, "when": when,
+            "timezone": timezone, "request": method == "REQUEST"}
+
+
 def _suggest(subject, body, sender, received, provider):
-    text = _plain(subject + " " + body)
+    calendar = _calendar_invite(body)
+    event_text = " ".join((calendar or {}).get(k, "") for k in ("summary", "description"))
+    text = _plain(" ".join((subject, body, event_text)))
     if not _JOB_HINT.search(text):
         return None
-    kind = next((label for label, rx in _KINDS if rx.search(text)), None)
+    calendar_interview = bool(calendar and calendar.get("request") and
+                              re.search(r"\b(interview|phone screen|screening|candidate interview|recruiter screen)\b", event_text, re.I))
+    kind = "interview" if calendar_interview else next((label for label, rx in _KINDS if rx.search(text)), None)
     if not kind:
         return None
     # Company names are taken from an explicit sender domain or a short subject prefix.
@@ -268,16 +327,22 @@ def _suggest(subject, body, sender, received, provider):
     role_m = re.search(r"(?:for|about|regarding) (?:the )?(.{3,70}?) (?:role|position|internship|application)\b", text, re.I)
     role = role_m.group(1).strip(" .:-") if role_m else ""
     date_m = _DATE.search(text)
-    source = text[:360]
-    confidence = 0.92 if company and role and date_m else (0.82 if company and (role or date_m) else 0.68)
+    when = calendar.get("when") if calendar_interview and calendar.get("when") else (date_m.group(0) if date_m else "")
+    timezone = calendar.get("timezone", "") if calendar_interview else ""
+    if not timezone and date_m:
+        zone_match = _TZ.search(date_m.group(0))
+        timezone = zone_match.group(1).upper() if zone_match else ""
+    source = (_plain("Calendar invitation: " + event_text) if calendar_interview else text)[:360]
+    confidence = 0.92 if company and role and when else (0.88 if calendar_interview and when else
+                 0.82 if company and (role or when) else 0.68)
     identity = hashlib.sha256((provider + "\0" + received + "\0" + subject).encode()).hexdigest()[:24]
     return {"id": identity, "company": company, "role": role, "type": kind,
-            "when": date_m.group(0) if date_m else "", "timezone": (_TZ.search(date_m.group(0)).group(1).upper() if date_m and _TZ.search(date_m.group(0)) else ""), "source": source, "confidence": confidence,
+            "when": when, "timezone": timezone, "source": source, "confidence": confidence,
             "provider": provider, "received": received, "accepted": False}
 
 
 def _gmail_messages(access, after):
-    query = urllib.parse.urlencode({"q": f"after:{after} (interview OR application OR recruiter OR hiring OR follow-up OR deadline OR transcript OR portfolio)", "maxResults": 100})
+    query = urllib.parse.urlencode({"q": f"after:{after} {{interview application recruiter hiring career internship deadline transcript portfolio invite invitation filename:ics}}", "maxResults": 100})
     response = requests.get("https://gmail.googleapis.com/gmail/v1/users/me/messages?" + query,
                             headers={"Authorization": f"Bearer {access}"}, timeout=30)
     response.raise_for_status()
@@ -303,7 +368,7 @@ def _gmail_body(part):
         chunks.append(base64.urlsafe_b64decode(raw + "=" * (-len(raw) % 4)).decode("utf-8", "ignore"))
     for child in part.get("parts", []):
         chunks.append(_gmail_body(child))
-    return " ".join(chunks)[:12000]
+    return "\n".join(chunks)[:12000]
 
 
 def _outlook_messages(access, after):

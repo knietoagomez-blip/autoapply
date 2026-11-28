@@ -2,6 +2,7 @@ import datetime as dt
 import io
 import json
 import os
+import base64
 import tempfile
 import unittest
 from pathlib import Path
@@ -25,6 +26,34 @@ class EmailParserTests(unittest.TestCase):
 
     def test_non_job_message_is_ignored(self):
         self.assertIsNone(email._suggest("Dinner plans", "Let's meet Friday", "friend@example.com", "now", "gmail"))
+
+    def test_calendar_invitation_is_an_interview_with_event_time_and_timezone(self):
+        invite = """BEGIN:VCALENDAR
+METHOD:REQUEST
+BEGIN:VEVENT
+SUMMARY:Interview - Summer Analyst at Northstar Labs
+DTSTART;TZID=America/New_York:20261203T143000
+DESCRIPTION:First round interview for the Investment Banking Summer Analyst role.
+END:VEVENT
+END:VCALENDAR"""
+        suggestion = email._suggest("Invitation: Summer Analyst", invite,
+                                    "recruiter@northstarlabs.com", "2026-11-25T09:00:00Z", "gmail")
+        self.assertEqual(suggestion["type"], "interview")
+        self.assertEqual(suggestion["when"], "December 3, 2026 at 2:30 PM")
+        self.assertEqual(suggestion["timezone"], "ET")
+        self.assertIn("Investment Banking Summer Analyst", suggestion["role"])
+        self.assertIn("Calendar invitation", suggestion["source"])
+
+    def test_generic_newsletter_wording_does_not_become_an_interview(self):
+        self.assertIsNone(email._suggest(
+            "Our interview event is coming soon", "Join our free business livestream.",
+            "newsletter@mail.salesforce.com", "2026-11-25T09:00:00Z", "gmail"))
+
+    def test_gmail_body_preserves_ics_lines_for_invite_parsing(self):
+        ics = "BEGIN:VCALENDAR\nMETHOD:REQUEST\nBEGIN:VEVENT\nSUMMARY:Interview\nEND:VEVENT\nEND:VCALENDAR"
+        part = {"mimeType": "text/calendar; method=REQUEST", "body": {
+            "data": base64.urlsafe_b64encode(ics.encode()).decode().rstrip("=")}}
+        self.assertEqual(email._gmail_body(part), ics)
 
     def test_suggestion_id_is_stable_for_scan_deduplication(self):
         args = ("Application deadline", "Please submit by Dec 2, 2026. Job application.",

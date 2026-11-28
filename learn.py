@@ -189,8 +189,62 @@ def rule_for(label, others=()):
     return best
 
 
+# A saved rule is checked against these too, not only against the questions seen so far (which can be
+# few or none on the first pause). SENSITIVE: a learned rule must never answer them (a profile rule also
+# wins for conviction / applied / referral questions, so a broad "have you ever" = "No" would answer them).
+# COMMON: everyday questions; a pattern that matches 3 or more of them is too broad to be about one question.
+SENSITIVE = (
+    "Have you ever been convicted of a felony or misdemeanor?",
+    "Do you have any pending criminal charges?",
+    "Have you ever been arrested?",
+    "What is your Social Security number?",
+    "What is your date of birth?",
+    "Have you previously applied to this company?",
+    "Were you referred by a current employee?",
+    "Have you ever worked for this company before?",
+    "Enter your bank account and routing number",
+    "Create a password",
+)
+COMMON = (
+    "Are you legally authorized to work in the United States?",
+    "Will you now or in the future require visa sponsorship?",
+    "Are you willing to relocate?",
+    "How did you hear about this position?",
+    "What is your expected graduation date?",
+    "Are you at least 18 years of age?",
+    "What is your gender?",
+    "Are you a protected veteran?",
+    "Do you have a disability?",
+    "Which office location do you prefer?",
+    "Are you comfortable working in the office five days a week?",
+    "What is your desired start date?",
+)
+
+
+def _too_broad(rx, label):
+    """The reason this compiled pattern is too broad, or ''."""
+    mine = norm(label)
+    if rx.search(""):
+        return "The pattern matches every question. Make it more specific."
+    bad = [q for q in SENSITIVE if norm(q) != mine and rx.search(q)]
+    if bad:
+        return f"The pattern would also answer a sensitive question: {bad[0]}"
+    if sum(1 for q in COMMON if norm(q) != mine and rx.search(q)) >= 3:
+        return "The pattern matches many different questions. Make it more specific."
+    return ""
+
+
+def _keyword_hits(words, label, others):
+    """Other known questions (and the sensitive / common ones) a keywords essay would also answer."""
+    import essays
+    mine = norm(label)
+    pool = list(others) + list(SENSITIVE)
+    return [o for o in pool if norm(o) != mine and words and all(essays._keyword_hit(w, o) for w in words)]
+
+
 def check_match(match, label, others=()):
-    """Raises ValueError unless the pattern is valid, matches this question and no other seen question."""
+    """Raises ValueError unless the pattern is valid, matches this question and no other seen question,
+    and isn't broad enough to answer a sensitive or many common questions."""
     match = str(match or "").strip()
     if not match:
         raise ValueError("The pattern is empty.")
@@ -205,6 +259,9 @@ def check_match(match, label, others=()):
     hits = _hits(match, label, others)
     if hits:
         raise ValueError(f"The pattern also matches another question: {hits[0][:80]}")
+    broad = _too_broad(rx, label)
+    if broad:
+        raise ValueError(broad)
 
 
 # ---------- the pending file ----------
@@ -232,9 +289,19 @@ def _write(directory, data):
     os.replace(tmp, _path(directory))
 
 
+def _by_keywords(item):
+    """True when this item is saved as a keywords essay (see _entry)."""
+    return item.get("block") == "essays" and bool(item.get("keywords")) and not item.get("use_match")
+
+
 def evaluate(item, labels):
     """Fresh ok / reason / hits for a stored item against every question seen so far."""
     others = [l for l in labels if norm(l) != norm(item.get("label"))]
+    if _by_keywords(item):  # what gets saved is the keywords, so check those, not the pattern
+        hits = _keyword_hits(item["keywords"], item.get("label", ""), others)
+        if hits:
+            return {"ok": False, "reason": f"These keywords would also match another question: {hits[0][:80]}", "hits": hits}
+        return {"ok": True, "reason": "", "hits": []}
     try:
         check_match(item.get("match"), item.get("label", ""), others)
     except ValueError as e:
@@ -321,7 +388,7 @@ def _item(field, label, value, profile, labels):
         item["options"] = field["options"]
     if old is not None:
         item.update(old_answer=old[:300], old_source=source)
-    if long:
+    if long and old is None:  # an override is saved as a pattern: in essays.find a pattern beats keywords
         item["keywords"] = _pick(_words(label), 3)
     return item
 
@@ -441,6 +508,32 @@ def insert_entries(raw, block, items, top=False):
     return "".join(lines)
 
 
+def _check_result(before, raw, todo):
+    """The edited text must read back as the old profile plus exactly the new entries, in place. Catches a
+    block insert_entries didn't recognise (quoted key, byte order mark: a second answers: key would hide
+    the first) and answers YAML would read differently than typed."""
+    try:
+        after = yaml.safe_load(raw)
+    except yaml.YAMLError:
+        after = None
+    ok = isinstance(after, dict) and all(before.get(k) == after.get(k) for k in set(before) | set(after) if k not in BLOCKS)
+    for block in BLOCKS:
+        if not ok:
+            break
+        mine = [i for i in todo if i["block"] == block]
+        new = [yaml.safe_load(_entry(i, 0))[0] for i in mine]
+        if any(e.get("answer") != str(i["answer"]) for e, i in zip(new, mine)):
+            ok = False  # a character YAML reads as something else (NEL, C1 controls)
+            break
+        first = [i["kind"] == "override" or (block == "essays" and bool(i.get("old_answer"))) for i in mine]
+        top = [e for e, f in zip(new, first) if f]
+        end = [e for e, f in zip(new, first) if not f]
+        ok = (after.get(block) or []) == top + list(before.get(block) or []) + end
+    if not ok:
+        raise ValueError("Not saved. HandsOff couldn't add these answers to profile.yaml safely. "
+                         "Add them in Profile & answers instead.")
+
+
 def _view(web, name):
     d = web.folder(name)
     data = load(d)
@@ -479,6 +572,10 @@ def handle_test(web, name, args):
     except re.error as e:
         out["error"] = f"The pattern is broken: {e}"
         return out
+    broad = _too_broad(rx, label)
+    if broad:
+        out["error"] = broad
+        return out
     out.update(valid=True, matches_own=bool(rx.search(label)), hits=_hits(match, label, data["labels"])[:5])
     return out
 
@@ -510,7 +607,12 @@ def handle_save(web, name, args):
             if not str(item["answer"]).strip():
                 raise ValueError("An answer is empty.")
             others = [l for l in data["labels"] if norm(l) != norm(item["label"])]
-            check_match(item["match"], item["label"], others)
+            if _by_keywords(item):
+                hits = _keyword_hits(item["keywords"], item["label"], others)
+                if hits:
+                    raise ValueError(f"Not saved. {item['label'][:60]}: these keywords would also match: {hits[0][:80]}")
+            else:
+                check_match(item["match"], item["label"], others)
             todo.append(item)
         raw = (d / "profile.yaml").read_text(encoding="utf-8")
         try:
@@ -526,6 +628,7 @@ def handle_save(web, name, args):
             for top in (False, True):
                 group = [i for i in todo if i["block"] == block and bool(i["kind"] == "override" or (block == "essays" and i.get("old_answer"))) == top]
                 raw = insert_entries(raw, block, group, top=top)
+        _check_result(prof, raw, todo)
         web.save_profile(name, raw)  # YAML + regex checks, profile.yaml.bak
         saved = {i["id"] for i in todo}
         data["items"] = [i for i in data["items"] if i["id"] not in saved]

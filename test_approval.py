@@ -168,7 +168,7 @@ class Web:
         assert set(want) <= set(self.m.people()), \
             f"web.py doesn't see the sandbox profiles {want}: {self.m.people()}"
         self.box = box
-        self.srv = self.m.Server(("127.0.0.1", 0), self.m.Handler)
+        self.srv = getattr(self.m, "Server", self.m.ThreadingHTTPServer)(("127.0.0.1", 0), self.m.Handler)  # older refs: no Server
         self.srv.daemon_threads = True
         threading.Thread(target=self.srv.serve_forever, daemon=True).start()
         self.base = f"http://127.0.0.1:{self.srv.server_address[1]}"

@@ -13,6 +13,7 @@ import dates
 import experience
 import file_limits
 import greenhouse_upload
+import filled
 from workday import ask_human, answer_for, fill_radios, best_option, signature as step_heading
 from workday import SOURCE_QUESTION, best_sources, word_re
 import workday
@@ -144,6 +145,8 @@ RS_JS = r"""el => {
 }"""
 RS_MULTI_JS = r"""el => { const c = el.closest('[class*="__control"], [class*="-control"]');
   return !!(c && c.querySelector('[class*="value-container--is-multi"], [class*="ValueContainer--isMulti"], [class*="--is-multi"]')); }"""
+RS_VALUE_JS = r"""el => { const c = el.closest('[class*="__control"], [class*="-control"]');
+  const v = c && c.querySelector('[class*="single-value"], [class*="singleValue"]'); return v ? v.innerText : ''; }"""
 RS_OPTIONS = ('[class*="__menu"] [class*="__option"]:visible, [class*="-menu"] [class*="-option"]:visible, '
               '[role="listbox"] [role="option"]:visible')
 
@@ -168,6 +171,35 @@ def rs_state(el):
 
 def clean(t):
     return " ".join(str(t).replace("–", "-").replace("—", "-").split())
+
+
+# ---------- "What I filled" (filled.py): one record() line where a filler really set a value ----------
+
+def note_rule(label, value, kind, rules, profile=None, origin=None, shown=None, source=None):
+    """Record a field set from a rule. shown = what the box ended up with: a different text than the rule's
+    answer (a closest-option pick) is marked low."""
+    try:
+        m = None if source else filled.which_rule(label, rules, profile, origin)
+        src = source or (m.source if m else "default")
+        ok = shown is None or filled.exact(value, shown)
+        filled.record(label, shown if shown not in (None, "") else value, kind, src,
+                      None if ok else "low")
+    except Exception:
+        pass
+
+
+def note(label, value, kind, source, confidence=None):
+    try:
+        filled.record(label, value, kind, source, confidence)
+    except Exception:
+        pass
+
+
+def own_value(el):
+    try:
+        return el.input_value()
+    except Exception:
+        return None
 
 
 def choose(texts, value, label):
@@ -262,25 +294,33 @@ def fill_react_selects(page, profile, rules):
             if not el.is_visible() or rs_state(el) is not False:
                 continue
             label = clean(el.evaluate(LABEL_JS))
-            many, _ = richtext.multi_values(label, profile) if el.evaluate(RS_MULTI_JS) else ([], None)
+            many, many_key = richtext.multi_values(label, profile) if el.evaluate(RS_MULTI_JS) else ([], None)
             if many:  # T22: multi-select, one pick per value
                 got = [v for v in many if pick_react_select(page, el, v, label, None)]
+                if got:
+                    note(label, ", ".join(got), "react", f"profile:{many_key}", None if len(got) == len(many) else "low")
                 if len(got) < len(many) and label not in warned:
                     print(f"  not in the list for '{label[:60]}': " + ", ".join(v for v in many if v not in got))
                     warned.add(label)
                 continue
             asked = guarded_question(el, label) if isinstance(rules, answers.ProfileFirst) else None
             key = None
+            src = None
             if asked:
                 value = guarded_answer(asked, rules)
                 if not value:
                     answers.hold(asked)
                     continue
+                src = (filled.which_rule(asked, rules, profile) or filled.Match("default", "")).source
             else:
                 value = next((profile.get(k) for pat, k in PICK_FIELDS if re.search(pat, label, re.I)), None)
                 key = next((k for pat, k in PICK_FIELDS if re.search(pat, label, re.I)), None)
+                if value:
+                    src = f"profile:{key}"
                 if not value:
                     value = answer_for(label, rules)
+                    if value:
+                        src = (filled.which_rule(label, rules, profile) or filled.Match("default", "")).source
             if not value:
                 if label not in warned:
                     print(f"  no answer for dropdown: {label[:80]}")
@@ -292,6 +332,13 @@ def fill_react_selects(page, profile, rules):
                 ok = pick_react_select(page, el, str(fallback), label, key, loose=True)
                 if ok:
                     print(f"  '{value}' not in the School list, picked a '{fallback}' option instead")
+                    src = "profile:school_fallback"
+            if ok:
+                try:
+                    chosen = clean(el.evaluate(RS_VALUE_JS))
+                except Exception:
+                    chosen = ""
+                note_rule(label, value, "react", rules, profile, shown=chosen or None, source=src)
             if not ok and label not in warned:
                 print(f"  couldn't pick '{value}' in dropdown: {label[:80]}")
                 warned.add(label)
@@ -322,6 +369,12 @@ def fill_years(page, profile):
                 continue
             if value:
                 el.fill(value)
+                if value == grad:
+                    note(label, value, "text", "profile:grad_year")
+                elif profile.get("school_start"):
+                    note(label, value, "text", "profile:school_start")
+                else:
+                    note(label, value, "text", "fallback:grad_year minus 4")
         except Exception:
             pass
 
@@ -384,6 +437,9 @@ def fill_text(page, profile):
                     el.fill(value)
                     if choose:
                         pick_suggestion(page, value, el)
+                        note_rule(asked, value, "text", rules, profile, shown=own_value(el) or None)
+                    else:
+                        note_rule(asked, value, "text", profile.get("text_answers", []), profile, origin="text_answers")
                 else:
                     answers.hold(asked)
                 continue
@@ -396,8 +452,15 @@ def fill_text(page, profile):
             if is_typeahead(el) or field == "school":
                 el.fill(value.split()[0] if field == "school" else value)
                 pick_suggestion(page, value, el)
+                shown_now = own_value(el) or None
+                if field == "rule":
+                    note_rule(label, value, "text", rules, profile, shown=shown_now)
+                else:
+                    note_rule(label, value, "text", rules, profile, shown=shown_now,
+                              source="profile:address" if field == "_full_address" else f"profile:{field}")
             else:
                 el.fill(value)
+                note(label, value, "text", "profile:address" if field == "_full_address" else f"profile:{field}")
         except Exception:
             pass
 
@@ -418,27 +481,47 @@ def fill_textareas(page, profile):
                 ans = guarded_answer(asked, rules)
                 if ans:
                     el.fill(ans)
+                    note_rule(asked, ans, "textarea", rules, profile, origin="text_answers")
                 else:
                     answers.hold(asked)
                 continue
             ans = answer_for(label, rules)
+            src = ("text_answers", None) if ans else None
             if not ans and re.search(r"hours (you are |you're )?available|indicate (the )?hours|available hours|hours of availability|hours.{0,30}available to work", label, re.I):
                 ans = job_hours(profile.get("_job_text", ""))
+                src = ("fallback:job hours", None)
             if not ans and re.search(r"(companies|employers).{0,40}(worked|employed)|reason for leaving|employment history", label, re.I):
                 ans = profile.get("work_history") or "Please see attached resume."
+                src = ("profile:work_history", None) if profile.get("work_history") else ("fallback:see attached resume", None)
             if not ans:
                 value, key = profile_field(label, profile)
                 if key in ("school", "major", "full_name", "honors", "coursework", "skills", "locations_ranked"):
                     ans = value
+                    src = (f"profile:{key}", None)
             if not ans and essays.configured(profile):
                 near = el.evaluate(NEAR_TEXT_JS)  # "0/500 characters" counters sit next to the box
                 ans = essays.answer_for(f"{label} {near}", profile, el.get_attribute("maxlength"))
+                src = (f"essay:{essay_name(f'{label} {near}', profile)}", None)
                 if ans is None and essays.looks_like_essay(label):
                     essays.hold(label)
             if ans:
                 el.fill(ans)
+                if src and src[0] == "text_answers":
+                    note_rule(label, ans, "textarea", rules, profile, origin="text_answers")
+                else:
+                    note(label, ans, "textarea", src[0] if src else "default")
         except Exception:
             pass
+
+
+def essay_name(question, profile):
+    """Short name of the saved essay that answers this question (its keywords, or its match pattern)."""
+    try:
+        e = essays.find(question, profile)
+        words = e.get("keywords") or e.get("match") or "essay"
+        return ",".join(words) if isinstance(words, (list, tuple)) else str(words)[:40]
+    except Exception:
+        return "essay"
 
 
 def rich_answer(label, near, profile):
@@ -498,6 +581,7 @@ def fill_missing_start_dates(page):
                 el.press("Enter")
             page.wait_for_timeout(500)
             page.keyboard.press("Escape")
+            note(el.evaluate(LABEL_JS) or "Start date", own_value(el) or val, "date", "fallback:this month")
         except Exception:
             pass
 
@@ -524,6 +608,7 @@ def check_current_roles(page):
             }""")
             if to_empty:
                 cb.check(force=True)
+                note(label, "checked", "checkbox", "fallback:no end date on the role")
         except Exception:
             pass
 
@@ -566,7 +651,7 @@ def pick_option(opts, ans):
     return None
 
 
-def fill_selects(page, rules):
+def fill_selects(page, rules, profile=None):
     for sel in page.locator("select").all():
         try:
             if not sel.is_visible():
@@ -586,6 +671,11 @@ def fill_selects(page, rules):
             choice = pick_option(opts, ans)
             if choice is not None:
                 sel.select_option(value=choice)
+                try:
+                    shown_text = sel.evaluate("s => s.options[s.selectedIndex] ? s.options[s.selectedIndex].text : ''")
+                except Exception:
+                    shown_text = None
+                note_rule(label, ans, "select", rules, profile, shown=shown_text or None)
         except Exception:
             pass
 
@@ -640,6 +730,17 @@ KIND_OPTIONS = {"full_time": r"full[- ]?time|permanent|regular", "rotational": r
                 "part_time": r"part[- ]?time", "off_cycle": r"intern|co-?op|temporary"}
 
 
+def box_source(qpat, opat, profile):
+    """Where a ticked box in a group came from: the person's checkbox_answers rule, else the built-in group list."""
+    for i, r in enumerate(profile.get("checkbox_answers", [])):
+        if r["match"] == qpat and r["answer"] == opat:
+            return f"checkbox_answers:{i + 1}"
+    for i, (q, o) in enumerate(CHECK_GROUPS):
+        if q == qpat:
+            return f"builtin:group {i + 1}"
+    return "default"
+
+
 def fill_checkbox_groups(page, profile):
     groups = [(r["match"], r["answer"]) for r in profile.get("checkbox_answers", [])] + CHECK_GROUPS
     kind = KIND_OPTIONS.get(profile.get("_job_kind") or "")
@@ -657,6 +758,7 @@ def fill_checkbox_groups(page, profile):
                 if re.search(qpat, q, re.I):
                     if re.search(opat, opt, re.I) and tick(page, cb):
                         print(f"  ticked: {opt[:40]}  ({q[:50]})")
+                        note(q or opt, opt, "checkbox", box_source(qpat, opat, profile))
                     break
         except Exception:
             pass
@@ -676,6 +778,7 @@ def fill_checkboxes(page, profile):
             if re.search(r"agree|certify|acknowledge|attest|terms and conditions|disclaimer", label, re.I):
                 if tick(page, cb):
                     print("  agreed:", label.strip().splitlines()[0][:60])
+                    note(label.strip().splitlines()[0][:120] if label.strip() else "Agreement", "checked", "checkbox", "profile:accept_terms")
         except Exception:
             pass
 
@@ -737,11 +840,13 @@ def upload_files(page, profile, done):
                 done.add("gh:" + widget)
                 if greenhouse_upload.send(page, inp, widget, path):
                     print(f"  uploaded {Path(path).name} ({kind}), the form has it")
+                    note(kind.capitalize(), Path(path).name, "file", f"upload:{kind}")
                 else:
                     print(f"  {kind} did NOT register: {Path(path).name}")
                 continue
             inp.set_input_files(path)
             print(f"  uploaded {Path(path).name} ({kind})")
+            note(kind.capitalize(), Path(path).name, "file", f"upload:{kind}")
             page.wait_for_timeout(7000)  # sites parse the file / prefill
         except Exception:
             pass
@@ -897,6 +1002,7 @@ def upload_via_button(page, profile, done):
             done.add("transcript")
             page.wait_for_timeout(5000)
             print(f"  uploaded {Path(tp).name} via Select File")
+            note("Transcript", Path(tp).name, "file", "upload:transcript")
         except Exception:
             pass
         return
@@ -1034,7 +1140,7 @@ CHOICE_JS = r"""() => {
 }"""
 
 
-def fill_choice_buttons(page, rules):
+def fill_choice_buttons(page, rules, profile=None):
     """Pill-style answers (Yes / No, Bachelor's Degree, 2028 ...) that are buttons instead of dropdowns."""
     try:
         groups = page.evaluate(CHOICE_JS)
@@ -1054,35 +1160,102 @@ def fill_choice_buttons(page, rules):
         try:
             safe_click(page, page.locator(f'[data-autoapply-choice="{g["g"]}-{idx}"]').first)
             page.wait_for_timeout(300)
+            note_rule(g["q"], ans, "button", rules, profile, shown=g["opts"][idx])
+        except Exception:
+            pass
+
+
+def watched(page, fn, source_for, kind="text"):
+    """Run fn(), then record every box whose value changed because of it. source_for(label) -> source."""
+    before = filled.snapshot(page, LABEL_JS)
+    fn()
+    for c in filled.changed(before, filled.snapshot(page, LABEL_JS)):
+        note(c["label"], c["value"], c["kind"] if c["kind"] in ("select", "date", "textarea") else kind,
+             source_for(c["label"]))
+
+
+def date_source(label):
+    if re.search(r"grad", label, re.I):
+        return "date:graduation"
+    return "date:available_from" if re.search(r"start|avail|begin", label, re.I) else "date:profile dates"
+
+
+def experience_source():
+    """experience:<n>: the n-th entry, counted by how often a label (Job title...) has come round."""
+    seen = {}
+    def source(label):
+        seen[label] = seen.get(label, 0) + 1
+        return f"experience:{seen[label]}"
+    return source
+
+
+def radio_fill(page, rules, profile):
+    """workday.fill_radios, then record the radios it checked (read from the page: the function stays untouched)."""
+    before = filled.checked_radios(page)
+    fill_radios(page, rules)
+    for r in filled.newly_checked(before, filled.checked_radios(page)):
+        q = " ".join(r["q"].split())
+        for text in r["labels"]:
+            q = q.replace(" ".join(text.split()), " ") if text.strip() else q
+        q = " ".join(q.split()) or r["q"]
+        m = filled.which_rule(r["q"], rules, profile) or filled.which_rule(
+            " ".join([r["ids"][0] if r["ids"] else ""] + r["labels"]), rules, profile)
+        if m:
+            note(q, r["label"].strip(), "radio", m.source, None if filled.exact(m.answer, r["label"]) else "low")
+        else:
+            note(q, r["label"].strip(), "radio", "default")
+
+
+def note_tags(page, profile):
+    """Tag boxes (type and press Enter): one line with the values typed."""
+    for el in page.locator("[data-aa-tags]").all():
+        try:
+            label = clean(el.evaluate(LABEL_JS))
+            many, key = richtext.multi_values(label, profile)
+            if many:
+                note(label, ", ".join(many), "text", f"profile:{key}")
         except Exception:
             pass
 
 
 def fill_all(page, profile, rules, done):
+    filled.begin_pass(profile)
     handle_cookie_banner(page)
     fix_bad_prefills(page)
     upload_files(page, profile, done)
     upload_via_button(page, profile, done)
     fill_react_selects(page, profile, rules)
     richtext.fill_tag_inputs(page, profile, LABEL_JS)  # T22: "type and press Enter" tag boxes, before fill_text
-    experience.fill_experience(page, profile, LABEL_JS, done)  # T12: work history entries, before the text fillers
+    note_tags(page, profile)
+    watched(page, lambda: experience.fill_experience(page, profile, LABEL_JS, done),  # T12: work history entries, before the text fillers
+            experience_source())
     fill_text(page, profile)
     fill_years(page, profile)
-    dates.fill_dates(page, profile, LABEL_JS)  # T11: date boxes and month/day/year dropdowns
-    fill_selects(page, rules)
+    watched(page, lambda: dates.fill_dates(page, profile, LABEL_JS), date_source)  # T11: date boxes and month/day/year dropdowns
+    fill_selects(page, rules, profile)
     fill_textareas(page, profile)
-    richtext.fill_rich(page, lambda label, near: rich_answer(label, near, profile))  # T22: editors that aren't textareas
-    fill_radios(page, rules)
-    fill_choice_buttons(page, rules)
+    def rich(label, near):
+        ans = rich_answer(label, near, profile)
+        if ans:
+            note_rule(label, ans, "textarea", profile.get("text_answers", []), profile, origin="text_answers",
+                      source=None if answer_for(label, profile.get("text_answers", [])) else (
+                          "profile:work_history" if re.search(r"employment history|reason for leaving|(companies|employers)", label, re.I)
+                          and profile.get("work_history") else f"essay:{essay_name(f'{label} {near}', profile)}"))
+        return ans
+    richtext.fill_rich(page, rich)  # T22: editors that aren't textareas
+    radio_fill(page, rules, profile)
+    fill_choice_buttons(page, rules, profile)
     fill_checkboxes(page, profile)
     check_current_roles(page)
     fill_missing_start_dates(page)
     click_agree_popups(page, profile)
+    filled.save(paths.ACTIVE.dir, page.url)  # before any pause below, so the sheet shows what is filled so far
     # nothing is held unless profile_answers_first is on
     answers.ask_held(page, pause, lambda: (page.url, step_heading(page)))
     essays.ask_held(page, pause, lambda: (page.url, step_heading(page)))  # only with essays: in profile.yaml
     file_limits.ask_held(page, pause, lambda: (page.url, step_heading(page)))  # an upload box none of her files fit
     greenhouse_upload.ask(page, pause, uploads_sent(done))  # T44: a Greenhouse upload the form doesn't have
+    filled.save(paths.ACTIVE.dir, page.url)
     clear_markers(page)
 
 
@@ -1302,6 +1475,8 @@ def apply_generic(page, profile, auto_submit=False):
     essays.reset()
     file_limits.reset()
     greenhouse_upload.reset()
+    filled.start(profile.get("_job_url") or "")  # apply.py doesn't set _job_url yet: "job" stays "" until it does
+    filled.save(paths.ACTIVE.dir)  # forget the last job's list on disk, too
     rules = rules_for(profile)
     if not profile.get("full_name"):
         profile["full_name"] = f"{profile.get('first_name', '')} {profile.get('last_name', '')}".strip()

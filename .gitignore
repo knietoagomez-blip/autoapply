@@ -46,3 +46,4 @@ logo-cache/
 # Programs (T51): each person's program CSVs and the imported rows, personal notes in both
 /data/
 /programs/
+filled_fields.json

@@ -46,6 +46,8 @@ logo-cache/
 # Programs (T51): each person's program CSVs and the imported rows, personal notes in both
 /data/
 /programs/
+learn_pending.json
+learn_pending.json.tmp
 
 # Report a problem (support.py): redacted zips for the person to send
 /reports/

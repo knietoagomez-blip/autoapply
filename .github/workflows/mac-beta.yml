@@ -22,7 +22,14 @@ jobs:
         with:
           ref: ${{ github.sha }}
       - name: Build universal unsigned Mac app
-        run: mac/release/build.sh
+        env:
+          HANDSOFF_GOOGLE_CLIENT_SECRET: ${{ secrets.HANDSOFF_GOOGLE_CLIENT_SECRET }}
+        run: |
+          if [[ -z "${HANDSOFF_GOOGLE_CLIENT_SECRET:-}" ]]; then
+            echo "::error::Set HANDSOFF_GOOGLE_CLIENT_SECRET in repository Actions secrets before publishing the Mac beta."
+            exit 1
+          fi
+          mac/release/build.sh
       - name: Publish public beta assets
         env:
           HANDSOFF_PUBLIC_RELEASE_TOKEN: ${{ secrets.HANDSOFF_PUBLIC_RELEASE_TOKEN }}

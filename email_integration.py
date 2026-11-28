@@ -153,6 +153,9 @@ def callback(query):
                 "https://login.microsoftonline.com/common/oauth2/v2.0/token")
     data = {"client_id": flow["client_id"], "code": code, "code_verifier": flow["verifier"],
             "redirect_uri": flow["redirect"], "grant_type": "authorization_code"}
+    client_secret = os.environ.get("HANDSOFF_GOOGLE_CLIENT_SECRET", "").strip() if provider == "gmail" else ""
+    if client_secret:
+        data["client_secret"] = client_secret
     try:
         resp = requests.post(endpoint, data=data, timeout=20)
     except requests.RequestException:
@@ -174,7 +177,7 @@ def callback(query):
         safe_detail = re.sub(r"\s+", " ", safe_detail).strip()[:180] or "provider details withheld"
         print(f"[email-oauth] {provider} token exchange: HTTP {getattr(resp, 'status_code', '?')}, {safe_error}; {safe_detail}", flush=True)
         if provider == "gmail" and "client_secret is missing" in description.lower():
-            return "Google rejected this OAuth client because it expects a client secret. HandsOff uses a Desktop OAuth client with PKCE and should not need one. Update to the latest HandsOff build and confirm the client ID is the HandsOff Desktop client, not a Web application client.", 400
+            return "This copy of HandsOff was built without the Gmail Desktop OAuth client secret. Install the latest Mac beta or, for a source run, set HANDSOFF_GOOGLE_CLIENT_SECRET. Each person still approves read-only access to their own inbox.", 400
         return f"{provider_label} could not finish authorization ({safe_error}: {safe_detail}). Return to HandsOff and try again.", 400
     try:
         token = resp.json()

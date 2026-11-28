@@ -1,5 +1,8 @@
-playwright>=1.44
-pyyaml
-requests
-apify-client
-keyring
+# Exact versions: the Mac app keys each Python env on this file's hash, so any edit here
+# builds a new env for every tester on their next launch.
+# Changing the playwright line also downloads a new Chromium (about 150 MB) for every tester.
+playwright==1.63.0
+pyyaml==6.0.3
+requests==2.34.2
+apify-client==3.5.1
+keyring==25.7.0

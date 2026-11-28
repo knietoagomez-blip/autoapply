@@ -16,6 +16,11 @@ def fake_bin(d):
     stub = Path(d) / "open"
     stub.write_text(f'#!/bin/bash\necho "$@" >> "{log}"\n')
     stub.chmod(0o755)
+    # On a Mac the launcher shows messages in an osascript dialog; print them instead so tests never block.
+    osa = Path(d) / "osascript"
+    dialogs = Path(d) / "dialogs.log"
+    osa.write_text(f'#!/bin/bash\n# args: -e "display dialog \\"MESSAGE\\" with title ..."\nprintf \'%s\\n\' "$2" >> "{dialogs}"\n')
+    osa.chmod(0o755)
     return log
 
 
@@ -86,7 +91,8 @@ class MacApp(unittest.TestCase):
         (self.app / "Contents" / "Resources" / "repo_path").write_text("/nowhere/autoapply\n")
         r = self.launch(1)
         self.assertEqual(r.returncode, 1)
-        self.assertIn("install_mac_app.command again", r.stdout)
+        shown = (self.bin / "dialogs.log").read_text()  # the launcher shows it in a dialog on a Mac, else prints it
+        self.assertIn("install_mac_app.command again", shown + r.stdout)
         self.assertFalse(self.log.exists())
 
     def test_reinstall_replaces_old_app(self):

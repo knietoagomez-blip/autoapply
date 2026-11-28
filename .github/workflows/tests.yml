@@ -4,22 +4,55 @@ on:
   pull_request:
   push:
     branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: tests-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
 
 jobs:
+  # Full suite on the self-hosted Mac. Fork PRs never run here: a fork could run its own code on that Mac.
   test:
-    runs-on: ubuntu-latest
-    timeout-minutes: 45
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: [self-hosted, macOS, ARM64]
+    timeout-minutes: 60
+    env:
+      HANDSOFF_NO_UPDATE: "1"
+      CI: "1"
     steps:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0  # test_answers / test_approval / test_discovery compare against older commits
+      - name: Create throwaway venv and install packages
+        run: |
+          export PLAYWRIGHT_BROWSERS_PATH="$HOME/Library/Caches/handsoff-ci-browsers"
+          python3 -m venv "$RUNNER_TEMP/venv"
+          "$RUNNER_TEMP/venv/bin/pip" install --quiet -r requirements.txt
+          "$RUNNER_TEMP/venv/bin/python" -m playwright install chromium
+      - name: Run tests (headless, mock pages only, no real sites or secrets)
+        run: |
+          export PLAYWRIGHT_BROWSERS_PATH="$HOME/Library/Caches/handsoff-ci-browsers"
+          "$RUNNER_TEMP/venv/bin/python" -m unittest discover -p "test_*.py"
+
+  # Quick tier on a GitHub-hosted runner. It may never start when billing is blocked, so do not require it.
+  fast:
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      HANDSOFF_NO_UPDATE: "1"
+      CI: "1"
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
           cache: pip
-      - name: Install packages
-        run: |
-          pip install -r requirements.txt
-          python -m playwright install --with-deps chromium
-      - name: Run tests (headless, mock pages only, no real sites or secrets)
-        run: python -m unittest discover -p "test_*.py" -v
+      - run: pip install -r requirements.txt
+      - name: Run the fast tier (no browser)
+        run: python -m unittest $(cat tests/fast.txt)

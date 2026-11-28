@@ -7,7 +7,7 @@
   python apply.py --profile maria ...  # whose files to use (see paths.py)
 """
 import argparse
-import sys, time
+import signal, sys, time
 
 
 class _Tee:
@@ -341,6 +341,15 @@ def main():
         print("  ->", job["status"])
         return True
 
+    def _quit(signum, frame):  # HandsOff closing: unwind so finally blocks and the lock's atexit run
+        raise SystemExit(143)
+    for name in ("SIGTERM", "SIGHUP", "SIGBREAK"):  # SIGBREAK = Ctrl+Break on Windows
+        if hasattr(signal, name):
+            try:
+                signal.signal(getattr(signal, name), _quit)
+            except (ValueError, OSError):
+                pass
+
     with sync_playwright() as p:
         ctx = p.chromium.launch_persistent_context(
             str(paths.ACTIVE.browser), headless=False,
@@ -357,112 +366,126 @@ def main():
         ctx.on("page", lambda pg: pg.on("dialog", _on_dialog))
         for pg in ctx.pages:
             pg.on("dialog", _on_dialog)
-        for job in jobs:
-            if gated:  # check again right before each job, against the file as it is now
-                why = approval.refusal(load_rows(), job["url"], mode)
-                if why:
-                    print(f"Not applying ({why}): {job['url']}")
-                    continue
-            print(f"\n== {job['firm']} | {job['title']} | {job['location']}\n   {job['url']}")
-            over = firm_limits.refusal(job, load_rows() if gated else rows, profile)
-            if over and not a.url:
-                print(f"  {over}, skipping (firm_limits in profile.yaml)")
-                job["status"] = "skipped"
-                job["notes"] = (job["notes"] + " | " + over).strip(" |")
-                save(job)
-                print("  ->", job["status"])
-                continue
-            if over:
-                print(f"  note: {over}. Applying anyway because you passed this link yourself.")
-            if dedupe_mode:
-                kind, twin = dedupe.already_handled(job, rows)
-                if kind == "same":
-                    print(f"  this job is already '{twin['status']}' at {twin['url']}, skipping")
+        try:
+            for job in jobs:
+                if gated:  # check again right before each job, against the file as it is now
+                    why = approval.refusal(load_rows(), job["url"], mode)
+                    if why:
+                        print(f"Not applying ({why}): {job['url']}")
+                        continue
+                print(f"\n== {job['firm']} | {job['title']} | {job['location']}\n   {job['url']}")
+                over = firm_limits.refusal(job, load_rows() if gated else rows, profile)
+                if over and not a.url:
+                    print(f"  {over}, skipping (firm_limits in profile.yaml)")
                     job["status"] = "skipped"
-                    job["notes"] = (job["notes"] + f" | same job as {twin['url']}").strip(" |")
+                    job["notes"] = (job["notes"] + " | " + over).strip(" |")
                     save(job)
                     print("  ->", job["status"])
                     continue
-                if kind == "possible":
-                    print(f"  same firm and title already '{twin['status']}' for {twin['location']} ({twin['url']})")
-                    note = f"possible duplicate of {twin['url']}"
-                    job["possible_duplicate_of"] = twin["url"]
-                    job["notes"] = (job["notes"] + " | " + note).strip(" |")
-                    if gated:  # a person decides: back to review, approval taken back
-                        job["status"], job["approved_at"] = "review", ""
-                    else:
+                if over:
+                    print(f"  note: {over}. Applying anyway because you passed this link yourself.")
+                if dedupe_mode:
+                    kind, twin = dedupe.already_handled(job, rows)
+                    if kind == "same":
+                        print(f"  this job is already '{twin['status']}' at {twin['url']}, skipping")
                         job["status"] = "skipped"
-                    save(job, also=("approved_at", "possible_duplicate_of"))
+                        job["notes"] = (job["notes"] + f" | same job as {twin['url']}").strip(" |")
+                        save(job)
+                        print("  ->", job["status"])
+                        continue
+                    if kind == "possible":
+                        print(f"  same firm and title already '{twin['status']}' for {twin['location']} ({twin['url']})")
+                        note = f"possible duplicate of {twin['url']}"
+                        job["possible_duplicate_of"] = twin["url"]
+                        job["notes"] = (job["notes"] + " | " + note).strip(" |")
+                        if gated:  # a person decides: back to review, approval taken back
+                            job["status"], job["approved_at"] = "review", ""
+                        else:
+                            job["status"] = "skipped"
+                        save(job, also=("approved_at", "possible_duplicate_of"))
+                        print("  ->", job["status"])
+                        continue
+                twin = None if dedupe_mode else same_posting(rows, job)
+                if twin and not a.url:
+                    print(f"  same posting already at '{twin['status']}' for {twin['location']}, skipping this location")
+                    job["status"] = "skipped"
+                    job["notes"] = (job["notes"] + f" | duplicate of {twin['location']} ({twin['url']})").strip(" |")
+                    save(job)
                     print("  ->", job["status"])
                     continue
-            twin = None if dedupe_mode else same_posting(rows, job)
-            if twin and not a.url:
-                print(f"  same posting already at '{twin['status']}' for {twin['location']}, skipping this location")
-                job["status"] = "skipped"
-                job["notes"] = (job["notes"] + f" | duplicate of {twin['location']} ({twin['url']})").strip(" |")
-                save(job)
-                print("  ->", job["status"])
-                continue
-            if not a.yes:
-                c = input("Apply? [y]es / [s]kip / [q]uit: ").strip().lower()
-                if c == "q":
-                    break
-                if c != "y":
-                    job["status"] = "skipped"
-                    save(job)
-                    continue
-            try:
-                manual_submit.start_job(ctx)  # confirmations already open don't count for this job
-                url, work = job["url"], page
-                if "Easy Apply" in job["notes"]:
-                    page.goto(url)
-                    reply = input("LinkedIn Easy Apply. Do it in the browser if she wants it, then press Enter... ")
-                    manual_submit.after_pause(reply)
-                    job["status"] = "manual"
-                    save(job)
-                    continue
-                profile["_job_text"] = ""
-                profile["_job_kind"] = job.get("job_kind", "")  # employment-type boxes follow it (generic.py)
-                if is_linkedin(url):
-                    work, url = resolve_linkedin(ctx, page, url, profile.get("linkedin_share_profile", True))
-                    profile["_job_text"] = LAST_JOB_TEXT[0]
-                    if work is None:
+                if not a.yes:
+                    c = input("Apply? [y]es / [s]kip / [q]uit: ").strip().lower()
+                    if c == "q":
+                        break
+                    if c != "y":
                         job["status"] = "skipped"
-                        job["notes"] = "posting closed on LinkedIn" if url == "closed" else "skipped at LinkedIn step"
                         save(job)
                         continue
-                    job["notes"] = (job["notes"] + " " + url).strip()
-                    ats.landed(job, url)  # T50: the company's real address beats the guess from the firm's name
-                    if program_landing(job, url):
+                try:
+                    manual_submit.start_job(ctx)  # confirmations already open don't count for this job
+                    url, work = job["url"], page
+                    if "Easy Apply" in job["notes"]:
+                        page.goto(url)
+                        reply = input("LinkedIn Easy Apply. Do it in the browser if she wants it, then press Enter... ")
+                        manual_submit.after_pause(reply)
+                        job["status"] = "manual"
+                        save(job)
                         continue
-                if not is_workday(url):
-                    if work.url != url:
-                        work.goto(url, wait_until="domcontentloaded")
+                    profile["_job_text"] = ""
+                    profile["_job_kind"] = job.get("job_kind", "")  # employment-type boxes follow it (generic.py)
+                    if is_linkedin(url):
+                        work, url = resolve_linkedin(ctx, page, url, profile.get("linkedin_share_profile", True))
+                        profile["_job_text"] = LAST_JOB_TEXT[0]
+                        if work is None:
+                            job["status"] = "skipped"
+                            job["notes"] = "posting closed on LinkedIn" if url == "closed" else "skipped at LinkedIn step"
+                            save(job)
+                            continue
+                        job["notes"] = (job["notes"] + " " + url).strip()
+                        ats.landed(job, url)  # T50: the company's real address beats the guess from the firm's name
+                        if program_landing(job, url):
+                            continue
+                    if not is_workday(url):
+                        if work.url != url:
+                            work.goto(url, wait_until="domcontentloaded")
+                        try:
+                            profile["_job_text"] += "\n" + work.inner_text("body")
+                        except Exception:
+                            pass
+                        work, url = follow_apply(ctx, work)
+                        print("  landed on:", url[:90])
+                        ats.landed(job, url)
+                        if program_landing(job, url):
+                            continue
+                    if is_workday(url):
+                        set_result(job, apply_workday(work, url, profile, a.auto_submit))
+                    else:
+                        set_result(job, apply_generic(work, profile, a.auto_submit))
+                except manual_submit.SubmittedByHand as e:
+                    record_submitted_by_hand(job, e)
+                except SystemExit:  # HandsOff closed mid-job: keep its status, say why, let the exit go on
+                    note = "stopped when HandsOff closed " + time.strftime("%Y-%m-%d")
+                    job["notes"] = (job["notes"] + " | " + note).strip(" |")
                     try:
-                        profile["_job_text"] += "\n" + work.inner_text("body")
+                        manual_submit.stop()
+                        save(job)
                     except Exception:
                         pass
-                    work, url = follow_apply(ctx, work)
-                    print("  landed on:", url[:90])
-                    ats.landed(job, url)
-                    if program_landing(job, url):
-                        continue
-                if is_workday(url):
-                    set_result(job, apply_workday(work, url, profile, a.auto_submit))
-                else:
-                    set_result(job, apply_generic(work, profile, a.auto_submit))
-            except manual_submit.SubmittedByHand as e:
-                record_submitted_by_hand(job, e)
-            except Exception as e:
-                print("  error:", e)
-                job["status"], job["notes"] = "error", str(e)[:200]
-            manual_submit.stop()
-            print("  ->", job["status"])
-            save(job)
-            for extra in ctx.pages[1:]:
-                extra.close()
-            page = ctx.pages[0]
-        ctx.close()
+                    raise
+                except Exception as e:
+                    print("  error:", e)
+                    job["status"], job["notes"] = "error", str(e)[:200]
+                manual_submit.stop()
+                print("  ->", job["status"])
+                save(job)
+                for extra in ctx.pages[1:]:
+                    extra.close()
+                page = ctx.pages[0]
+        finally:
+            try:
+                ctx.close()
+            except Exception:
+                pass
 
 
 if __name__ == "__main__":

@@ -1,0 +1,26 @@
+/* "What I filled" sheet on the Live run pause card */
+.filled{margin:14px 0;padding:0}
+.filled>summary{display:flex;flex-wrap:wrap;align-items:center;gap:10px;padding:14px 18px;cursor:pointer;list-style:none}
+.filled>summary::-webkit-details-marker{display:none}
+.filled>summary:before{content:"▸";color:var(--muted);transition:transform .16s}
+.filled[open]>summary:before{transform:rotate(90deg)}
+.filled-title{font-weight:600}
+.filled-flag,.filled-ok{font-size:12px;padding:2px 9px;border-radius:99px;border:1px solid var(--line)}
+.filled-flag{background:var(--bad-soft);color:var(--bad);border-color:var(--badline)}
+.filled-ok{background:var(--ok-soft);color:var(--ok)}
+.filled-sub{margin:0;padding:0 18px 10px}
+.filled-table{padding:0 18px 16px;font-size:13px}
+.filled-head,.filled-row{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1.6fr) minmax(0,1.2fr) 160px;gap:12px;align-items:start;padding:8px 0;border-top:1px solid var(--line)}
+.filled-head{font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);border-top:0}
+.f-value{overflow-wrap:anywhere;font-family:"JetBrains Mono",ui-monospace,monospace;font-size:12px}
+.f-source{color:var(--muted)}
+.filled-chip{display:inline-block;font-size:11px;padding:2px 8px;border-radius:99px;border:1px solid var(--line);white-space:nowrap}
+.filled-chip.high{background:var(--ok-soft);color:var(--ok)}
+.filled-chip.medium{background:var(--warn-soft);color:var(--warn)}
+.filled-chip.low{background:var(--bad-soft);color:var(--bad);border-color:var(--badline)}
+.filled-row.c-low{background:linear-gradient(90deg,var(--bad-soft),transparent 40%)}
+@media(max-width:900px){
+  .filled-head{display:none}
+  .filled-row{grid-template-columns:1fr;gap:3px;padding:10px 12px;margin-top:8px;border:1px solid var(--line);border-radius:10px;background:var(--panel2)}
+  .f-label{font-weight:600}
+}

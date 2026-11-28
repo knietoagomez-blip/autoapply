@@ -47,6 +47,7 @@ import approval
 import assessments
 import ats
 import manual_submit
+import program_guard
 import dedupe
 import firm_limits
 import stdin_peek
@@ -267,6 +268,13 @@ def main():
     if bad:
         raise SystemExit(f"Not a job link: {', '.join(bad)}\n"
                          "Pass full links that start with https://. (Leave out notes like '# retries ...'.)")
+    programs = program_guard.links()  # T51: Programs are applied to by hand; stops here if they can't be read
+    if a.url:
+        for u in [u for u in a.url if program_guard.is_program(u, programs)]:
+            print(f"Not applying ({program_guard.REFUSAL}): {u}")
+        a.url = [u for u in a.url if not program_guard.is_program(u, programs)]
+        if not a.url:
+            raise SystemExit(1)
     paths.ACTIVE.lock()
     start_log()
     profile = paths.ACTIVE.load_profile()
@@ -300,6 +308,10 @@ def main():
     else:
         want = "retry_later" if a.retry else "new"
         jobs = [r for r in rows if r["status"] == want][: a.limit]
+    if programs:
+        for j in [j for j in jobs if program_guard.is_program(j["url"], programs)]:
+            print(f"Not applying ({program_guard.REFUSAL}): {j['url']}")
+        jobs = [j for j in jobs if not program_guard.is_program(j["url"], programs)]
     if not jobs:
         print("Nothing approved to apply to. Approve jobs in the web app (python web.py)." if gated
               else "Nothing to apply to. Run find_jobs.py first.")
@@ -317,6 +329,17 @@ def main():
             for k in ("status", "notes", *(("ats",) if "ats" in job else ()), *also):
                 target[k] = job.get(k, "")
             save_rows(disk)
+
+    def program_landing(job, url):
+        """The job's link led to a page saved in Programs: hand it to the person instead (T51)."""
+        if not (programs and program_guard.is_program(url, programs)):
+            return False
+        print(f"  Not applying ({program_guard.REFUSAL}): {url}")
+        job["status"] = "manual"
+        job["notes"] = (job["notes"] + " | " + program_guard.REFUSAL).strip(" |")
+        save(job)
+        print("  ->", job["status"])
+        return True
 
     with sync_playwright() as p:
         ctx = p.chromium.launch_persistent_context(
@@ -410,6 +433,8 @@ def main():
                         continue
                     job["notes"] = (job["notes"] + " " + url).strip()
                     ats.landed(job, url)  # T50: the company's real address beats the guess from the firm's name
+                    if program_landing(job, url):
+                        continue
                 if not is_workday(url):
                     if work.url != url:
                         work.goto(url, wait_until="domcontentloaded")
@@ -420,6 +445,8 @@ def main():
                     work, url = follow_apply(ctx, work)
                     print("  landed on:", url[:90])
                     ats.landed(job, url)
+                    if program_landing(job, url):
+                        continue
                 if is_workday(url):
                     set_result(job, apply_workday(work, url, profile, a.auto_submit))
                 else:

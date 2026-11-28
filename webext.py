@@ -22,6 +22,10 @@ ROUTES = {  # (method, path) -> "module.function"
     ("GET", "/api/programs"): "programs.handle_list",  # T51, tracking only
     ("POST", "/api/programs/annotate"): "programs.handle_annotate",
     ("POST", "/api/programs/import"): "programs.handle_import",
+    # Report a problem (support.py): a redacted zip, nothing is uploaded
+    ("POST", "/api/report"): "support.handle_build",
+    ("GET", "/api/report/download"): "support.handle_download",
+    ("POST", "/api/report/reveal"): "support.handle_reveal",
 }
 
 

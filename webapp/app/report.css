@@ -1,0 +1,15 @@
+/* Report a problem dialog. Colors come from the theme variables, so both themes work. */
+.report-panel .btn{margin-top:6px}
+.report-settings{border:1px solid var(--line);border-radius:12px;padding:10px 14px;margin:12px 0}
+.report-settings legend{padding:0 6px;font-weight:600}
+.report-dlg{max-width:620px}
+.report-plain{font-size:14px;color:var(--ink)}
+.report-h{margin:14px 0 6px;font-size:14px}
+.report-list{margin:0 0 10px;padding-left:18px;font-size:13px;line-height:1.7}
+.report-list code,.report-dlg code{background:var(--panel2);border:1px solid var(--line);border-radius:6px;padding:0 5px;font-size:12px}
+.report-err{color:var(--bad);background:var(--bad-soft);border-radius:10px;padding:8px 12px;font-size:13px}
+.report-done{background:var(--panel2);border:1px solid var(--line);border-radius:12px;padding:6px 14px 12px;margin:10px 0}
+.report-actions{display:flex;flex-wrap:wrap;gap:10px;margin-top:12px}
+.report-actions a.btn{text-decoration:none}
+.report-actions .btn:disabled{opacity:.6;cursor:default}
+@media (max-width:600px){.report-actions .btn{flex:1 1 100%;justify-content:center}}

@@ -186,7 +186,8 @@ class H(BaseHTTPRequestHandler):
         if self.path == "/api/ping" and MODE != "legacy":
             body = json.dumps({{"app": "HandsOff", "version": os.environ.get("HANDSOFF_VERSION"),
                                "busy": 0, "pid": os.getpid(),
-                               "log": os.environ.get("HANDSOFF_LOG_DIR")}}).encode()
+                               "log": os.environ.get("HANDSOFF_LOG_DIR"),
+                               "gmail": os.environ.get("HANDSOFF_GOOGLE_CLIENT_SECRET")}}).encode()
             self.send_response(200)
         elif self.path == "/":
             body = b"ok"
@@ -572,6 +573,14 @@ class Bootstrap(BootstrapBase):
         state, ping, _ = self.launch_ok()
         self.assertIsNone(ping)
         self.assertEqual((state["state"], state["version"]), ("updated", v1))
+
+    def test_gmail_client_secret_from_app_bundle(self):
+        self.publish(make_zip(build=1))
+        _, ping, _ = self.launch_ok()
+        self.assertIsNone(ping["gmail"])
+        (self.res / "gmail-oauth-client-secret").write_text("desktop-client-credential")
+        _, ping, _ = self.launch_ok()
+        self.assertEqual(ping["gmail"], "desktop-client-credential")
 
     def test_log_rotates_at_5mb(self):
         logs = self.support / "logs"

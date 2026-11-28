@@ -328,6 +328,12 @@ write_status() {
   mv -f "$tmp" "$SUPPORT/last-update.json"
 }
 
+# Shared Gmail Desktop OAuth client credential (PR 84), bundled in the app, never in the source zip.
+if [[ -f "$RESOURCES/gmail-oauth-client-secret" ]]; then
+  HANDSOFF_GOOGLE_CLIENT_SECRET="$(/bin/cat "$RESOURCES/gmail-oauth-client-secret")"
+  export HANDSOFF_GOOGLE_CLIENT_SECRET
+fi
+
 RUNNING=""
 if start_version "$CANDIDATE"; then
   RUNNING="$CANDIDATE"

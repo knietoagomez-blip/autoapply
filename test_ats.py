@@ -7,6 +7,7 @@ import re
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 from playwright.sync_api import sync_playwright
 
@@ -204,6 +205,16 @@ class Backfill(unittest.TestCase):
         self.assertRegex(out, r"Unknown\s+2\s+1\s+Untested")
         self.assertIn("ATS_MAP.md 1", out)
         self.assertIn("Dry run: nothing was written", out)
+
+    def test_profiles_are_found_under_handsoff_data_dir(self):
+        external = self.root / "external-data"
+        person = external / "profiles" / "lee"
+        person.mkdir(parents=True)
+        csvstore.save_rows([job("Example", url=LI)], person / "tracker.csv")
+        with mock.patch.dict("os.environ", {"HANDSOFF_DATA_DIR": str(external)}):
+            out = self.run_main()
+        self.assertIn("== lee: 1 jobs", out)
+        self.assertNotIn("== alex:", out)
 
     def test_apply_backs_up_and_changes_only_the_new_column(self):
         before = csvstore.load_rows(self.tracker)

@@ -219,6 +219,7 @@ class CacheTests(NetTestCase):
 class FakeWeb:
     def __init__(self, rows):
         self.rows = rows
+        self.DATA_ROOT = logos.CACHE.parent
 
     def tracker_file(self, name):
         return Path(tempfile.gettempdir()) / "no-such-tracker.csv"
@@ -239,6 +240,15 @@ class HandleTests(NetTestCase):
         self.assertEqual((out.data, out.ctype), (PNG, "image/png"))
         self.assertEqual(out.headers["X-Content-Type-Options"], "nosniff")
         self.assertIn("private", out.headers["Cache-Control"])
+
+    def test_cache_is_stored_under_the_web_data_root(self):
+        with tempfile.TemporaryDirectory() as root:
+            web = FakeWeb([])
+            web.DATA_ROOT = Path(root)
+            with mock.patch.object(logos, "curated", lambda: {"acme": "ok.test"}):
+                logos.handle(web, "tester", {"firm": ["Acme"]})
+            self.assertTrue((Path(root) / "logo-cache").is_dir())
+            self.assertTrue(list((Path(root) / "logo-cache").iterdir()))
 
     def test_firm_site_comes_from_the_posting_url_when_not_curated(self):
         rows = [{"firm": "Zed", "url": "https://www.linkedin.com/jobs/1"}, {"firm": "Zed", "url": "https://careers.ok.test/j/2"}]

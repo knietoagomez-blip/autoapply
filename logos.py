@@ -7,11 +7,12 @@ on "Firm logos" in Settings. Privacy rules (docs/plans/visual-qol-plan.md sectio
   - No cookies, no Referer, nothing about the person. 5 s timeout, 256 KB cap.
   - The type is decided by the file's first bytes. SVG is refused (it can carry script).
   - A host that resolves to a private, loopback or link-local address is refused.
-Icons are cached in logo-cache/ at the repo root (ignored by git; a firm's icon isn't personal).
+Icons are cached in the user's data folder (or the repo root in a source checkout).
 """
 import hashlib
 import http.client
 import ipaddress
+import os
 import socket
 import ssl
 import threading
@@ -25,7 +26,9 @@ import firm_limits
 import webext
 
 HERE = Path(__file__).resolve().parent
-CACHE = HERE / "logo-cache"
+# The release bundle is replaceable. Keep icons with the user's data when the
+# launcher supplies HANDSOFF_DATA_DIR; source checkouts still use the repo root.
+CACHE = Path(os.environ.get("HANDSOFF_DATA_DIR", HERE)).expanduser().resolve() / "logo-cache"
 DOMAINS_FILE = HERE / "firm_domains.yaml"
 
 TIMEOUT = 5
@@ -223,41 +226,44 @@ def _key(domain):
     return hashlib.sha1(domain.encode()).hexdigest()
 
 
-def cached(domain):
+def cached(domain, cache_dir=None):
     """('hit', data, ext) | ('miss',) | None (nothing fresh cached)."""
+    cache_dir = Path(cache_dir) if cache_dir is not None else CACHE
     key, now = _key(domain), time.time()
     for ext in TYPES:
-        f = CACHE / f"{key}.{ext}"
+        f = cache_dir / f"{key}.{ext}"
         try:
             if now - f.stat().st_mtime < HIT_DAYS * 86400:
                 return ("hit", f.read_bytes(), ext)
         except OSError:
             pass
     try:
-        if now - (CACHE / f"{key}.miss").stat().st_mtime < MISS_DAYS * 86400:
+        if now - (cache_dir / f"{key}.miss").stat().st_mtime < MISS_DAYS * 86400:
             return ("miss",)
     except OSError:
         pass
     return None
 
 
-def _store(domain, got):
+def _store(domain, got, cache_dir=None):
+    cache_dir = Path(cache_dir) if cache_dir is not None else CACHE
     key = _key(domain)
     try:
-        CACHE.mkdir(exist_ok=True)
-        for old in CACHE.glob(f"{key}.*"):
+        cache_dir.mkdir(parents=True, exist_ok=True)
+        for old in cache_dir.glob(f"{key}.*"):
             old.unlink(missing_ok=True)
-        f = CACHE / (f"{key}.{got[1]}" if got else f"{key}.miss")
+        f = cache_dir / (f"{key}.{got[1]}" if got else f"{key}.miss")
         tmp = f.with_name(f.name + f".{threading.get_ident()}.tmp")
         tmp.write_bytes(got[0] if got else b"")
         tmp.replace(f)
-        _prune()
+        _prune(cache_dir)
     except OSError:
         pass  # a cache we can't write only costs a repeat download
 
 
-def _prune():
-    files = sorted((p for p in CACHE.iterdir() if p.is_file()), key=lambda p: p.stat().st_mtime)
+def _prune(cache_dir=None):
+    cache_dir = Path(cache_dir) if cache_dir is not None else CACHE
+    files = sorted((p for p in cache_dir.iterdir() if p.is_file()), key=lambda p: p.stat().st_mtime)
     total = sum(p.stat().st_size for p in files)
     while files and total > CACHE_CAP:
         p = files.pop(0)
@@ -265,19 +271,19 @@ def _prune():
         p.unlink(missing_ok=True)
 
 
-def icon(domain, fetch=True):
+def icon(domain, fetch=True, cache_dir=None):
     """(data, ext) for the firm's icon, or None. fetch=False answers from the cache only."""
-    got = cached(domain)
+    got = cached(domain, cache_dir)
     if got:
         return (got[1], got[2]) if got[0] == "hit" else None
     if not fetch:
         return None
     with _SLOTS:
-        got = cached(domain)  # another request may have just finished the same firm
+        got = cached(domain, cache_dir)  # another request may have just finished the same firm
         if got:
             return (got[1], got[2]) if got[0] == "hit" else None
         found = download(domain)
-        _store(domain, found)
+        _store(domain, found, cache_dir)
         return found
 
 
@@ -316,7 +322,8 @@ def handle(web, name, args):
                 break
     if not domain:
         raise KeyError("No website for this firm")
-    got = icon(domain, fetch)
+    cache_dir = Path(getattr(web, "DATA_ROOT", None) or CACHE.parent) / "logo-cache"
+    got = icon(domain, fetch, cache_dir=cache_dir)
     if not got:
         raise KeyError("No icon")
     return webext.Raw(got[0], TYPES[got[1]], {"Cache-Control": "private, max-age=86400",

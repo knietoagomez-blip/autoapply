@@ -8,9 +8,13 @@ Mutable data is stored in `~/Library/Application Support/HandsOff/data`. Runtime
 
 The first profile is created in the dashboard. Its details are edited in the Profile screen; PDF resume, transcript and cover letter uploads save directly into the private profile folder. Service keys are written to private `secrets.env` files with mode 0600. Do not put user data in a GitHub release or app bundle.
 
+The Gmail Desktop OAuth client credential is bundled inside the Mac app because Google's token endpoint may require it. Google classifies Desktop clients as public: this credential can be extracted from the app and does not grant Gmail access on its own. Every person must still approve read-only access, and their OAuth tokens remain in their own Mac credential store. The source archive does not contain the credential.
+
 ## Merge-to-beta flow
 
 `.github/workflows/mac-beta.yml` runs when `main` changes. It uses a self-hosted Apple silicon Mac runner to build one universal app, package only runtime files from that exact commit, and publish assets to a rolling prerelease tagged `beta` in the separate public `handsoff-releases` repository. GitHub does not charge Actions minutes for self-hosted runner jobs; you provide the Mac and keep it online for merges to publish. The private source repository is not made public. The launcher downloads the latest source archive on each open, verifies the checksum, and installs it without replacing the app or touching profile data. Thus a merge to `main` becomes a source update on the next app launch.
+
+Before publishing, add the Google Desktop OAuth client secret to the private `autoapply` repository's Actions secrets as `HANDSOFF_GOOGLE_CLIENT_SECRET`; the workflow embeds it in the public Mac app bundle, not the source archive. Since this is a public Desktop client credential, treat it as non-confidential and never use a Web client secret here.
 
 The public `knietoagomez-blip/handsoff-releases` repository and initial `beta` release now exist. The installed app checks that release for updated source each time it opens. Automatic publishing after future merges still needs setup: create a fine-grained token with Contents read/write on only the release repository and add it to the private `autoapply` repository under Settings > Secrets and variables > Actions as `HANDSOFF_PUBLIC_RELEASE_TOKEN`. Then add a repository-level self-hosted runner under Settings > Actions > Runners, choose macOS and Apple silicon, run GitHub's setup commands on your Mac, and install the runner as a service. The runner's registration token expires after one hour; create it only when you're ready to configure the runner.
 

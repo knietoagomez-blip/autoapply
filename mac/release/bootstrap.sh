@@ -129,4 +129,8 @@ rm -rf "$TMP"
 trap - EXIT
 echo "Starting HandsOff. Your profile files stay in Application Support."
 cd "$VERSION"
+if [[ -f "$RESOURCES/gmail-oauth-client-secret" ]]; then
+  HANDSOFF_GOOGLE_CLIENT_SECRET="$(/bin/cat "$RESOURCES/gmail-oauth-client-secret")"
+  export HANDSOFF_GOOGLE_CLIENT_SECRET
+fi
 exec "$PY" web.py

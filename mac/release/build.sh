@@ -15,6 +15,13 @@ mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources" "$TMP"
 cp "$ROOT/mac/release/Info.plist" "$APP/Contents/Info.plist"
 cp "$ROOT/mac/release/bootstrap.sh" "$APP/Contents/Resources/bootstrap.sh"
 cp "$ROOT/mac/HandsOff.icns" "$APP/Contents/Resources/HandsOff.icns"
+if [[ -n "${HANDSOFF_GOOGLE_CLIENT_SECRET:-}" ]]; then
+  printf '%s' "$HANDSOFF_GOOGLE_CLIENT_SECRET" > "$APP/Contents/Resources/gmail-oauth-client-secret"
+  chmod 600 "$APP/Contents/Resources/gmail-oauth-client-secret"
+  unset HANDSOFF_GOOGLE_CLIENT_SECRET
+else
+  echo "Building without the optional Gmail OAuth client secret." >&2
+fi
 python3 "$ROOT/mac/release/package_source.py" "$APP/Contents/Resources/handsoff-source.zip"
 /usr/bin/shasum -a 256 "$APP/Contents/Resources/handsoff-source.zip" | \
   /usr/bin/awk '{print $1 "  handsoff-source.zip"}' > "$APP/Contents/Resources/handsoff-source.sha256"

@@ -16,6 +16,7 @@ import os
 import re
 import secrets
 import shutil
+import signal
 import subprocess
 import sys
 import threading
@@ -332,9 +333,13 @@ class Run:
         self.results = []
         self.started = time.time()
         self._partial, self._msg = "", []
+        self._stopping = False
         env = dict(os.environ, PYTHONUNBUFFERED="1", PYTHONIOENCODING="utf-8")
+        # own process group, so stopping the run also stops Chromium and anything else it started
+        group = ({"creationflags": subprocess.CREATE_NEW_PROCESS_GROUP} if os.name == "nt"
+                 else {"start_new_session": True})
         self.proc = subprocess.Popen(cmd, cwd=ROOT, env=env, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
-                                     stderr=subprocess.STDOUT, bufsize=0)
+                                     stderr=subprocess.STDOUT, bufsize=0, **group)
         self.emit("start", {"cmd": " ".join(Path(c).name if i == 0 else c for i, c in enumerate(cmd))})
         threading.Thread(target=self._read, daemon=True).start()
 
@@ -428,10 +433,35 @@ class Run:
         self._clear_pause()
         self.send("submitted")  # manual_submit.ANSWER
 
-    def stop(self):
-        if not self.done:
-            self.proc.terminate()
-            self.emit("line", {"text": "Stopped from the web page."})
+    def _signal_group(self, kill=False):
+        try:
+            if os.name == "nt":
+                if kill:
+                    self.proc.kill()
+                else:
+                    self.proc.send_signal(signal.CTRL_BREAK_EVENT)
+            else:
+                os.killpg(self.proc.pid, signal.SIGKILL if kill else signal.SIGTERM)
+        except (ProcessLookupError, PermissionError, OSError):
+            pass
+
+    def stop(self, grace=10, say="Stopped from the web page."):
+        """Ask the run's whole process group to quit, kill it after `grace` seconds. Safe to call twice."""
+        with self.cond:
+            if self._stopping:
+                return
+            self._stopping = True
+        if self.proc.poll() is None:
+            self._signal_group()
+            if say:
+                self.emit("line", {"text": say})
+            try:
+                self.proc.wait(grace)
+            except subprocess.TimeoutExpired:
+                pass
+        # the leader may be gone while a child (Chromium) lingers: end the group either way
+        if os.name != "nt" or self.proc.poll() is None:
+            self._signal_group(kill=True)
 
     def state(self):
         return {"person": self.person, "kind": self.kind, "pause": self.pause, "job": self.job,
@@ -644,6 +674,28 @@ class _Web:
             raise AttributeError(k) from None
 
 
+def _version():
+    v = os.environ.get("HANDSOFF_VERSION")
+    if v:
+        return v
+    try:
+        out = subprocess.run(["git", "rev-parse", "--short", "HEAD"], cwd=ROOT, capture_output=True, text=True,
+                             timeout=3)
+        if out.returncode == 0 and out.stdout.strip():
+            return out.stdout.strip()
+    except (OSError, subprocess.SubprocessError):
+        pass
+    return "dev"
+
+
+def ping_info():
+    """What /api/ping says (also read by doctor.py): who this is and whether a run is live."""
+    return {"app": "HandsOff", "version": _version(),
+            "release": os.environ.get("HANDSOFF_RELEASE_MODE") == "1",
+            "data": str(DATA_ROOT), "busy": sum(1 for r in list(RUNS.values()) if not r.done),
+            "pid": os.getpid()}
+
+
 class Handler(BaseHTTPRequestHandler):
     server_version = "HandsOff"
 
@@ -689,6 +741,8 @@ class Handler(BaseHTTPRequestHandler):
             return self._send(code, ("<!doctype html><meta charset=utf-8><title>HandsOff email</title>"
                               "<body style='font:16px system-ui;background:#19171c;color:#eee;padding:48px'>" +
                               __import__("html").escape(message) + "</body>").encode(), "text/html; charset=utf-8")
+        if u.path == "/api/ping":  # no token: the launcher asks before any page is loaded
+            return self._send(200, ping_info())
         if u.path in ("/", "/index.html"):
             html = PAGE.read_text(encoding="utf-8").replace("__TOKEN__", TOKEN)
             return self._send(200, html.encode(), "text/html; charset=utf-8")
@@ -813,7 +867,7 @@ class Handler(BaseHTTPRequestHandler):
                 if not r:
                     raise ValueError("Nothing is running for this person.")
                 {"/api/continue": lambda: r.cont(), "/api/skip": lambda: r.cont(skip=True),
-                 "/api/stop": r.stop}[u.path]()
+                 "/api/stop": lambda: threading.Thread(target=r.stop, daemon=True).start()}[u.path]()
                 return self._send(200, r.state())
             if u.path == "/api/status":
                 set_status(name, body["url"], body["status"], body.get("notes"))
@@ -938,14 +992,27 @@ def main():
         print("No profiles yet. Create one first: python new_profile.py NAME")
     if not a.no_open:
         threading.Timer(0.5, lambda: webbrowser.open(url)).start()
+    def _quit(signum, frame):
+        # shutdown() waits for serve_forever, so it can't be called on the thread that runs it
+        threading.Thread(target=srv.shutdown, daemon=True).start()
+    for name in ("SIGTERM", "SIGHUP", "SIGBREAK"):
+        if hasattr(signal, name):
+            try:
+                signal.signal(getattr(signal, name), _quit)
+            except (ValueError, OSError):
+                pass
     try:
         srv.serve_forever()
     except KeyboardInterrupt:
         pass
     finally:
         stop.set()
-        for r in RUNS.values():
-            r.stop()
+        live = [r for r in list(RUNS.values()) if not r.done]  # in parallel: 3 runs must not take 30 s
+        ts = [threading.Thread(target=r.stop, kwargs={"say": "Stopped because HandsOff closed."}) for r in live]
+        for t in ts:
+            t.start()
+        for t in ts:
+            t.join()
     if SERVER.get("restart"):  # the page's Update button: start the new version on the same port
         srv.server_close()
         print(SERVER["restart"]["message"], "Restarting...")

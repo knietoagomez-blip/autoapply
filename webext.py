@@ -29,6 +29,7 @@ ROUTES = {  # (method, path) -> "module.function"
     ("POST", "/api/learn/test"): "learn.handle_test",
     # Doctor (Top 10 #10): health check, read-only
     ("GET", "/api/doctor"): "doctor.handle",
+    ("GET", "/api/filled"): "filled.handle_get",  # What I filled sheet at the review pause
 }
 
 

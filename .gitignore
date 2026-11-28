@@ -48,3 +48,4 @@ logo-cache/
 /programs/
 learn_pending.json
 learn_pending.json.tmp
+filled_fields.json

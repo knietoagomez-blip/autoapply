@@ -46,6 +46,7 @@ const HO = {
 <script src="/app/email.js"></script>
 <script src="/app/learn.js"></script>
 <script src="/app/doctor.js"></script>
+<script src="/app/filled.js"></script>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Newsreader:opsz,wght@6..72,400;6..72,500&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@300;400;500&display=swap">
 <style>
 /* HandsOff wordmark: Montserrat ExtraBold, bundled in webapp/fonts so it works offline (SIL OFL, see OFL.txt). */
@@ -378,6 +379,7 @@ dialog.note::backdrop{-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px
 <link rel="stylesheet" href="/app/email.css">
 <link rel="stylesheet" href="/app/learn.css">
 <link rel="stylesheet" href="/app/doctor.css">
+<link rel="stylesheet" href="/app/filled.css">
 </head>
 <body>
 <div class="shell">
@@ -889,7 +891,7 @@ function vRun(){
   let card="";
   if(R.done)card=`<div class="needs done"><div class="what"><h2>${R.kind==="find"?"Search finished.":"Run finished."}</h2><p>${R.kind==="find"?"New jobs are on Discover jobs.":`${R.results.length} job(s) handled. Nothing was submitted by the app.`}${R.code?` The script exited with code ${R.code}; see the log.`:""}</p></div><button class="btn" data-s="${R.kind==="find"?"discover":"apps"}">${R.kind==="find"?"See new jobs":"Back to applications"}</button></div>${HO.fill("run-done",{run:R,person:S.person})}`;
   else if(k)card=`<div class="needs"><div class="what"><h2>Needs you: ${k.title}.</h2><p>${k.tip}</p><pre>${esc(R.pause.msg)}</pre></div>
-    <div class="row">${R.pause.kind==="linkedin"?`<button class="btn" id="skip">Skip this job</button>`:`<button class="btn" id="fields">What's empty?</button><button class="btn" id="sentIt" title="Only after you pressed Submit yourself">I submitted it</button><button class="btn primary" id="cont">${k.btn}</button>`}</div>${HO.fill("run-pause",{pause:R.pause,person:S.person})}</div>`;
+    <div class="row">${R.pause.kind==="linkedin"?`<button class="btn" id="skip">Skip this job</button>`:`<button class="btn" id="fields">What's empty?</button><button class="btn" id="sentIt" title="Only after you pressed Submit yourself">I submitted it</button><button class="btn primary" id="cont">${k.btn}</button>`}</div></div>${HO.fill("run-pause",{pause:R.pause,person:S.person})}`;
   return `<div class="hero"><div><h1>${R.kind==="find"?"Finding jobs":"Applying"} for ${esc(label(me()))}.</h1><p class="sub">${R.done?"Finished.":"Chrome is working on this computer. This page follows along and asks for you when it has to stop."}</p></div>
    <button class="btn" id="stop" ${R.done?"disabled":""}>Stop run</button></div>
   ${card}<div id="dbg"></div>

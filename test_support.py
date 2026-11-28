@@ -250,6 +250,21 @@ class SupportTests(Base):
         zips = list((self.box_.root / "reports").glob("handsoff-report-*.zip"))
         self.assertEqual(len(zips), 5)
 
+    def test_values_as_written_in_profile_yaml(self):
+        # safe_load reads 07102 as octal 3650 and 3.80 as 3.8: the zip must use the text as written
+        self.box_.person.joinpath("profile.yaml").write_text("first_name: Zelda\npostal_code: 07102\ngpa: 3.80\n",
+                                                             encoding="utf-8")
+        self.box_.person.joinpath("run.log").write_text("typed 07102 into box, gpa 3.80\n", encoding="utf-8")
+        text = self.zipped(self.build())["run.log"]
+        self.assertNotIn("07102", text)
+        self.assertNotIn("3.80", text)
+
+    def test_shell_exported_keys_are_redacted(self):
+        os.environ["SOME_SERVICE_API_KEY"] = "ShellOnlyKeyValue123"
+        self.addCleanup(os.environ.pop, "SOME_SERVICE_API_KEY", None)
+        self.box_.person.joinpath("run.log").write_text("calling with ShellOnlyKeyValue123\n", encoding="utf-8")
+        self.assertNotIn("ShellOnlyKeyValue123", self.zipped(self.build())["run.log"])
+
     # ----- routes -----
 
     def test_download_and_traversal(self):
@@ -372,6 +387,48 @@ class RedactUnitTests(unittest.TestCase):
                                     "n": 3.9, "flag": True, "empty": None})
         texts = {x[1] for x in v}
         self.assertEqual(texts, {"Hello1", "Zork", "3.9"})
+
+    def test_auth_headers_keep_no_credential(self):
+        # the Bearer token used to pass only because it matched EMAIL_APP_PASSWORD with spaces removed
+        for t in ("Authorization: Bearer Zz9TokenValueQq123456", "Authorization: Basic dXNlcjpwYXNzd29yZA==",
+                  "proxy-authorization: Bearer Zz9TokenValueQq123456"):
+            out = support.redact(t, [])
+            self.assertNotIn("Zz9TokenValue", out)
+            self.assertNotIn("dXNlcjpw", out)
+
+    def test_prefixed_secret_names_and_known_key_formats(self):
+        text = ('{"access_token": "Tok1SecretAAAA", "client_secret": "Tok2SecretBBBB"} refresh-token=Tok3Secret '
+                "Cookie: sid=Tok4Secret; jsessionid=Tok5Secret csrf_token: Tok6Secret "
+                "apify_api_Tok7SecretCCCCCCCC fc-0123456789abcdef0123 "
+                "eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxMjMifQ.Tok8sig ghp_Tok9SecretDDDDDDDDDDDDDDDD")
+        out = support.redact(text, [])
+        self.assertNotRegex(out, r"Tok\d")
+        self.assertNotIn("0123456789abcdef", out)
+        self.assertEqual(support.redact('"WORKDAY_PASSWORD": "set"', []), '"WORKDAY_PASSWORD": "set"')
+
+    def test_fragments_and_path_params(self):
+        out = support.redact("https://x.example/cb#access_token=FragTok&state=1 and "
+                             "https://careers.icims.com/jobs/1/login;jsessionid=PathTok", [])
+        self.assertNotIn("FragTok", out)
+        self.assertNotIn("PathTok", out)
+        self.assertIn("https://x.example/cb#", out)
+        t = "Section #intro and https://x.example/page#top stay"
+        self.assertEqual(support.redact(t, []), t)
+
+    def test_encoded_at_sign_in_unknown_emails(self):
+        out = support.redact("a jane.doe%40gmail.com b jane.doe&#64;gmail.com", [])
+        self.assertNotIn("jane.doe", out)
+
+    def test_two_letter_names_and_curly_quotes_and_cut_essays(self):
+        v = [("last_name", "Li", "name"), ("answer", "I'm a proud member of the Wisteria Band", "whole"),
+             ("essay", "Managing forty thousand dollars of barley futures taught me patience over many seasons.",
+              "whole")]
+        out = support.redact("Typing Li into Last Name; answered I\u2019m a proud member of the Wisteria Band; "
+                             "essay cut: Managing forty thousand dollars of barley fut", v)
+        self.assertNotRegex(out, r"\bLi\b")
+        self.assertIn("Last Name", out)
+        self.assertNotIn("Wisteria", out)
+        self.assertNotIn("barley", out)
 
 
 if __name__ == "__main__":

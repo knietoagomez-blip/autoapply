@@ -35,7 +35,7 @@ MAX_FILE_BYTES = 5_000_000
 NAME_RE = re.compile(r"^handsoff-report-\d{8}-\d{6}-\d{3}\.zip$")
 
 # Whole values that say nothing about a person. Redacting them would only wreck the log.
-GENERIC = {"yes", "no", "true", "false", "none", "null", "n/a", "na", "other", "linkedin", "decline",
+GENERIC = {"yes", "no", "true", "false", "on", "off", "none", "null", "n/a", "na", "other", "linkedin", "decline",
            "bachelor", "master", "united states", "united states of america"}
 GENERIC |= {str(y) for y in range(2020, 2036)}  # internship and graduation years
 # Words that are not identifying when a name or address is split into words.
@@ -55,18 +55,25 @@ STREET_WORDS = ("Street|St|Avenue|Ave|Road|Rd|Boulevard|Blvd|Drive|Dr|Lane|Ln|Co
 OPEN, CLOSE = "", ""  # placeholders while patterns run, so one replacement is never re-matched
 
 REGEXES = [  # (label, compiled pattern), applied after the profile values
-    ("email", re.compile(r"[A-Za-z0-9._%+'-]+@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)+")),
+    ("email", re.compile(r"[A-Za-z0-9._%+'-]+(?:@|%40|&#64;|&#x40;)[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)+", re.I)),
     ("ssn", re.compile(r"(?<!\d)\d{3}-\d{2}-\d{4}(?!\d)")),
     ("phone", re.compile(r"(?<![\w.])(?:\+?\d{1,3}[\s.-]?)?(?:\(\d{3}\)|\d{3})[\s.-]?\d{3}[\s.-]?\d{4}(?![\w])")),
     ("address", re.compile(r"\b\d{1,6}\s+(?:[A-Za-z0-9.'-]+\s+){0,4}?(?:" + STREET_WORDS + r")\b\.?"
                            r"(?:,?\s*(?:Apt|Unit|Suite|Ste|#)\.?\s*[\w-]+)?", re.I)),
     ("zip", re.compile(r"\b" + _ST + r"[,\s]+\d{5}(?:-\d{4})?\b|\b\d{5}(?:-\d{4})?[,\s]+" + _ST + r"\b")),
     ("zip", re.compile(r"(?i)\b(zip|postal)[ _-]?(?:code)?(\W{1,4})\d{5}(?:-\d{4})?\b")),
-    ("secret", re.compile(r"(?i)\b(password|passwd|passcode|pin|token|secret|api[_-]?key|authorization)"
-                          r"(\W{0,3}[:=]\W{0,3})[^\s\"',;&]+")),
-    ("secret", re.compile(r"(?i)\bBearer\s+[A-Za-z0-9._~+/=-]{8,}")),
+    ("secret", re.compile(r"(?i)\b(authorization|proxy-authorization)(\W{0,3}:\W{0,3}(?:Bearer|Basic|Token|Digest)?\s*)"
+                          r"[^\s\"',;&]+")),
+    ("secret", re.compile(r"(?i)\b((?:[A-Za-z0-9]+[_-])*(?:password|passwd|passcode|pin|token|secret|api[_-]?key|"
+                          r"apikey|auth|cookie|session(?:[_-]?id)?|sid|csrf|xsrf|jsessionid|signature|sig))"
+                          r"(\W{0,3}[:=]\W{0,3})(?!(?:set|blank)\b)[^\s\"',;&]+")),
+    ("secret", re.compile(r"(?i)\b(?:Bearer|Basic)\s+[A-Za-z0-9._~+/=-]{8,}")),
+    # well-known key formats, even when the key is not in any secrets.env (exported in the shell, say)
+    ("secret", re.compile(r"\b(?:apify_api_[A-Za-z0-9]{8,}|fc-[A-Fa-f0-9]{16,}|sk-[A-Za-z0-9_-]{16,}|"
+                          r"gh[pousr]_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,}|xox[abprs]-[A-Za-z0-9-]{10,}|"
+                          r"AKIA[0-9A-Z]{16}|AIza[0-9A-Za-z_-]{30,}|eyJ[A-Za-z0-9_-]{8,}\.eyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]+)")),
 ]
-QUERY = re.compile(r"\?(?=[^\s\"'<>\\]*=)[^\s\"'<>#\\]*")  # a ?a=b... query string
+QUERY = re.compile(r"[?#;](?=[^\s\"'<>\\;?#]*=)[^\s\"'<>\\]*")  # ?a=b, #a=b, ;jsessionid=x to the end
 HOME_PATH = re.compile(r"(/Users/|/home/|[A-Za-z]:\\Users\\|[A-Za-z]:/Users/)[^/\\\s\"']+")
 
 
@@ -130,6 +137,9 @@ def _accent_classes():
 
 
 _ACCENTS = {}
+# a page or editor may turn straight quotes into curly ones (or back)
+QUOTES = {c: "['\u2018\u2019\u02bc`]" for c in "'\u2018\u2019\u02bc`"}
+QUOTES.update({c: "[\"\u201c\u201d]" for c in "\"\u201c\u201d"})
 
 
 def _flex(text):
@@ -141,7 +151,7 @@ def _flex(text):
     parts = []
     for p in plain.split():
         parts.append("".join(_ACCENTS.get(c.lower(), re.escape(c)) if c.isascii() and c.isalpha()
-                             else re.escape(c) for c in p))
+                             else QUOTES.get(c, re.escape(c)) for c in p))
     return r"\s+".join(parts)
 
 
@@ -199,6 +209,8 @@ def _pieces(value, mode):
         for s in re.split(r"(?<=[.!?])\s+|\n+", value):
             if len(s.strip()) >= 25:
                 parts.add(s.strip())
+                if len(s.split()) > 6:
+                    parts.add(" ".join(s.split()[:6]))
     return parts
 
 
@@ -212,7 +224,11 @@ def _compile(pairs):
     entries = {}  # lowercase text -> (label, whole-word?)
     for label, value, mode in pairs:
         value = str(value)
-        if len(value.strip()) < 3 or value.strip().lower() in GENERIC:
+        if value.strip().lower() in GENERIC:
+            continue
+        if len(value.strip()) < 3:
+            if mode == "name" and len(value.strip()) == 2 and value.strip().isalpha():
+                entries.setdefault(value.strip().lower(), (label, True))
             continue
         for form in _variants(value):
             entries.setdefault(form.lower(), (label, len(form) < 5))
@@ -265,7 +281,7 @@ def redact(text, values=()):
             text = pat.sub(lambda m: token(f"{m.group(1)}{m.group(2)}[redacted:zip]"), text)
         else:
             text = pat.sub(sub_label(label), text)
-    text = QUERY.sub(lambda m: token("?[redacted]"), text)
+    text = QUERY.sub(lambda m: token(m.group(0)[0] + "[redacted]"), text)
     return re.sub(OPEN + r"(\d+)" + CLOSE, lambda m: tokens[int(m.group(1))], text)
 
 
@@ -319,7 +335,15 @@ def personal_values(web, name):
         extra += [("accounts", s) for s in _scalars(accounts)]
     except (OSError, ValueError):
         pass
-    return collect_values(profile if isinstance(profile, dict) else {}, _secrets_files(web, name), extra)
+    try:  # BaseLoader keeps every scalar as written: zip 07102 (octal to safe_load), gpa 3.80, dates
+        raw = yaml.load((folder / "profile.yaml").read_text(encoding="utf-8"), Loader=yaml.BaseLoader) or {}
+    except (OSError, yaml.YAMLError):
+        raw = {}
+    extra += [(k, v) for k, v in os.environ.items()
+              if re.search(r"(?i)KEY|TOKEN|SECRET|PASSWORD|PASSWD", k) and len(v) >= 8]
+    out = collect_values(profile if isinstance(profile, dict) else {}, _secrets_files(web, name), extra)
+    seen = set(out)
+    return out + [v for v in collect_values(raw if isinstance(raw, dict) else {}) if v not in seen]
 
 
 def _flat_keys(profile):

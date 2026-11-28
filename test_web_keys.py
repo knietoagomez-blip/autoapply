@@ -3,7 +3,7 @@ import unittest
 
 from playwright.sync_api import sync_playwright
 
-from test_approval import Base, row
+from test_approval import Base, row, echo_page_problems
 
 
 class KeysTests(Base):
@@ -24,6 +24,7 @@ class KeysTests(Base):
         self.addCleanup(page.close)
         self.errors = []
         page.on("pageerror", lambda e: self.errors.append(str(e)))
+        echo_page_problems(page, self)
         page.goto(web.base)
         page.locator("#nav button").first.wait_for()
         page.locator('#nav [data-s="apps"]').click()
@@ -111,7 +112,13 @@ class KeysTests(Base):
         self.assertFalse(page.evaluate("document.querySelector('#noteDlg').open"))
         first = self.urls(page)[0]
         page.keyboard.press("i")
-        page.wait_for_function("document.querySelector('tbody tr .p-int')")
+        try:
+            page.wait_for_function("document.querySelector('tbody tr .p-int')", timeout=10000)
+        except Exception:  # say what the page looked like (this failed only on the Mac runner)
+            state = page.evaluate("""()=>({active:document.activeElement&&document.activeElement.outerHTML.slice(0,200),
+              dialogs:[...document.querySelectorAll('dialog[open]')].map(d=>d.id),focused:[...document.querySelectorAll('tr.kfocus')].length,
+              int:[...document.querySelectorAll('tbody tr [data-int]')].map(b=>b.outerHTML.slice(0,160))})""")
+            self.fail(f"i didn't mark the row: {state} errors={self.errors}")
         self.assertEqual(self.focused(page), [first])  # focus survived the re-render
         self.assertEqual(self.errors, [])
 

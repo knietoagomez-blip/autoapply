@@ -158,8 +158,17 @@ class Web:
             spec.loader.exec_module(self.m)
         finally:
             sys.path.remove(str(REPO))
+        # web.py takes DATA_ROOT / PROFILES from paths.py, which here is the repo's (cached) copy, so
+        # without this the server reads the checkout's real profiles/ (empty on CI: every page test
+        # waited out a 30 s timeout). Point it at the sandbox; doctor/support/programs read web.DATA_ROOT.
+        self.m.DATA_ROOT = box.root
+        self.m.PROFILES = box.root / "profiles"
+        # Fail at once (not after a 30 s page timeout per test) if the server can't see the sandbox person.
+        want = sorted(p.parent.name for p in (box.root / "profiles").glob("*/profile.yaml"))
+        assert set(want) <= set(self.m.people()), \
+            f"web.py doesn't see the sandbox profiles {want}: {self.m.people()}"
         self.box = box
-        self.srv = self.m.ThreadingHTTPServer(("127.0.0.1", 0), self.m.Handler)
+        self.srv = getattr(self.m, "Server", self.m.ThreadingHTTPServer)(("127.0.0.1", 0), self.m.Handler)  # older refs: no Server
         self.srv.daemon_threads = True
         threading.Thread(target=self.srv.serve_forever, daemon=True).start()
         self.base = f"http://127.0.0.1:{self.srv.server_address[1]}"
@@ -187,6 +196,14 @@ class Web:
                 return run
             time.sleep(0.05)
         raise AssertionError("run did not finish")
+
+
+def echo_page_problems(page, test):
+    """Print the page's console errors and failed loads to stderr, so a CI log shows why a page test failed."""
+    tag = f"[page {test.id().split('.', 1)[-1]}]"
+    page.on("console", lambda m: m.type in ("error", "warning") and print(tag, "console", m.type, m.text[:500], file=sys.stderr))
+    page.on("requestfailed", lambda r: print(tag, "request failed", r.url, r.failure, file=sys.stderr))
+    page.on("response", lambda r: r.status >= 400 and "/api/logo" not in r.url and print(tag, "HTTP", r.status, r.url, file=sys.stderr))
 
 
 class Base(unittest.TestCase):

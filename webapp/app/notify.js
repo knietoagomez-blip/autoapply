@@ -41,7 +41,7 @@ HO.on("run-event",e=>{if(e.type==="end")lastEnd=e});
 HO.on("run-end",R=>{
   const t=lastEnd&&/^(\d+):(\d+):(\d+)$/.exec(lastEnd.t||"");
   if(t){const now=new Date(),sec=now.getHours()*3600+now.getMinutes()*60+now.getSeconds(),then=+t[1]*3600+ +t[2]*60+ +t[3];
-    if(Math.abs((sec-then+86400)%86400)>20)return}
+    const d=(sec-then+86400)%86400;if(Math.min(d,86400-d)>20)return}  // either side: the server clock may be a second ahead
   const x=runEndText(R);
   HO.notify("run-end",x.title,x.body,{screen:x.screen,filter:x.filter});
 });

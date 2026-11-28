@@ -8,5 +8,6 @@
 /* export menu (T39); export has no stylesheet of its own, bulk.css carries it */
 .expwrap{position:relative;display:inline-block}
 .expmenu{position:absolute;right:0;top:48px;z-index:6;min-width:210px;background:var(--panel2);border:1px solid var(--line);border-radius:12px;padding:6px;box-shadow:0 12px 32px rgba(0,0,0,.35);display:flex;flex-direction:column}
+.hero:has(.expmenu){z-index:7}  /* .hero isolates its children, so lift it over the glass panel below while the Export menu is open */
 .expmenu button{border:0;background:transparent;color:var(--ink);font:inherit;text-align:left;padding:9px 12px;border-radius:8px;cursor:pointer}
 .expmenu button:hover,.expmenu button:focus-visible{background:var(--accent-soft);outline:none}

@@ -961,12 +961,19 @@ def setup_problems():
     return out
 
 
+class Server(ThreadingHTTPServer):
+    """The page asks for ~60 files at once. macOS resets connections past the listen queue (5 by default),
+    so a feature script could silently fail to load (net::ERR_CONNECTION_RESET). 128 = macOS's somaxconn."""
+    daemon_threads = True
+    request_queue_size = 128
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--port", type=int, default=8765)
     ap.add_argument("--no-open", action="store_true")
     a = ap.parse_args()
-    srv = ThreadingHTTPServer(("127.0.0.1", a.port), Handler)  # first, so a second copy stops here
+    srv = Server(("127.0.0.1", a.port), Handler)  # first, so a second copy stops here
     os.environ["HANDSOFF_PORT"] = str(a.port)
     srv.daemon_threads = True
     if os.environ.get("HANDSOFF_UPDATED"):  # this start came from an update: show its result

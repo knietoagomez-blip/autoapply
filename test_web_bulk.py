@@ -5,7 +5,7 @@ import unittest
 
 from playwright.sync_api import sync_playwright
 
-from test_approval import YES, Base, row, url
+from test_approval import YES, Base, row, url, echo_page_problems
 
 
 class Fake:
@@ -127,6 +127,7 @@ class BulkPageTests(Base):
         page = ctx.new_page()
         self.errors = []
         page.on("pageerror", lambda e: self.errors.append(str(e)))
+        echo_page_problems(page, self)
         page.on("dialog", lambda d: (self.errors.append("dialog: " + d.message), d.dismiss()))
         page.goto(self.web_.base)
         page.locator('#nav [data-s="apps"]').click()

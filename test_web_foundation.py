@@ -7,10 +7,10 @@ import urllib.request
 from playwright.sync_api import sync_playwright
 
 import csvstore
-from test_approval import Base, REPO, row
+from test_approval import Base, REPO, row, echo_page_problems
 
-JS_NAMES = "theme sidebar charts celebrate logos bulk views export notify retry deadlines keys pipeline settings details runconsole activity density focus palette ats programs email doctor filled".split()
-CSS_NAMES = "theme sidebar charts celebrate logos bulk views notify retry deadlines keys pipeline settings details runconsole activity density focus palette visual ats programs email doctor filled".split()
+JS_NAMES = "theme sidebar charts celebrate logos bulk views export notify retry deadlines keys pipeline settings details runconsole activity density focus palette ats programs email learn report doctor filled".split()
+CSS_NAMES = "theme sidebar charts celebrate logos bulk views notify retry deadlines keys pipeline settings details runconsole activity density focus palette visual ats programs email learn report doctor filled".split()
 SLOTS = ["side-card", "overview-actions", "overview-after-stats", "overview-side", "apps-actions", "apps-above-table",
          "row-lead", "row-badges", "row-menu", "help", "settings"]
 
@@ -24,6 +24,12 @@ def get(web, path):
 
 
 class AppFileTests(Base):
+    def test_server_queue_holds_a_whole_page_load(self):
+        # ~60 files at once; macOS resets connections past the listen queue (5 by default) -> a script silently missing
+        web = self.web(self.box([row("A", "new")]))
+        self.assertGreaterEqual(web.srv.request_queue_size, 64)
+        self.assertTrue(web.srv.daemon_threads)
+
     def test_page_links_every_app_file_and_each_is_served(self):
         web = self.web(self.box([row("A", "new")]))
         html = get(web, "/")[2].decode()
@@ -97,6 +103,7 @@ class HookTests(Base):
         self.addCleanup(page.close)
         self.errors, self.logs = [], []
         page.on("pageerror", lambda e: self.errors.append(str(e)))
+        echo_page_problems(page, self)
         page.on("console", lambda m: self.logs.append(m.text) if m.type == "error" else None)
         # These tests pin the bare foundation, so a feature that adds its own tiles and settings is served empty here.
         page.route("**/app/logos.*", lambda r: r.fulfill(status=200, body="", content_type="text/css" if r.request.url.endswith(".css") else "text/javascript"))

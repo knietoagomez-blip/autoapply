@@ -158,6 +158,15 @@ class Web:
             spec.loader.exec_module(self.m)
         finally:
             sys.path.remove(str(REPO))
+        # web.py takes DATA_ROOT / PROFILES from paths.py, which here is the repo's (cached) copy, so
+        # without this the server reads the checkout's real profiles/ (empty on CI: every page test
+        # waited out a 30 s timeout). Point it at the sandbox; doctor/support/programs read web.DATA_ROOT.
+        self.m.DATA_ROOT = box.root
+        self.m.PROFILES = box.root / "profiles"
+        # Fail at once (not after a 30 s page timeout per test) if the server can't see the sandbox person.
+        want = sorted(p.parent.name for p in (box.root / "profiles").glob("*/profile.yaml"))
+        assert set(want) <= set(self.m.people()), \
+            f"web.py doesn't see the sandbox profiles {want}: {self.m.people()}"
         self.box = box
         self.srv = self.m.ThreadingHTTPServer(("127.0.0.1", 0), self.m.Handler)
         self.srv.daemon_threads = True

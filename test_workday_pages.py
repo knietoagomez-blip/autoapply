@@ -86,6 +86,46 @@ class UnavailableJobs(Pages):
         self.pause.assert_not_called()
 
 
+class UploadLimits(Pages):
+    def setUp(self):
+        super().setUp()
+        self.dir = Path(tempfile.mkdtemp())
+        self.big = self.dir / "resume.pdf"
+        self.big.write_bytes(b"0" * (2 * 1024 * 1024))
+        self.small = self.dir / "resume-small.pdf"
+        self.small.write_bytes(b"0" * 1000)
+        wait = self.page.wait_for_timeout
+        p = patch.object(self.page, "wait_for_timeout", lambda ms: wait(50))
+        p.start()
+        self.addCleanup(p.stop)
+
+    def upload(self, words, accept="", **profile):
+        self.page.set_content(f'<div data-automation-id="formField-resume"><h4>Resume/CV</h4><p>{words}</p>'
+                              f'<input type="file" data-automation-id="file-upload-input-ref" {accept}></div>')
+        workday.upload_resume(self.page, str(self.big), {"resume_path": str(self.big), **profile})
+        return self.page.evaluate("() => [...document.querySelector('input').files].map(f => f.name)")
+
+    def test_no_limits_uploads_as_before(self):
+        self.assertEqual(self.upload("Drop file here"), ["resume.pdf"])
+        self.pause.assert_not_called()
+
+    def test_too_big_pauses_once_and_uploads_nothing(self):
+        self.assertEqual(self.upload("Upload a file (1MB max)"), [])
+        self.assertEqual(self.upload("Upload a file (1MB max)"), [])
+        self.pause.assert_called_once()
+        self.assertIn("max 1.0 MB", self.pause.call_args.args[1])
+
+    def test_a_smaller_alternative_is_used(self):
+        self.assertEqual(self.upload("Upload a file (1MB max)", resume_alt_paths=[str(self.small)]), ["resume-small.pdf"])
+        self.pause.assert_not_called()
+
+    def test_wrong_type_pauses(self):
+        self.assertEqual(self.upload("Drop file here", accept='accept=".docx"'), [])
+        self.pause.assert_called_once()
+
+    def test_within_the_limit_uploads(self):
+        self.assertEqual(self.upload("Upload a file (5MB max)"), ["resume.pdf"])
+
 
 if __name__ == "__main__":
     unittest.main()

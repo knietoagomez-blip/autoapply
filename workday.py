@@ -10,6 +10,7 @@ import yaml
 from playwright.sync_api import TimeoutError as PWTimeout
 
 import answers
+import file_limits
 import manual_submit
 import paths
 import profile_fields
@@ -2382,17 +2383,41 @@ def fill_prompts(page, rules, tried, sources=None):
         picker(page, g, ans)
 
 
-def upload_resume(page, resume):
+# the words that belong to this upload box: its own section, never one that holds other questions too
+UPLOAD_WORDS_JS = r"""el => {
+  let n = el.parentElement, words = '';
+  for (let i = 0; i < 5 && n && n !== document.body; i++, n = n.parentElement) {
+    if ([...n.querySelectorAll('input, select, textarea')].some(x => x !== el && x.type !== 'hidden' && x.type !== 'file')) break;
+    words = n.innerText || words;
+  }
+  return words.slice(0, 600);
+}"""
+
+
+def upload_resume(page, resume, profile=None):
     inp = page.locator(A("file-upload-input-ref"))
     if not inp.count():
         return
-    name = Path(resume).name
-    if page.get_by_text(name).count():
-        if ("resume-seen", page.url) not in RUN:
-            RUN.add(("resume-seen", page.url))
-            print(f"  resume already attached, not uploading again: {name}")
-        return
-    print(f"  uploading resume: {name}")
+    profile = {**(profile or {}), "resume_path": resume}
+    for path in file_limits.candidates("resume", profile):  # resume_path or one of resume_alt_paths
+        name = Path(path).name
+        if page.get_by_text(name).count():
+            if ("resume-seen", page.url) not in RUN:
+                RUN.add(("resume-seen", page.url))
+                print(f"  resume already attached, not uploading again: {name}")
+            return
+    allowed, biggest = file_limits.limits(inp.first.evaluate(UPLOAD_WORDS_JS), inp.first.get_attribute("accept"))
+    if allowed or biggest:
+        picked, why = file_limits.pick("resume", profile, allowed, biggest)
+        if why:
+            if "resume-limit" not in RUN:  # once per application
+                RUN.add("resume-limit")
+                unsure(why)
+                pause(page, f"{why}. Upload a file that fits in the browser (or add one under resume_alt_paths "
+                            "in profile.yaml), DON'T click Next, the script will.")
+            return
+        resume = picked or resume
+    print(f"  uploading resume: {Path(resume).name}")
     inp.first.set_input_files(resume)
     page.wait_for_timeout(5000)  # Workday parses the resume
 
@@ -2478,7 +2503,7 @@ def fill_extra_text(page, profile, tried):
 
 
 def fill_page(page, profile, rules, tried):
-    upload_resume(page, profile["resume_path"])
+    upload_resume(page, profile["resume_path"], profile)
     fill_names(page, profile, tried)
     fill_text(page, profile)
     fill_experience(page, profile, tried)

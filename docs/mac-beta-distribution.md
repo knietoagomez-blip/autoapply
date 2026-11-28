@@ -2,13 +2,41 @@
 
 ## User install
 
-The `mac/release` launcher is a small universal SwiftUI app. One disk image works on Apple silicon and Intel Macs. It contains a matching `uv` binary for each architecture. On first open, the launcher downloads the current `beta` source archive from GitHub, checks the archive against its SHA-256 asset, installs Python 3.12 and the requirements, installs Playwright Chromium, and starts the dashboard. These downloads require an internet connection; the browser download is the largest part and may take several minutes.
+The `mac/release` launcher is a small universal SwiftUI app. One disk image works on Apple silicon and Intel Macs. It contains a matching `uv` binary for each architecture, the `verify-source` signature checker and the release public key. On first open, the launcher downloads the current `beta` source archive from GitHub, checks its SHA-256 and its Ed25519 signature, installs Python 3.12 and the pinned requirements, installs Playwright Chromium, and starts the dashboard. These downloads require an internet connection; the browser download is the largest part and may take several minutes.
 
-Mutable data is stored in `~/Library/Application Support/HandsOff/data`. Runtime environments, browser binaries, and versioned source live alongside it but in separate folders. Each source release is installed in a hash-named directory. Requirements get a separate environment per source hash, so a failed dependency or browser update can fall back to the last working source and environment. The beta launcher does not use Git, and `updater.py` is disabled in release mode.
+Mutable data is stored in `~/Library/Application Support/HandsOff/data`. Runtime environments, browser binaries, and versioned source live alongside it but in separate folders. The beta launcher does not use Git, and `updater.py` is disabled in release mode.
 
 The first profile is created in the dashboard. Its details are edited in the Profile screen; PDF resume, transcript and cover letter uploads save directly into the private profile folder. Service keys are written to private `secrets.env` files with mode 0600. Do not put user data in a GitHub release or app bundle.
 
-The Gmail Desktop OAuth client credential is bundled inside the Mac app because Google's token endpoint may require it. Google classifies Desktop clients as public: this credential can be extracted from the app and does not grant Gmail access on its own. Every person must still approve read-only access, and their OAuth tokens remain in their own Mac credential store. The source archive does not contain the credential.
+## Launcher (bootstrap.sh)
+
+Files in `~/Library/Application Support/HandsOff`:
+
+| File | Meaning |
+|---|---|
+| `current`, `previous` | Source SHA-256 of the running version and of the last good one before it. |
+| `versions/<sha>/` | Unpacked source. `.env-name` says which env it runs in. Only current and previous are kept. |
+| `envs/<arch>-<hash>` | Python env named by the first 16 hex of `requirements.txt`'s SHA-256, so versions with the same requirements share one env. A merge that doesn't touch `requirements.txt` installs nothing. |
+| `skip-version` | A version that didn't start, or that the user went back from. The launcher won't install it again; a newer release is tried. |
+| `use-previous` | Written by the app's "Use previous version" button. Honored once. |
+| `last-update.json` | Result of the last launch: `{"at", "version", "previous", "state", "message"}`, state one of `updated`, `same`, `kept_installed`, `bundled`, `rolled_back`, `failed`. |
+| `logs/launcher.log` | The launcher's lines (with a time) and web.py's output. Rotated at 5 MB, keeps `.1` and `.2`. Exported to web.py as `HANDSOFF_LOG_DIR`. |
+
+Each launch:
+
+1. If port 8765 answers as HandsOff (`/api/ping` says `"app": "HandsOff"`, or the `Server: HandsOff` header), it opens the page and exits. Anything else on the port: "Port 8765 is used by another app. Quit it and open HandsOff again."
+2. Picks a version: the previous one if `use-previous` is set, else the release on GitHub if it is new, verified and not in `skip-version`, else the installed one, else the zip inside the app.
+3. Prepares the env (`uv pip install` only for a new requirements hash; `playwright install chromium` only for a new env or a changed playwright line).
+4. Starts `web.py --no-open` with `HANDSOFF_VERSION=<sha>` and waits up to 90 s for it to answer. Only then does it write `current` (old current becomes `previous`) and open the browser. If it exits or doesn't answer, it is stopped and the launcher starts current, then previous, the same way (`rolled_back`), and marks the failed one in `skip-version`.
+5. Runs `caffeinate -i -w <web.py pid>` so the Mac doesn't sleep at a pause, and waits for web.py.
+
+Quitting: the app's delegate asks `/api/ping` (1 s); if `busy > 0` it asks "A run is in progress. Quit anyway?". On quit it sends SIGTERM to bootstrap, which forwards it to web.py, waits up to 12 s, then SIGKILL. Closing the window quits the app.
+
+`requirements.txt` uses exact versions. Changing any line builds a new env for every tester on their next launch; changing the playwright line also downloads a new Chromium (about 150 MB).
+
+Every program the launcher calls can be swapped with a `HANDSOFF_TEST_*` variable; `test_release.py` runs the launcher with fakes on Linux. The app removes all `HANDSOFF_TEST_*` variables before it starts the launcher.
+
+The Gmail Desktop OAuth client credential is bundled inside the Mac app because Google's token endpoint may require it. Google classifies Desktop clients as public: this credential can be extracted from the app and does not grant Gmail access on its own. Every person must still approve read-only access, and their OAuth tokens remain in their own Mac credential store. The source archive does not contain the credential. bootstrap.sh exports it to web.py as `HANDSOFF_GOOGLE_CLIENT_SECRET`.
 
 ## Merge-to-beta flow
 
@@ -20,11 +48,30 @@ The public `knietoagomez-blip/handsoff-releases` repository and initial `beta` r
 
 No Apple certificate, paid Apple membership, or GitHub-hosted runner minutes are required for beta publishing. GitHub Releases are public downloads. The [tests workflow](../.github/workflows/tests.yml) runs the full suite on the same self-hosted Mac, so it needs no billed minutes. Its small `fast` job still uses a GitHub-hosted Ubuntu runner and may not start when billing is blocked, so it is never required. GitHub says self-hosted runners are free to use with Actions, while you provide the machine; see [self-hosted runner documentation](https://docs.github.com/en/actions/concepts/runners/self-hosted-runners) and [adding a runner](https://docs.github.com/en/actions/how-tos/manage-runners/self-hosted-runners/add-runners).
 
-## Unsigned beta and later signing
+## Signed source updates
 
-Builds use an ad-hoc local signature, which does not identify a developer and does not pass Gatekeeper. After macOS blocks the app, users can open **System Settings > Privacy & Security**, scroll to **Security**, click **Open Anyway** next to HandsOff, and confirm. If that button is not shown, Control-click HandsOff in Applications, choose **Open**, and confirm. Browser-downloaded DMGs carry quarantine metadata; do not strip it or recommend `xattr` commands as the normal install path. The SHA-256 file catches incomplete or corrupted transfers; because it is hosted beside the source archive on GitHub, it is not an independent developer-identity signature.
+The source zip is signed with an Ed25519 key that only the build runner has (`HANDSOFF_SIGNING_KEY` repo secret, base64 of the 32-byte seed). The app ships the public key (`release_keys/handsoff-ed25519.pub`, copied to `Resources/release.pub`) and `verify-source`, a small Apple CryptoKit program (`mac/release/verify_source.swift`). Nothing third party is needed to check a signature, and no Python runs before the check.
 
-The build script has a clear signing point in `mac/release/build.sh`. Later, a Developer ID Application certificate can replace the ad-hoc signature, with hardened runtime and timestamping, and a release workflow can submit the final DMG to Apple's notary service and staple its ticket. Until then, the beta remains usable through Apple's one-time user-confirmed Open flow. Windows is not built by this workflow; the data-directory override and hash-versioned release format keep that future port possible without claiming current compatibility.
+- A downloaded zip is installed only if its SHA-256 matches `handsoff-source.sha256` **and** `handsoff-source.zip.sig` verifies. Otherwise the launcher keeps the installed version, or, with none installed, uses the zip inside the app (trusted because it shipped in the app). It never installs unverified source.
+- `build.sh` signs with `mac/release/sign_source.py` (in a throwaway uv env with `cryptography`, wheels only), then checks the signature with the freshly built `verify-source`. Every build also runs `sign_source.py selftest`: a throwaway key must pass, and a changed file, another key and a broken signature must fail. That is the Mac-side test of the Swift code.
+- `HANDSOFF_REQUIRE_SIGNING=1` (publishing runs) makes a missing key fail the build. `publish_release.py` refuses to publish without the `.sig`, and uploads the sig, then the zip, then the checksum, so an app checking mid-publish sees a mismatch and keeps its installed version.
+
+Making the key (once, on your own Mac):
+
+```sh
+python3 -m venv /tmp/handsoff-key && /tmp/handsoff-key/bin/pip install cryptography
+/tmp/handsoff-key/bin/python mac/release/make_signing_key.py
+```
+
+It writes the public key to `release_keys/handsoff-ed25519.pub` (commit it) and prints the private key once. Paste it into Settings > Secrets and variables > Actions > New repository secret, name `HANDSOFF_SIGNING_KEY`, then close the terminal. It is never saved to disk.
+
+Key rotation: run `make_signing_key.py --force`, commit the new `.pub`, replace the secret. A new key needs a new DMG: apps built with the old key refuse new-key archives and stay on their installed version until the tester downloads the new app. If the private key may have leaked, rotate at once.
+
+## Unsigned app and later notarization
+
+The app itself uses an ad-hoc local signature, which does not identify a developer and does not pass Gatekeeper. After macOS blocks the app, users can open **System Settings > Privacy & Security**, scroll to **Security**, click **Open Anyway** next to HandsOff, and confirm. If that button is not shown, Control-click HandsOff in Applications, choose **Open**, and confirm. Browser-downloaded DMGs carry quarantine metadata; do not strip it or recommend `xattr` commands as the normal install path. The DMG download itself is not signed by a developer identity; the source updates after it are.
+
+Later, a Developer ID Application certificate can replace the ad-hoc signature in `mac/release/build.sh`, with hardened runtime and timestamping, and a release workflow can submit the final DMG to Apple's notary service and staple its ticket. Windows is not built by this workflow; the data-directory override and hash-versioned release format keep that future port possible without claiming current compatibility.
 
 ## Local build
 
@@ -34,7 +81,7 @@ On an Apple silicon Mac with Xcode Command Line Tools:
 mac/release/build.sh
 ```
 
-The script cross-builds the universal native launcher, downloads checksummed `uv` binaries for both Mac architectures, and writes an unsigned disk image to `build/mac-universal/`. The self-hosted runner publishes the rolling beta release after the build succeeds.
+The script cross-builds the universal native launcher, downloads checksummed `uv` binaries for both Mac architectures, and writes an unsigned disk image to `build/mac-universal/`. With `HANDSOFF_SIGNING_KEY` set it also writes `handsoff-source.zip.sig`. The self-hosted runner publishes the rolling beta release after the build succeeds.
 
 ## Test gate and CI runner
 

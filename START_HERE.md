@@ -142,6 +142,7 @@ Open it with `open -e secrets.env`.
 |---|---|---|
 | EMAIL_APP_PASSWORD | Gmail app password for the profile's email (Google Account > Security > 2-Step Verification > App passwords). 16 letters | Yes, for auto codes |
 | WORKDAY_PASSWORD | One password the script uses for every Workday account it creates | Yes, for Workday sites |
+| ICIMS_PASSWORD | One password the script uses for iCIMS accounts; a company password in Profile > Accounts overrides it | Yes, for iCIMS sites |
 | APIFY_TOKEN | From apify.com > Settings > Integrations. Powers the LinkedIn search | Yes, for find_jobs |
 | FIRECRAWL_API_KEY | Only if you add careers_page firms in firms.yaml | Optional |
 

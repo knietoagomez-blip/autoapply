@@ -35,6 +35,7 @@ const HO = {
 <script src="/app/keys.js"></script>
 <script src="/app/pipeline.js"></script>
 <script src="/app/settings.js"></script>
+<script src="/app/accounts.js"></script>
 <script src="/app/details.js"></script>
 <script src="/app/runconsole.js"></script>
 <script src="/app/activity.js"></script>
@@ -371,6 +372,7 @@ dialog.note::backdrop{-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px
 <link rel="stylesheet" href="/app/keys.css">
 <link rel="stylesheet" href="/app/pipeline.css">
 <link rel="stylesheet" href="/app/settings.css">
+<link rel="stylesheet" href="/app/accounts.css">
 <link rel="stylesheet" href="/app/details.css">
 <link rel="stylesheet" href="/app/runconsole.css">
 <link rel="stylesheet" href="/app/activity.css">
@@ -940,7 +942,9 @@ async function showEmpty(){
 function vProfile(){
   const Pf=S.profile;if(!Pf)return `<p class="s">Loading…</p>`;
   const t=S.ptab;let body="";
-  if(t==="basics"){
+  if(t==="accounts"){
+    body=Accounts.view();
+  } else if(t==="basics"){
     const b=Pf.basics,F=Pf.files,sec=Object.entries(Pf.secrets);
     const fields=[["first_name","First name"],["last_name","Last name"],["email","Email"],["phone","Phone"],["address1","Street address"],["city","City"],["state","State"],["postal_code","ZIP or postal code"],["country","Country"],["school","School"],["school_start","School start year"],["major","Major"],["degree","Degree"],["degree_full","Full degree name"],["grad_year","Graduation year"],["gpa","GPA"],["linkedin_url","LinkedIn profile URL"]];
     body=`<div class="grid2">
@@ -954,7 +958,7 @@ function vProfile(){
       <div class="row" style="margin-top:10px;gap:10px">${[["resume","Resume"],["transcript","Transcript"],["cover_letter","Cover letter"]].map(([k,l])=>`<label class="btn small">Add ${l}<input type="file" accept="application/pdf,.pdf" data-upload="${k}" hidden></label>`).join("")}</div><p class="s" id="uploadStatus" aria-live="polite"></p>
       <h2 style="margin-top:22px">Passwords and keys</h2><p class="s">Only whether each is set. Values stay in secrets.env and never reach this page.</p>
       <div class="row" style="margin-top:10px;gap:6px">${sec.map(([k,v])=>`<span class="pill ${v?"p-submitted":"p-skipped"}">${k} ${v?"set":"not set"}</span><button class="btn small" data-secret="${esc(k)}">${v?"Change":"Set"}</button>`).join("")}</div>
-      <p class="s" style="margin-top:10px">APIFY_TOKEN is needed to search jobs. Workday password is used for accounts HandsOff creates. Values are stored in a private file on this Mac.</p></div></div>`;
+      <p class="s" style="margin-top:10px">APIFY_TOKEN is needed to search jobs. Workday and iCIMS passwords are used for accounts HandsOff creates. Values are stored in a private file on this Mac.</p></div></div>`;
   } else if(t==="rules"){
     const T=S.test;
     body=`<div class="grid2" style="grid-template-columns:minmax(0,1.6fr) minmax(280px,1fr)">
@@ -973,10 +977,11 @@ function vProfile(){
      <div class="row"><button class="btn primary" id="save">Save</button><button class="btn" id="revert">Undo changes</button><span class="s" id="dirty">${S.draft!=null&&S.draft!==Pf.raw?"Unsaved changes":""}</span></div>`;
   }
   return `<div><h1>Profile & answers.</h1><p class="sub">What the app types into forms for ${esc(label(me()))}.</p></div>
-   <div class="ptabs">${[["basics","Overview"],["rules","Question rules"],["edit","Edit file"]].map(([k,l])=>`<button class="tab ${t===k?"on":""}" data-t="${k}">${l}</button>`).join("")}</div>${body}`;
+   <div class="ptabs">${[["basics","Overview"],["rules","Question rules"],["accounts","Accounts"],["edit","Edit file"]].map(([k,l])=>`<button class="tab ${t===k?"on":""}" data-t="${k}">${l}</button>`).join("")}</div>${body}`;
 }
 function bindProfile(){
-  document.querySelectorAll("[data-t]").forEach(b=>b.onclick=()=>{S.ptab=b.dataset.t;render()});
+  document.querySelectorAll("[data-t]").forEach(b=>b.onclick=()=>{S.ptab=b.dataset.t;render();if(S.ptab==="accounts")Accounts.load()});
+  if(S.ptab==="accounts")Accounts.bind();
   const basics=$("#basicsForm");if(basics)basics.onsubmit=async e=>{e.preventDefault();const values={};
     basics.querySelectorAll("[data-basic]").forEach(input=>values[input.dataset.basic]=input.type==="checkbox"?input.checked:input.value);
     const button=basics.querySelector('button[type="submit"]'),status=$("#basicsStatus");button.disabled=true;status.textContent="Saving…";

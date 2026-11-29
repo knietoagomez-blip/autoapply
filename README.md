@@ -53,7 +53,7 @@ python new_profile.py NAME      # makes profiles/NAME/ and prints a checklist
 Then, following the checklist:
 1. Fill in `profiles/NAME/profile.yaml` (start from the copy of `profile.example.yaml` it made).
 2. Put the resume and transcript PDFs in `profiles/NAME/`.
-3. Put that person's passwords in `profiles/NAME/secrets.env`: `WORKDAY_PASSWORD` (one strong password for all their Workday accounts) and, optionally, `EMAIL_APP_PASSWORD` for reading verification codes.
+3. Put that person's passwords in `profiles/NAME/secrets.env`: `WORKDAY_PASSWORD` for Workday, `ICIMS_PASSWORD` for iCIMS, and, optionally, `EMAIL_APP_PASSWORD` for reading verification codes.
 4. Put the shared keys in the root `secrets.env`:
    - `APIFY_TOKEN` (apify.com > Settings > API & Integrations). Searches LinkedIn logged out, so nobody's account is touched. About $0.40 per 1,000 jobs.
    - `FIRECRAWL_API_KEY` (optional, firecrawl.dev). Only needed for `careers_page` firms in firms.yaml.
@@ -68,7 +68,7 @@ Already had the old single-person layout (profile.yaml, tracker.csv etc. in the 
 ## Several people
 Each applicant has their own folder in `profiles/` with their profile, secrets, tracker, Workday accounts, browser logins, resume and logs. Add `--profile NAME` to any command. With only one folder you can leave it out.
 
-Personal keys (`EMAIL_*`, `WORKDAY_PASSWORD`) are only read from the person's own `secrets.env`, never from the root file or the shell, so they can't leak between people. Two different people can run at the same time; the same person can't run twice at once (their browser profile would be in use).
+Personal keys (`EMAIL_*`, `WORKDAY_PASSWORD`, `ICIMS_PASSWORD`) are only read from the person's own `secrets.env`, never from the root file or the shell, so they can't leak between people. Two different people can run at the same time; the same person can't run twice at once (their browser profile would be in use).
 
 ## Use
 **Easiest: the web app.**

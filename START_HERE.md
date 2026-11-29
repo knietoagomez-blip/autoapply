@@ -327,6 +327,17 @@ If this copy was left on a test branch, it switches back to main by itself (the 
 If `git pull` says there's a conflict, don't guess: send a screenshot.
 Before every `git push`, glance at `git status` to make sure no personal file slipped in.
 
+## LinkedIn pacing (R6)
+To keep your LinkedIn account safe, HandsOff opens LinkedIn job pages slowly: a random 20 to 60 second wait before each one (not before the first of a run), at most 40 per day, and none between 23:00 and 07:00 in batch and retry runs. A job that is held back keeps its status and gets a short note, and the next run picks it up. Company-site jobs are not affected. Links you pass yourself are never refused, they only get the wait and a warning.
+
+Keys in profile.yaml (all optional):
+- `linkedin_pacing: true` (`false` turns it all off)
+- `linkedin_daily_cap: 40` (`0` = no cap; counted per local day in `profiles/<name>/pacing.json`)
+- `linkedin_gap_seconds: [20, 60]` (min, max, max 600)
+- `linkedin_night: "23:00-07:00"` (`""` = no night window)
+
+To turn it off, set `linkedin_pacing: false`.
+
 ## Questions HandsOff always leaves to you (R1)
 HandsOff never makes up an answer to these: criminal history, disability, salary or pay expectations, and relatives or family who work at the firm.
 It fills the rest of the page, then pauses once and lists them with the reason. Answer them in the browser, don't click Next or Submit, and press Continue.

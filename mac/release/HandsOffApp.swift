@@ -71,6 +71,7 @@ final class Bootstrap: ObservableObject {
     @Published var hasPrevious = false
     @Published var steps: [SetupStep] = initialSteps
     @Published var readyVersion: String?  // set by `@@ready`; "" when no version was given
+    @Published var updatedTo: String?  // set by `@@updated <old> <new>`
     @Published var failedReason: String?
     @Published var detailsOpen = false
     private var process: Process?
@@ -189,6 +190,7 @@ final class Bootstrap: ObservableObject {
     func resetSteps() {
         steps = initialSteps
         readyVersion = nil
+        updatedTo = nil
         failedReason = nil
     }
 
@@ -215,6 +217,8 @@ final class Bootstrap: ObservableObject {
                 steps[index].state = .running(percent)
             }
             steps[index].eta = words.count >= 4 ? parseEta(words[3]) : nil
+        case "@@updated":
+            updatedTo = words.count >= 3 ? words[2] : nil
         case "@@ready":
             readyVersion = words.count >= 2 ? words[1] : ""
             failedReason = nil
@@ -333,6 +337,10 @@ struct ContentView: View {
                     if !version.isEmpty {
                         Text("Version \(version)").font(.caption).foregroundStyle(.secondary).textSelection(.enabled)
                     }
+                }
+                if let updated = bootstrap.updatedTo {
+                    Text("Updated to version \(updated). See what's new on the dashboard.")
+                        .font(.caption).foregroundStyle(.secondary)
                 }
             }
             DisclosureGroup("Details", isExpanded: $bootstrap.detailsOpen) {

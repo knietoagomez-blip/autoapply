@@ -126,3 +126,6 @@ Only `main` publishes: automatically on a push, or by hand with **publish** chec
 1. **Check the runner is online:** Settings > Actions > Runners. It must show Idle with the labels `self-hosted`, `macOS`, `ARM64`.
 2. **Add the signing secret** (after the signing key script from the launcher work exists): Settings > Secrets and variables > Actions > New repository secret, name `HANDSOFF_SIGNING_KEY`, value the base64 seed. Until it is added, publishing runs fail on purpose.
 3. **Protect `main`:** Settings > Branches > Add branch protection rule for `main`. Turn on **Require a pull request before merging**, **Require status checks to pass** (choose `test`), and leave **Allow force pushes** off.
+
+## What's new (R18)
+package_source.py writes `release-notes.json` (merged PR titles only, newest first) into the signed source zip, so the SHA-256 and signature checks cover it and nothing extra is downloaded. After a real install the launcher prints `@@updated <old12> <new12>` just before `@@ready`.

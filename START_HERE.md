@@ -345,3 +345,6 @@ If you write a rule about the subject in `answers:` (for example `match: "salary
 To add your own never-answer questions, put regexes under `never_answer:` in profile.yaml. These always pause, even if a rule matches.
 To let a subject be answered by rules again, list it under `allow_auto:` (criminal, disability, salary, relatives).
 A wrong pattern or name is refused with a clear message before the run starts. This works with `profile_answers_first` on or off.
+
+## What's new card (R18)
+After HandsOff updates, the Overview shows "What's new since you last opened HandsOff": up to 10 titles of the changes merged since the version this browser last saw, and "and N more" when there are more. Click Dismiss to hide it. The first time you open HandsOff nothing is shown. The list holds titles only, no descriptions or names. Which version you last saw is kept in this browser.

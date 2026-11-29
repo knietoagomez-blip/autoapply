@@ -85,16 +85,69 @@ def record(label, value, kind, source, confidence=None, secret=False):
         "source": str(source or "default"), "confidence": conf}
 
 
+def sheet(url=""):
+    """The current list as the dict save() writes."""
+    return {"url": str(url or ""), "at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+            "job": _state["job"], "fields": current()}
+
+
+def _write(path, data):
+    path = Path(path)
+    fd, tmp = tempfile.mkstemp(dir=path.parent, prefix=".filled-", suffix=".tmp")
+    with os.fdopen(fd, "w", encoding="utf-8") as f:
+        json.dump(data, f, ensure_ascii=False, indent=1)
+    os.replace(tmp, path)
+
+
 def save(folder, url=""):
     """Write filled_fields.json (best effort: a full disk must never stop a run)."""
     try:
-        data = {"url": str(url or ""), "at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
-                "job": _state["job"], "fields": current()}
-        folder = Path(folder)
-        fd, tmp = tempfile.mkstemp(dir=folder, prefix=".filled-", suffix=".tmp")
-        with os.fdopen(fd, "w", encoding="utf-8") as f:
-            json.dump(data, f, ensure_ascii=False, indent=1)
-        os.replace(tmp, folder / NAME)
+        _write(Path(folder) / NAME, sheet(url))
+    except Exception:
+        pass
+
+
+# ---------- R20: one sheet per queued tab ----------
+
+TABS = "filled_fields"  # folder in the person's folder: <n>.json and index.json
+
+
+def clear_tabs(folder):
+    """A run starts: forget the last run's per-tab sheets."""
+    try:
+        d = Path(folder) / TABS
+        for f in d.glob("*.json"):
+            f.unlink()
+    except Exception:
+        pass
+
+
+def save_tab(folder, n, data, meta=None):
+    """filled_fields/<n>.json = the sheet, filled_fields/index.json = [{n, url, firm, title, state}]. Best effort."""
+    try:
+        d = Path(folder) / TABS
+        d.mkdir(parents=True, exist_ok=True)
+        _write(d / f"{int(n)}.json", data)
+        try:
+            index = json.loads((d / "index.json").read_text(encoding="utf-8"))
+            if not isinstance(index, list):
+                index = []
+        except (OSError, ValueError):
+            index = []
+        meta = dict(meta or {})
+        row = {"n": int(n), "url": str(meta.get("url") or data.get("url") or ""), "firm": str(meta.get("firm") or ""),
+               "title": str(meta.get("title") or ""), "state": str(meta.get("state") or "queued")}
+        index = [r for r in index if not (isinstance(r, dict) and r.get("n") == int(n))] + [row]
+        index.sort(key=lambda r: r.get("n", 0))
+        _write(d / "index.json", index)
+    except Exception:
+        pass
+
+
+def restore(folder, data):
+    """Make a queued tab's sheet the current filled_fields.json again (its review pause is next)."""
+    try:
+        _write(Path(folder) / NAME, data)
     except Exception:
         pass
 

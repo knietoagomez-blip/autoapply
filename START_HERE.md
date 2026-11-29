@@ -378,5 +378,15 @@ resumes_by_desk:
 ```
 Each pattern is a regex, any case. For each application the first pattern that matches the job's desk wins, else the first that matches its title; no match uses `resume_path`. Put the files in your profile folder (or give a full path). If the site's box doesn't take that file (PDF only, size limit), the next file in `resume_path` and `resume_alt_paths` is tried. A missing file is noted in the log and `resume_path` is used. The Health check lists each file. Workday applications do not use this yet.
 
+## Fill first, review after (R20)
+`python apply.py --yes --queue 5` fills up to 5 applications to their review page first, each in its own browser tab, without stopping between them. Then it brings each tab to the front, one by one, for you to check. HandsOff never clicks Submit.
+
+- N is 1 to 10. Only for batch and `--retry` runs, and not with `--auto-submit`.
+- Pauses that need you right away (CAPTCHA, emailed code, fields it can't answer) still happen at once.
+- Workday and LinkedIn Easy Apply rows run the normal way, in place.
+- A review page that expired while waiting is reloaded once; if the form is gone the row becomes `retry_later`.
+- If HandsOff closes mid-queue, rows not yet reviewed keep their status and get a note.
+- The web app switch comes later; for now this is command line only.
+
 ## Disk use (R13)
 Settings > Disk use shows how much space HandsOff uses: your data folder and, in the Mac app, its app versions, Python environments, browsers and logs. It only shows sizes; nothing is deleted from the page. The Mac app removes old browser builds on its own once no kept version needs them. If an update needs a big download, the launcher window offers "Start the current version now, update next time".

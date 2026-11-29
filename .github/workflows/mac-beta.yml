@@ -23,7 +23,7 @@ jobs:
   # The steps run in order and stop at the first failure, so a failing test still stops the
   # build and the publish.
   test-build-publish:
-    runs-on: [self-hosted, macOS, ARM64]
+    runs-on: ${{ fromJSON(vars.MAC_RUNNER || '["self-hosted","macOS","ARM64"]') }}
     timeout-minutes: 100
     env:
       PUBLISH: ${{ github.ref == 'refs/heads/main' && (github.event_name == 'push' || inputs.publish) }}
@@ -32,6 +32,10 @@ jobs:
         with:
           ref: ${{ github.sha }}
           fetch-depth: 0  # the byte-compare tests read older commits
+      - uses: actions/setup-python@v5  # GitHub's own Macs only; your Mac uses its own python3
+        if: runner.environment == 'github-hosted'
+        with:
+          python-version: "3.12"
       - name: Create throwaway venv and install packages
         run: |
           export PLAYWRIGHT_BROWSERS_PATH="$HOME/Library/Caches/handsoff-ci-browsers"

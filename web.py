@@ -145,9 +145,16 @@ def profile_info(name):
     basics = {k: prof.get(k, "") for k in ("first_name", "last_name", "email", "phone", "address1", "city",
                                             "postal_code", "country", "school", "school_start", "major", "degree",
                                             "degree_full", "grad_year", "gpa", "state", "linkedin_url", "accept_terms")}
-    return {"raw": raw, "error": err, "basics": basics, "files": files,
+    return {"raw": raw, "error": err, "basics": basics, "files": files, "greetings": greetings(prof),
             "answers": prof.get("answers") or [], "text_answers": prof.get("text_answers") or [],
             "secrets": read_secret_names(name), **({"profileFirst": True} if profile_first(prof) else {})}
+
+
+def greetings(prof):
+    """Optional `greeting:` in profile.yaml (a line or a list): extra Overview headlines for that person only."""
+    g = prof.get("greeting")
+    lines = [g] if isinstance(g, str) else g if isinstance(g, list) else []
+    return [str(x).strip()[:120] for x in lines if isinstance(x, (str, int, float)) and str(x).strip()][:5]
 
 
 def save_profile(name, raw):

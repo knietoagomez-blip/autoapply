@@ -45,7 +45,7 @@ jobs:
           CI: "1"
         run: |
           export PLAYWRIGHT_BROWSERS_PATH="$HOME/Library/Caches/handsoff-ci-browsers"
-          "$RUNNER_TEMP/venv/bin/python" -m unittest discover -p "test_*.py"
+          "$RUNNER_TEMP/venv/bin/python" tests/run_parallel.py -j 4  # each test file in its own process, 4 at once
       # Fresh checkout of the same commit, so nothing the tests wrote ends up in the build.
       - uses: actions/checkout@v4
         with:

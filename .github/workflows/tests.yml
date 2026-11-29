@@ -35,7 +35,7 @@ jobs:
       - name: Run tests (headless, mock pages only, no real sites or secrets)
         run: |
           export PLAYWRIGHT_BROWSERS_PATH="$HOME/Library/Caches/handsoff-ci-browsers"
-          "$RUNNER_TEMP/venv/bin/python" -m unittest discover -p "test_*.py"
+          "$RUNNER_TEMP/venv/bin/python" tests/run_parallel.py -j 4  # each test file in its own process, 4 at once
 
   # Quick tier on a GitHub-hosted runner. It may never start when billing is blocked, so do not require it.
   fast:

@@ -51,6 +51,7 @@ import progress
 import program_guard
 import dedupe
 import firm_limits
+import pacing
 import stdin_peek
 import csvstore
 from csvstore import TrackerError
@@ -255,6 +256,12 @@ def resolve_linkedin(ctx, page, url, share=True):
     return target, real_url(target)
 
 
+def refuse_linkedin(job, why):
+    """Pacing said no: status stays as it was, the reason goes into notes once."""
+    if why not in job.get("notes", ""):
+        job["notes"] = (job.get("notes", "") + " | " + why).strip(" |")
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("url", nargs="*")
@@ -283,6 +290,7 @@ def main():
         gated = approval.required(profile)
         answers.enabled(profile)
         firm_limits.limits(profile)
+        pacer = pacing.Pacer(pacing.settings(profile), paths.ACTIVE.dir / "pacing.json")
     except ValueError as e:
         raise SystemExit(str(e))
     if gated and a.auto_submit:
@@ -422,6 +430,13 @@ def main():
                     if c != "y":
                         job["status"] = "skipped"
                         save(job)
+                        continue
+                if is_linkedin(job["url"]):  # R6: space out LinkedIn pages, daily cap, no nights in batch runs
+                    why = pacer.before_linkedin(mode)
+                    if why:
+                        refuse_linkedin(job, why)
+                        save(job)
+                        print(f"  -> {job['status']} ({why})")
                         continue
                 try:
                     manual_submit.start_job(ctx)  # confirmations already open don't count for this job

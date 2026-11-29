@@ -124,6 +124,71 @@ END:VCALENDAR"""
 
 
 class OAuthSetupTests(unittest.TestCase):
+    def test_token_age_fresh_day_six_expired_and_legacy_tokens(self):
+        now = 2_000_000_000
+        self.assertEqual(email._token_age({"connected_at": now}, "gmail", now),
+                         {"connected": True, "age_days": 0, "expires_in_days": 7})
+        self.assertEqual(email._token_age({"connected_at": now - 5 * 86400}, "gmail", now),
+                         {"connected": True, "age_days": 5, "expires_in_days": 2})
+        self.assertEqual(email._token_age({"connected_at": now - 6 * 86400}, "gmail", now),
+                         {"connected": True, "age_days": 6, "expires_in_days": 1})
+        self.assertEqual(email._token_age({"connected_at": now - 8 * 86400}, "gmail", now),
+                         {"connected": True, "age_days": 8, "expires_in_days": 0})
+        self.assertEqual(email._token_age({"access_token": "mock"}, "gmail", now),
+                         {"connected": True, "age_days": None, "expires_in_days": None})
+        self.assertEqual(email._token_age(None, "gmail", now),
+                         {"connected": False, "age_days": None, "expires_in_days": None})
+
+    def test_outlook_has_no_testing_mode_expiry(self):
+        self.assertEqual(email._token_age({"connected_at": 1}, "outlook", 2_000_000_000),
+                         {"connected": True, "age_days": None, "expires_in_days": None})
+
+    def test_public_token_age_returns_exact_shape_and_reads_only_gmail(self):
+        class Web:
+            def folder(self, name): return Path(".")
+        with patch.object(email, "_load_token", return_value={"connected_at": 2_000_000_000}) as load:
+            result = email.token_age(Web(), "tester")
+        self.assertEqual(set(result), {"connected", "age_days", "expires_in_days"})
+        load.assert_called_once_with("tester", "gmail")
+
+    def test_status_exposes_age_fields_per_provider_without_token_data(self):
+        class Web:
+            def folder(self, name): return Path(".")
+        tokens = {"gmail": {"connected_at": 2_000_000_000, "access_token": "mock-secret"},
+                  "outlook": {"access_token": "mock-outlook"}}
+        with patch.object(email, "_load_token", side_effect=lambda _name, provider: tokens[provider]), \
+                patch.object(email, "_client", return_value="client"):
+            result = email.status(Web(), "tester", {})
+        self.assertEqual(result["providers"]["gmail"]["expires_in_days"], 7)
+        self.assertIsNone(result["providers"]["outlook"]["age_days"])
+        self.assertIsNone(result["providers"]["outlook"]["expires_in_days"])
+        self.assertNotIn("access_token", json.dumps(result))
+
+    def test_refresh_failure_is_persisted_as_expired_and_keeps_connected_at(self):
+        token = {"access_token": "mock-access", "refresh_token": "mock-refresh", "client_id": "mock-client",
+                 "expires_at": 0, "connected_at": 1_900_000_000}
+        saved = {}
+        with patch.object(email, "_load_token", return_value=token), \
+                patch.object(email, "_save_token", side_effect=lambda _name, _provider, value: saved.update(value)), \
+                patch.object(email.requests, "post", side_effect=RuntimeError("offline")):
+            with self.assertRaisesRegex(ValueError, "Reconnect"):
+                email._access("tester", "gmail")
+        self.assertEqual(saved["connected_at"], 1_900_000_000)
+        self.assertEqual(email._token_age(saved, "gmail")["expires_in_days"], 0)
+
+    def test_refresh_success_keeps_connected_at_and_clears_failure_marker(self):
+        token = {"access_token": "mock-old", "refresh_token": "mock-refresh", "client_id": "mock-client",
+                 "expires_at": 0, "connected_at": 1_900_000_000, "refresh_failed_at": 1}
+        saved = {}
+        response = type("Response", (), {"json": lambda self: {"access_token": "mock-new", "expires_in": 3600},
+                                          "raise_for_status": lambda self: None})()
+        with patch.object(email, "_load_token", return_value=token), \
+                patch.object(email, "_save_token", side_effect=lambda _name, _provider, value: saved.update(value)), \
+                patch.object(email.requests, "post", return_value=response):
+            self.assertEqual(email._access("tester", "gmail"), "mock-new")
+        self.assertEqual(saved["connected_at"], 1_900_000_000)
+        self.assertNotIn("refresh_failed_at", saved)
+
     def test_connect_uses_shared_google_client_and_pkce_readonly_scope(self):
         class Web:
             def __init__(self, folder): self._folder = folder
@@ -154,7 +219,7 @@ class OAuthSetupTests(unittest.TestCase):
 
         with tempfile.TemporaryDirectory() as d, patch.dict(os.environ, {}, clear=False), \
                 patch.object(email, "_load_token", return_value=None), \
-                patch.object(email, "_save_token"):
+                patch.object(email, "_save_token") as save_token:
             os.environ.pop("HANDSOFF_GOOGLE_CLIENT_ID", None)
             result = email.connect(Web(Path(d)), "tester", {"provider": "gmail"})
             from urllib.parse import parse_qs, urlparse
@@ -170,6 +235,7 @@ class OAuthSetupTests(unittest.TestCase):
         self.assertIn("connected", message)
         self.assertNotIn("client_secret", posted)
         self.assertIn("code_verifier", posted)
+        self.assertIsInstance(save_token.call_args.args[2]["connected_at"], (float, int))
 
     def test_google_desktop_exchange_uses_secret_bundled_by_the_mac_app(self):
         state = "packaged-client-secret-test-state"

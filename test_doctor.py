@@ -154,8 +154,10 @@ class Checks(unittest.TestCase):
 
     def test_unknown_until_other_parts_exist(self):
         res = self.run_(Fake(self.dir))
-        for k in ("app.version", "app.update", "app.log", "profile.gmail"):
+        for k in ("app.version", "app.update", "app.log"):
             self.assertEqual(res[k]["status"], "unknown", k)
+        self.assertEqual(res["profile.gmail"]["status"], "ok")
+        self.assertEqual(res["profile.gmail"]["detail"], "Gmail isn't connected.")
 
     def test_reads_version_update_logs_and_token_age_when_present(self):
         sup = self.dir / "Support"

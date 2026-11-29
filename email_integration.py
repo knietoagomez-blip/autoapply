@@ -35,6 +35,7 @@ _JOB_HINT = re.compile(r"\b(application|applicant|career|candidate|recruit|job|p
 _DATE = re.compile(r"\b(?:Mon(?:day)?|Tue(?:sday)?|Wed(?:nesday)?|Thu(?:rsday)?|Fri(?:day)?|Sat(?:urday)?|Sun(?:day)?[,]?\s+)?(?:Jan(?:uary)?|Feb(?:ruary)?|Mar(?:ch)?|Apr(?:il)?|May|Jun(?:e)?|Jul(?:y)?|Aug(?:ust)?|Sep(?:tember)?|Oct(?:ober)?|Nov(?:ember)?|Dec(?:ember)?)\s+\d{1,2}(?:,\s*\d{4})?(?:\s+(?:at\s+)?\d{1,2}(?::\d{2})?\s*(?:AM|PM)?\s*(?:ET|EST|EDT|CT|CST|CDT|MT|MST|MDT|PT|PST|PDT|UTC|GMT))?", re.I)
 _TZ = re.compile(r"\b(ET|EST|EDT|CT|CST|CDT|MT|MST|MDT|PT|PST|PDT|UTC|GMT)\b", re.I)
 _STRIP = re.compile(r"<[^>]+>")
+_GMAIL_TESTING_DAYS = 7
 
 
 def _client(provider, name=None, folder=None):
@@ -74,6 +75,36 @@ def _save_token(name, provider, token):
     except Exception as exc: raise ValueError("HandsOff could not save the token in the operating system credential store.") from exc
 
 
+def _token_age(token, provider, now=None):
+    """Return the public connection-age fields without exposing token contents."""
+    connected = bool(token)
+    age_days = None
+    expires_in_days = None
+    if connected and provider == "gmail":
+        connected_at = token.get("connected_at")
+        try:
+            age = max(0.0, (float(now if now is not None else dt.datetime.now().timestamp()) - float(connected_at)) / 86400)
+        except (TypeError, ValueError, OverflowError):
+            age = None
+        if age is not None:
+            age_days = int(age)
+            expires_in_days = max(0, int(_GMAIL_TESTING_DAYS - age + .999999))
+        if token.get("refresh_failed_at"):
+            expires_in_days = 0
+    return {"connected": connected, "age_days": age_days, "expires_in_days": expires_in_days}
+
+
+def token_age(web, name):
+    """Connection age for Doctor; values contain no credential data."""
+    return _token_age(_load_token(name, "gmail"), "gmail")
+
+
+def _provider_status(name, provider, folder):
+    token = _load_token(name, provider)
+    return {"connected": bool(token), "configured": bool(_client(provider, name, folder)),
+            **_token_age(token, provider)}
+
+
 def _delete_token(name, provider):
     try:
         _keyring().delete_password("HandsOff Email", _key(name, provider))
@@ -82,9 +113,9 @@ def _delete_token(name, provider):
 
 
 def status(web, name, args):
-    web.folder(name)
-    return {"providers": {p: {"connected": bool(_load_token(name, p)), "configured": bool(_client(p, name, web.folder(name)))}
-                           for p in _SCOPES}, "suggestions": _read_queue(web, name)}
+    folder = web.folder(name)
+    return {"providers": {p: _provider_status(name, p, folder) for p in _SCOPES},
+            "suggestions": _read_queue(web, name)}
 
 
 def configure(web, name, args):
@@ -104,8 +135,9 @@ def configure(web, name, args):
     path.write_text(json.dumps(config, indent=2), encoding="utf-8")
     try: path.chmod(0o600)
     except OSError: pass
-    return {"providers": {p: {"connected": bool(_load_token(name, p)), "configured": bool(_client(p, name, web.folder(name)))}
-                           for p in _SCOPES}, "suggestions": _read_queue(web, name)}
+    folder = web.folder(name)
+    return {"providers": {p: _provider_status(name, p, folder) for p in _SCOPES},
+            "suggestions": _read_queue(web, name)}
 
 
 def connect(web, name, args):
@@ -183,6 +215,9 @@ def callback(query):
         token = resp.json()
         token["client_id"] = flow["client_id"]
         token["expires_at"] = dt.datetime.now().timestamp() + int(token.get("expires_in", 3600))
+        # A new authorization starts a new seven-day Testing-mode window.
+        token["connected_at"] = dt.datetime.now().timestamp()
+        token.pop("refresh_failed_at", None)
         _save_token(flow["name"], provider, token)
     except Exception:
         return f"{provider_label} authorized HandsOff, but it could not save the token in the operating system credential store. Unlock Keychain and try again.", 400
@@ -210,10 +245,20 @@ def _access(name, provider):
             raise ValueError("Email access expired. Reconnect this provider.")
         try:
             result = requests.post(endpoint, data=data, timeout=20); result.raise_for_status()
+            connected_at = token.get("connected_at")
             fresh = result.json(); token.update(fresh)
+            if connected_at is not None:
+                token["connected_at"] = connected_at
             token["expires_at"] = dt.datetime.now().timestamp() + int(fresh.get("expires_in", 3600))
+            # Refreshing must not restart the consent-age window.
+            token.pop("refresh_failed_at", None)
             _save_token(name, provider, token)
         except Exception:
+            token["refresh_failed_at"] = dt.datetime.now().timestamp()
+            try:
+                _save_token(name, provider, token)
+            except Exception:
+                pass
             raise ValueError("Could not refresh email access. Reconnect this provider.")
     return token["access_token"]
 

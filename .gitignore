@@ -39,6 +39,10 @@ profiles/
 # run lock (one apply run per person)
 .run.lock
 
+# R9: archived trackers from previous recruiting seasons
+tracker.season-*.csv
+status_history.season-*.json
+
 # developers: keep this copy on its test branch (updater.py)
 .stay-on-branch
 logo-cache/
@@ -56,3 +60,8 @@ filled_fields.json
 
 # R6: LinkedIn pacing counter (per person)
 pacing.json
+
+# R24: live browser picture (per person)
+live.jpg
+live.jpg.tmp
+live.json

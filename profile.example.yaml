@@ -153,6 +153,10 @@ answers:
 #   - "security clearance"
 # allow_auto: []           # built-in subjects to switch off: criminal, disability, salary, relatives
 
+# ---- R24: live browser picture (optional) ----
+# Live run shows a small picture of the browser page, taken just before each pause. Never in a report.
+# live_thumbnail: true            # false = the run takes no pictures
+
 # ---- R10: placeholders in saved answers (optional) ----
 # {firm} {desk} {location} {title} work inside essays: and text_answers: and are filled from the job being applied to.
 # Example (put it in an answer, not here):

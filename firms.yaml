@@ -1,5 +1,5 @@
 search:
-  year: "2027"                      # must appear in title or description
+  year: "2027"                      # must appear in title or description; new_season.py can update it
   title_any_of: "summer|intern"
   locations: []                     # e.g. ["New York", "NJ"]. Empty = anywhere
   date_posted: "week"               # LinkedIn window: day | week | month

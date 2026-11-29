@@ -333,6 +333,7 @@ def main():
         gated = approval.required(profile)
         answers.enabled(profile)
         answers.guard_settings(profile)
+        filled.outline_setting(profile)
         firm_limits.limits(profile)
         resume_pick.settings(profile)
         pacer = pacing.Pacer(pacing.settings(profile), paths.ACTIVE.dir / "pacing.json")
@@ -461,7 +462,7 @@ def main():
                         filled.save_tab(paths.ACTIVE.dir, e["n"], e["sheet"], {**meta, "state": "reviewing"})
                         manual_submit.start_job(ctx, tab)  # a confirmation in another queued tab doesn't count here
                         try:
-                            generic.pause(tab, e["message"])
+                            generic.review_pause(tab, e["message"], profile, rows=e["sheet"]["fields"])
                             set_result(job, generic.review_result(tab))
                         except manual_submit.SubmittedByHand as ex:
                             record_submitted_by_hand(job, ex)

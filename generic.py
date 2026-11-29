@@ -966,6 +966,7 @@ def upload_files(page, profile, done):
 
 def safe_click(page, el):
     """Click even if a popup/overlay is in the way. Returns True if a click went through."""
+    clear_confidence(page)  # R15: never click while the review outlines show
     try:
         el.click(timeout=5000)
         return True
@@ -1388,7 +1389,7 @@ def uploads_sent(done):
 
 # Working markers set by dates.py, experience.py and richtext.py. Removed after each fill_all so the page
 # is left as the site built it, plus the values typed (test_answers compares pages byte for byte).
-MARKERS = ("data-aa-date", "data-aa-exp", "data-aa-add", "data-aa-rich", "data-aa-tags")
+MARKERS = ("data-aa-date", "data-aa-exp", "data-aa-add", "data-aa-rich", "data-aa-tags", "data-aa-conf")
 CLEAR_JS = r"""names => names.forEach(n => document.querySelectorAll('[' + n + ']').forEach(e => e.removeAttribute(n)))"""
 
 
@@ -1633,6 +1634,119 @@ def review_alive(page):
     return False
 
 
+# R15: colored outlines on filled fields at a review pause. Paint = one data-aa-conf attribute per box (plus one
+# style tag and a legend that only shows while a box is marked), so removing the attribute undoes everything.
+CONF_CSS = ('[data-aa-conf="high"]{outline:2px solid #2e9d5b!important;outline-offset:2px}'
+            '[data-aa-conf="medium"]{outline:2px solid #d49a1f!important;outline-offset:2px}'
+            '[data-aa-conf="low"]{outline:2px solid #d64545!important;outline-offset:2px}'
+            '[data-aa-conf="legend"]{display:block!important;position:fixed;right:12px;bottom:12px;z-index:2147483647;'
+            'background:#fff;color:#222;border:1px solid #bbb;border-radius:6px;padding:4px 8px;font:12px/1.4 sans-serif;'
+            'pointer-events:none;outline:none!important}')
+
+PAINT_JS = """([rows, css]) => {
+  const LABEL = %s;
+  const norm = t => String(t || '').toLowerCase().replace(/[^a-z0-9]+/g, '');
+  const seen = new Set();
+  const visible = e => { const r = e.getBoundingClientRect(); const cs = getComputedStyle(e);
+    return r.width > 0 && r.height > 0 && cs.visibility !== 'hidden' && cs.display !== 'none'; };
+  const boxes = [];
+  for (const el of document.querySelectorAll('input, select, textarea, [contenteditable=""], [contenteditable="true"]')) {
+    const type = (el.type || '').toLowerCase();
+    if (['hidden', 'submit', 'button', 'reset', 'image'].includes(type)) continue;
+    const isFile = type === 'file', isGroup = type === 'radio' || type === 'checkbox';
+    if (!isFile && !visible(el)) continue;
+    let target = el, labels = [];
+    try { labels.push(norm(LABEL(el))); } catch (e) {}
+    if (isFile) { if (!visible(el)) target = el.closest('label') || el.parentElement || el; }
+    if (isGroup) {
+      target = el.closest('fieldset, [role=radiogroup], [role=group]') || (el.parentElement && el.parentElement.parentElement) || el;
+      if (seen.has(target)) continue;
+      seen.add(target);
+      const lg = target.querySelector('legend, [class*="label"], label');
+      if (lg && !lg.contains(el)) labels.push(norm(lg.innerText));
+    }
+    boxes.push({target, labels, group: isGroup});
+  }
+  const used = [], taken = new Set();
+  rows.forEach(r => {
+    const key = norm(r.label); if (!key) return;
+    const group = r.kind === 'radio' || r.kind === 'checkbox';
+    for (let i = 0; i < boxes.length; i++) {
+      if (taken.has(i) || boxes[i].group !== group || !boxes[i].labels.includes(key)) continue;
+      taken.add(i); used.push(r.idx);
+      boxes[i].target.setAttribute('data-aa-conf', r.confidence);
+      break;
+    }
+  });
+  if (used.length) {
+    if (!document.querySelector('style[data-aa-conf="style"]')) {
+      const st = document.createElement('style'); st.setAttribute('data-aa-conf', 'style'); st.textContent = css;
+      (document.head || document.documentElement).appendChild(st);
+    }
+    let lg = document.querySelector('div[data-aa-conf="legend"]');
+    if (!lg) {
+      lg = document.createElement('div'); lg.setAttribute('data-aa-conf', 'legend'); lg.style.display = 'none';
+      const dot = (c, t) => '<span style="color:' + c + '">\u25cf</span> ' + t;
+      lg.innerHTML = 'HandsOff filled: ' + dot('#2e9d5b', 'sure') + ' &nbsp;' + dot('#d49a1f', 'check') + ' &nbsp;' + dot('#d64545', 'guess');
+      (document.body || document.documentElement).appendChild(lg);
+    }
+  }
+  return used;
+}""" % LABEL_JS
+
+def _conf_frames(page):
+    try:
+        frames = list(page.frames)
+        return frames or [page]
+    except Exception:
+        return [page]
+
+
+def paint_confidence(page, rows):
+    """Outline each filled box: green high, amber medium, red low. Never raises."""
+    try:
+        todo = [{"idx": i, "label": r.get("label", ""), "kind": r.get("kind", ""), "confidence": r.get("confidence")}
+                for i, r in enumerate(rows or []) if r.get("confidence") in ("high", "medium", "low")]
+        for fr in _conf_frames(page):
+            if not todo:
+                break
+            try:
+                used = fr.evaluate(PAINT_JS, [todo, CONF_CSS])
+            except Exception:
+                continue
+            todo = [t for t in todo if t["idx"] not in set(used or [])]
+    except Exception:
+        pass
+
+
+def clear_confidence(page):
+    """Remove every outline, the legend and the style tag, in every frame. Never raises."""
+    for fr in _conf_frames(page):
+        try:
+            fr.evaluate("() => document.querySelectorAll('style[data-aa-conf],div[data-aa-conf=\"legend\"]')"
+                        ".forEach(e => e.remove())")  # first, while they still carry the attribute
+            fr.evaluate(CLEAR_JS, ["data-aa-conf"])
+        except Exception:
+            pass
+
+
+def review_pause(page, msg, profile, rows=None):
+    """R15: the review pause, with outlines first when confidence_outlines is on. Always cleared after."""
+    on = False
+    try:
+        on = filled.outline_setting(profile)
+    except ValueError:
+        pass
+    if not on:
+        pause(page, msg)
+        return
+    try:
+        paint_confidence(page, filled.current() if rows is None else rows)
+        pause(page, msg)
+    finally:
+        clear_confidence(page)
+
+
 def apply_generic(page, profile, auto_submit=False, job=None, queue=False):
     progress.emit("opening")
     placeholders.set_job(job)  # R10: {firm} {desk} {location} {title} in saved answers
@@ -1757,7 +1871,7 @@ def _apply_generic(page, profile, auto_submit=False, queue=False):
                     live_thumb.snap(page, paths.ACTIVE.dir, force=True)
                     return "queued"
                 progress.emit("review")
-                pause(page, msg)
+                review_pause(page, msg, profile)  # R15: optional outlines while the person looks
                 return review_result(page)
             safe_click(page, submit)
             page.wait_for_timeout(5000)

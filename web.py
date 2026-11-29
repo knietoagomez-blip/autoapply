@@ -30,6 +30,7 @@ from urllib.parse import parse_qs, urlparse
 import yaml
 
 import answers
+import filled
 import resume_pick
 import approval
 import csvstore
@@ -170,6 +171,7 @@ def save_profile(name, raw):
         approval.required(data)
         answers.enabled(data)
         answers.guard_settings(data)
+        filled.outline_setting(data)
         resume_pick.settings(data)
     except ValueError as e:
         raise ValueError(f"Not saved. {e}")

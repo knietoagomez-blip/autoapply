@@ -313,3 +313,13 @@ def checked_radios(page):
 def newly_checked(before, after):
     was = {b["key"] for b in before}
     return [a for a in after if a["key"] not in was]
+
+
+def outline_setting(profile):
+    """R15: confidence_outlines in profile.yaml. False when absent; ValueError when it isn't true / false."""
+    v = (profile or {}).get("confidence_outlines")
+    if v is None:
+        return False
+    if not isinstance(v, bool):
+        raise ValueError("confidence_outlines in profile.yaml must be true or false.")
+    return v

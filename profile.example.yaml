@@ -176,3 +176,6 @@ answers:
 #   "IB|investment banking": resume-ib.pdf
 #   "S&T|sales|trading": resume-st.pdf
 # Relative paths are read from your profile folder. A missing file is noted in the log and resume_path is used.
+
+# ---- R15: confidence colors on the review page (optional) ----
+# confidence_outlines: false   # true: colored outlines on filled fields at review pages

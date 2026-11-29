@@ -387,3 +387,8 @@ Each pattern is a regex, any case. For each application the first pattern that m
 - A review page that expired while waiting is reloaded once; if the form is gone the row becomes `retry_later`.
 - If HandsOff closes mid-queue, rows not yet reviewed keep their status and get a note.
 - In the web app, Applications has a switch, "Fill first, review after" (off by default, remembered per browser). When it is on, the apply buttons start the run with `--queue 5`. The Live run strip reads "Filling 2 of 5", then "Review 1 of 4", and a "Queued" list at each pause shows which applications wait. Runs for links you pick by hand ignore the switch.
+
+- The web app switch comes later; for now this is command line only.
+
+## Confidence colors on the review page (R15)
+Off by default. Put `confidence_outlines: true` in profile.yaml and, at a review page, each field HandsOff filled gets a colored outline: green = sure (your own answer), amber = check (a built-in rule), red = guess. A small legend sits in the bottom right corner. The same levels as the "What I filled" sheet. The outlines are removed before anything is clicked and when you press Enter. Only review pages are painted; Workday is not wired yet.

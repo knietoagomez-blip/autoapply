@@ -63,14 +63,26 @@ def _password_for(company):
     return os.environ.get("ICIMS_PASSWORD", "")
 
 
-def _fill(page, email, password):
+def _fill(page, email, password, profile):
     mail = _field(page, ['input[type="email"]', 'input[autocomplete="email"]',
-                         'input[name*="email" i]', 'input[id*="email" i]'])
+                         'input[name*="email" i]', 'input[id*="email" i]',
+                         'input[name*="username" i]'])
     pw = _field(page, ['input[type="password"]'])
     if not mail or not pw:
         return False
     mail.fill(email)
     pw.fill(password)
+    for key, selectors in (("first_name", ['input[autocomplete="given-name"]', 'input[name*="firstName" i]',
+                                            'input[id*="firstName" i]']),
+                           ("last_name", ['input[autocomplete="family-name"]', 'input[name*="lastName" i]',
+                                           'input[id*="lastName" i]'])):
+        field = _field(page, selectors)
+        if field and not field.input_value() and profile.get(key):
+            field.fill(str(profile[key]))
+    confirm_email = _field(page, ['input[name*="confirmEmail" i]', 'input[id*="confirmEmail" i]',
+                                  'input[name*="verifyEmail" i]'])
+    if confirm_email:
+        confirm_email.fill(email)
     confirm = _field(page, ['input[type="password"][name*="confirm" i]',
                             'input[type="password"][id*="confirm" i]',
                             'input[type="password"][name*="verify" i]'])
@@ -115,7 +127,7 @@ def _attempt(page, profile, pause):
         if create:
             create.click(timeout=5000)
             page.wait_for_timeout(1000)
-    if not _fill(page, email, password):
+    if not _fill(page, email, password, profile):
         pause(page, "iCIMS account form was not recognized. Finish sign-in in the browser, then press Continue.")
         return True
     if page.locator('iframe[src*="captcha" i]:visible').count() or MFA_WORDS.search(page.inner_text("body")[:1500]):

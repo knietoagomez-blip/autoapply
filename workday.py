@@ -10,6 +10,7 @@ import yaml
 from playwright.sync_api import TimeoutError as PWTimeout
 
 import answers
+import dates
 import file_limits
 import manual_submit
 import paths
@@ -2502,11 +2503,76 @@ def fill_extra_text(page, profile, tried):
             print(f"  couldn't fill {key}:", str(e).splitlines()[0][:100])
 
 
+# ---------- date questions (graduation, start date) ----------
+
+DAY_INPUT = '[data-automation-id="dateSectionDay-input"], input[aria-label="Day"], input[placeholder="DD"]'
+# the innermost visible form fields built from Workday's date boxes, each with its question
+DATE_QUESTIONS_JS = r"""() => {
+  document.querySelectorAll('[data-aa-date-q]').forEach(f => f.removeAttribute('data-aa-date-q'));
+  return [...document.querySelectorAll('[data-automation-id^="formField"]')]
+    .filter(f => f.getClientRects().length && !f.querySelector('[data-automation-id^="formField"]')
+              && f.querySelector('[data-automation-id^="dateSection"]'))
+    .map((f, i) => {
+      f.setAttribute('data-aa-date-q', i);
+      return {n: i, q: ((f.querySelector('legend, label') || {}).innerText || '').trim()};
+    });
+}"""
+FULL_DATE = re.compile(r"\d{1,2}[/.-]\d{1,2}[/.-]\d{4}|\d{4}-\d{1,2}-\d{1,2}|[A-Za-z]+\.?\s+\d{1,2},?\s+\d{4}")
+
+
+def stated_date(question, profile):
+    """(date, whether the profile states the day) for a date question we can answer, else (None, False).
+    dates.py decides which questions count. Nothing here is made up: no May for a blank grad_month, and
+    no 1st of the month for a date written without a day."""
+    d = dates.wanted(question, profile)
+    if d is None:
+        return None, False
+    if dates.GRAD_Q.search(question):
+        if str(profile.get("grad_month") or "").strip().lower() not in dates.MONTHS:
+            return None, False
+        return d, False
+    raw = profile.get("available_from")
+    return d, not isinstance(raw, str) or bool(FULL_DATE.search(raw))
+
+
+def fill_date_questions(page, profile, tried):
+    """Empty Month / Day / Year questions. A box that already holds something is left as it is."""
+    for found in page.evaluate(DATE_QUESTIONS_JS):
+        question = " ".join(found["q"].split())
+        d, has_day = stated_date(question, profile)
+        mark = ("date question", question, page.url, signature(page))
+        if d is None or mark in tried:
+            continue
+        tried.add(mark)
+        field = page.locator(f'[data-aa-date-q="{found["n"]}"]')
+        try:
+            parts = [(field.locator(css), text) for css, text in
+                     ((MONTH_INPUT, f"{d.month:02d}"), (DAY_INPUT, f"{d.day:02d}"), (YEAR_INPUT, str(d.year)))]
+            parts = [(loc, text) for loc, text in parts if loc.count()]
+            if not parts or any(loc.first.evaluate(SEGMENT_VALUE) for loc, _ in parts):
+                continue
+            if field.locator(DAY_INPUT).count() and not has_day:
+                unsure(f"left this date for you, your profile doesn't give the day: {question[:80]!r}")
+                continue
+            for loc, text in parts:
+                type_into(loc.first, text)
+            parts[-1][0].first.press("Tab", timeout=3000)
+            page.wait_for_timeout(500)
+            if all(box_shows(loc.first, text) for loc, text in parts):
+                print("  filled date:", question[:80])
+            else:
+                unsure(f"couldn't set this date: {question[:80]!r}")
+        except Exception as e:
+            unsure(f"couldn't set this date: {question[:80]!r}")
+            print("   ", str(e).splitlines()[0][:100])
+
+
 def fill_page(page, profile, rules, tried):
     upload_resume(page, profile["resume_path"], profile)
     fill_names(page, profile, tried)
     fill_text(page, profile)
     fill_experience(page, profile, tried)
+    fill_date_questions(page, profile, tried)
     fill_dropdowns(page, rules, tried, profile.get("relocate", ""))
     fill_radios(page, rules, profile.get("relocate", ""))
     fill_prompts(page, rules, tried, profile.get("how_did_you_hear"))

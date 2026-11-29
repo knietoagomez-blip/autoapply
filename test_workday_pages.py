@@ -127,5 +127,66 @@ class UploadLimits(Pages):
         self.assertEqual(self.upload("Upload a file (5MB max)"), ["resume.pdf"])
 
 
+def date_field(label, parts=("Month", "Year"), values=()):
+    boxes = "".join(f'<input data-automation-id="dateSection{p}-input" aria-label="{p}" '
+                    f'value="{dict(zip(parts, values)).get(p, "")}">' for p in parts)
+    return (f'<div data-automation-id="formField-q"><fieldset><legend>{label}</legend>'
+            f'<div data-automation-id="dateInputWrapper">{boxes}</div></fieldset></div>')
+
+
+class DateQuestions(Pages):
+    PROFILE = {"resume_path": "unused.pdf", "grad_month": "May", "grad_year": 2028, "available_from": "06/01/2027"}
+    FULL = ("Month", "Day", "Year")
+
+    def fill(self, html, **changes):
+        self.page.set_content(html)
+        workday.fill_page(self.page, {**self.PROFILE, **changes}, [], set())
+        return self.page.evaluate("() => [...document.querySelectorAll('input')].map(i => i.value)")
+
+    def test_graduation_month_and_year(self):
+        self.assertEqual(self.fill(date_field("What is your expected graduation date?*")), ["05", "2028"])
+
+    def test_start_date_with_a_day_the_profile_states(self):
+        self.assertEqual(self.fill(date_field("What is your earliest available start date?*", self.FULL)),
+                         ["06", "01", "2027"])
+
+    def test_questions_that_ask_when_the_person_can_start(self):
+        for label in ("When can you start?", "What date are you available to start?", "Availability Date*"):
+            self.assertEqual(self.fill(date_field(label)), ["06", "2027"], label)
+
+    def test_a_bare_start_date_stays_blank(self):
+        for label in ("Start Date", "Start Date*"):
+            self.assertEqual(self.fill(date_field(label)), ["", ""], label)
+
+    def test_a_day_is_never_made_up(self):
+        self.assertEqual(self.fill(date_field("What is your expected graduation date?*", self.FULL)), ["", "", ""])
+        self.assertEqual(self.fill(date_field("When can you start?*", self.FULL), available_from="June 2027"),
+                         ["", "", ""])
+        self.assertTrue(any("date" in note.lower() for note in workday.UNSURE))
+
+    def test_other_dates_are_left_alone(self):
+        for label in ("Date of Birth", "Signature date*", "Today's Date*", "End date of employment"):
+            self.assertEqual(self.fill(date_field(label, self.FULL)), ["", "", ""], label)
+
+    def test_filled_dates_are_kept(self):
+        self.assertEqual(self.fill(date_field("Expected graduation date*", values=("12", "2027"))), ["12", "2027"])
+
+
+class PastFixes(Pages):
+    """Hyperion, Nov 26: the run clicked Save and Continue over and over. Both fixes had no test."""
+
+    def test_errors_found_box_is_noticed(self):
+        self.page.set_content(f"<div><button>Errors Found</button></div><h2>My Information</h2>{NEXT}")
+        self.assertTrue(workday.has_errors(self.page))
+        self.page.set_content(f"<h2>My Information</h2>{NEXT}")
+        self.assertFalse(workday.has_errors(self.page))
+
+    def test_postal_code_is_found_by_its_label(self):
+        self.page.set_content('<div data-automation-id="formField-x"><label for="z">Postal Code*</label>'
+                              '<input id="z" type="text"></div>')
+        workday.fill_text(self.page, {"zip": "00000", "postal_code": "00000"})
+        self.assertEqual(self.page.locator("#z").input_value(), "00000")
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -1,0 +1,200 @@
+{
+  "phenom-careers": {
+    "signature": {
+      "controls": [
+        {
+          "classes": [],
+          "href": "https://careers.phenom.com/us/en/search-results",
+          "label": "Browse all jobs",
+          "tag": "a",
+          "type": ""
+        },
+        {
+          "classes": [],
+          "href": "search-results",
+          "label": "Search results",
+          "tag": "a",
+          "type": ""
+        },
+        {
+          "classes": [],
+          "href": "javascript:void(0)",
+          "label": "See all jobs in California",
+          "tag": "a",
+          "type": ""
+        },
+        {
+          "classes": [],
+          "href": "https://careers.phenom.com/us/en/search-results",
+          "label": "See jobs & apply",
+          "tag": "a",
+          "type": ""
+        },
+        {
+          "classes": [],
+          "href": "54Y49XKi-6wpm97uy",
+          "label": "See open jobs",
+          "tag": "a",
+          "type": ""
+        },
+        {
+          "classes": [],
+          "href": "UM8VNqQR-6wpm97uy",
+          "label": "See open jobs",
+          "tag": "a",
+          "type": ""
+        },
+        {
+          "classes": [],
+          "href": "UkIZYyKg-6wpm97uy",
+          "label": "See open jobs",
+          "tag": "a",
+          "type": ""
+        },
+        {
+          "classes": [],
+          "href": "g9sN2xrM-6wpm97uy",
+          "label": "See open jobs",
+          "tag": "a",
+          "type": ""
+        },
+        {
+          "classes": [],
+          "href": "https://careers.phenom.com/us/en/india-jobs",
+          "label": "See open jobs",
+          "tag": "a",
+          "type": ""
+        },
+        {
+          "classes": [],
+          "href": "https://careers.phenom.com/us/en/usa-jobs",
+          "label": "See open jobs",
+          "tag": "a",
+          "type": ""
+        },
+        {
+          "classes": [],
+          "href": "https://careers.phenompeople.com/global/en/search-results?keywords=netherlands",
+          "label": "See open jobs",
+          "tag": "a",
+          "type": ""
+        },
+        {
+          "classes": [],
+          "href": "p1ghpjfs-6wpm97uy",
+          "label": "See open jobs",
+          "tag": "a",
+          "type": ""
+        },
+        {
+          "classes": [],
+          "href": "",
+          "label": "Add your skills and interests to receive job offers!",
+          "tag": "button",
+          "type": ""
+        },
+        {
+          "classes": [],
+          "href": "",
+          "label": "Disable Audio Description Enable Audio Description",
+          "tag": "button",
+          "type": ""
+        },
+        {
+          "classes": [],
+          "href": "",
+          "label": "Disable Audio Description Enable Audio Description",
+          "tag": "button",
+          "type": ""
+        },
+        {
+          "classes": [],
+          "href": "",
+          "label": "I applied. How long does it take to hear back?",
+          "tag": "button",
+          "type": ""
+        },
+        {
+          "classes": [],
+          "href": "",
+          "label": "I have an upcoming interview. What can I expect?",
+          "tag": "button",
+          "type": ""
+        },
+        {
+          "classes": [],
+          "href": "",
+          "label": "I know someone who works at Phenom. Can they refer me?",
+          "tag": "button",
+          "type": ""
+        },
+        {
+          "classes": [],
+          "href": "",
+          "label": "If selected, what does the onboarding process look like?",
+          "tag": "button",
+          "type": ""
+        },
+        {
+          "classes": [],
+          "href": "",
+          "label": "When will I hear back from my final interview?",
+          "tag": "button",
+          "type": ""
+        },
+        {
+          "classes": [],
+          "href": "",
+          "label": "pause autoplay",
+          "tag": "button",
+          "type": ""
+        },
+        {
+          "classes": [],
+          "href": "",
+          "label": "start autoplay",
+          "tag": "button",
+          "type": ""
+        },
+        {
+          "classes": [],
+          "href": "",
+          "label": "watch the video",
+          "tag": "button",
+          "type": "button"
+        },
+        {
+          "classes": [],
+          "href": "",
+          "label": "watch the video",
+          "tag": "button",
+          "type": "button"
+        }
+      ],
+      "fields": [],
+      "shell_classes": [
+        "phw-c-1a5daaab-global-search",
+        "phw-transform-sm-none"
+      ]
+    },
+    "url": "https://careers.phenompeople.com/us/en"
+  },
+  "phenom-search": {
+    "signature": {
+      "controls": [
+        {
+          "classes": [],
+          "href": "",
+          "label": "Add your skills and interests to receive job offers!",
+          "tag": "button",
+          "type": ""
+        }
+      ],
+      "fields": [],
+      "shell_classes": [
+        "phw-c-1a5daaab-global-search"
+      ]
+    },
+    "url": "https://careers.phenompeople.com/us/en/search-results"
+  }
+}

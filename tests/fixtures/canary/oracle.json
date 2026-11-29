@@ -1,0 +1,24 @@
+{
+  "oracle-22000eub": {
+    "signature": {
+      "controls": [],
+      "fields": [],
+      "shell_classes": [
+        "app",
+        "app-loading-spinner"
+      ]
+    },
+    "url": "https://eeho.fa.us2.oraclecloud.com/hcmUI/CandidateExperience/en/sites/jobsearch/jobs?job=22000EUB&lang=en"
+  },
+  "oracle-230005id": {
+    "signature": {
+      "controls": [],
+      "fields": [],
+      "shell_classes": [
+        "app",
+        "app-loading-spinner"
+      ]
+    },
+    "url": "https://eeho.fa.us2.oraclecloud.com/hcmUI/CandidateExperience/en/sites/jobsearch/jobs?job=230005ID&lang=en"
+  }
+}

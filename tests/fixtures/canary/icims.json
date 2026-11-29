@@ -1,0 +1,520 @@
+{
+  "daddario-search": {
+    "signature": {
+      "controls": [
+        {
+          "classes": [],
+          "href": "https://careers-daddario.icims.com/jobs/2735/ecommerce-copywriter/job?in_iframe=1",
+          "label": "2735 - Ecommerce Copywriter",
+          "tag": "a",
+          "type": ""
+        },
+        {
+          "classes": [],
+          "href": "https://careers-daddario.icims.com/jobs/2768/principal-cybersecurity-engineer/job?in_iframe=1",
+          "label": "2768 - Principal Cybersecurity Engineer",
+          "tag": "a",
+          "type": ""
+        },
+        {
+          "classes": [],
+          "href": "https://careers-daddario.icims.com/jobs/3066/senior-shopify-engineer/job?in_iframe=1",
+          "label": "3066 - Senior Shopify Engineer",
+          "tag": "a",
+          "type": ""
+        },
+        {
+          "classes": [],
+          "href": "https://careers-daddario.icims.com/jobs/3230/it-project-manager--enterprise-applications/job?in_iframe=1",
+          "label": "3230 - IT Project Manager- Enterprise Applications",
+          "tag": "a",
+          "type": ""
+        },
+        {
+          "classes": [],
+          "href": "https://careers-daddario.icims.com/jobs/login?loginOnly=1&redirect=search&in_iframe=1&hashed=-435592634",
+          "label": "Log back in!",
+          "tag": "a",
+          "type": ""
+        },
+        {
+          "classes": [],
+          "href": "https://careers-daddario.icims.com/jobs/login?back=intro&in_iframe=1&hashed=-435592634",
+          "label": "submit your resume",
+          "tag": "a",
+          "type": ""
+        }
+      ],
+      "fields": [
+        {
+          "classes": [],
+          "label": "",
+          "required": false,
+          "tag": "input",
+          "type": "hidden"
+        },
+        {
+          "classes": [],
+          "label": "",
+          "required": false,
+          "tag": "input",
+          "type": "hidden"
+        },
+        {
+          "classes": [
+            "iCIMS_InfoData_JobSearch"
+          ],
+          "label": "",
+          "required": false,
+          "tag": "input",
+          "type": "hidden"
+        },
+        {
+          "classes": [
+            "iCIMS_InfoData_JobSearch"
+          ],
+          "label": "",
+          "required": false,
+          "tag": "input",
+          "type": "hidden"
+        },
+        {
+          "classes": [
+            "iCIMS_InfoData_JobSearch",
+            "iCIMS_JobSearchSubmitBtn_Mobile",
+            "iCIMS_Search_Action_Container"
+          ],
+          "label": "",
+          "required": false,
+          "tag": "input",
+          "type": "submit"
+        },
+        {
+          "classes": [
+            "iCIMS_SearchButtonKeywordContainer",
+            "input-group",
+            "input-group-btn"
+          ],
+          "label": "",
+          "required": false,
+          "tag": "input",
+          "type": "submit"
+        },
+        {
+          "classes": [
+            "Field_SearchKeywords",
+            "form-control",
+            "form-group",
+            "iCIMS_RoundedInput",
+            "input-group"
+          ],
+          "label": "Start your job search here",
+          "required": false,
+          "tag": "input",
+          "type": "text"
+        },
+        {
+          "classes": [
+            "Field_SearchMultiSelect",
+            "iCIMS_InfoData_JobSearch"
+          ],
+          "label": "Category",
+          "required": false,
+          "tag": "select",
+          "type": "select"
+        },
+        {
+          "classes": [
+            "Field_SearchMultiSelect",
+            "iCIMS_InfoData_JobSearch"
+          ],
+          "label": "Location",
+          "required": false,
+          "tag": "select",
+          "type": "select"
+        },
+        {
+          "classes": [
+            "iCIMS_SortSelect"
+          ],
+          "label": "Sort By",
+          "required": false,
+          "tag": "select",
+          "type": "select"
+        }
+      ],
+      "shell_classes": [
+        "Field_SearchKeywords",
+        "Field_SearchMultiSelect",
+        "form-control",
+        "form-group",
+        "iCIMS_InfoData_JobSearch",
+        "iCIMS_InfoMsg_Jobs",
+        "iCIMS_JobSearchSubmitBtn_Mobile",
+        "iCIMS_JobSearchTable",
+        "iCIMS_RoundedInput",
+        "iCIMS_SearchButtonKeywordContainer",
+        "iCIMS_SearchResultsHeader",
+        "iCIMS_Search_Action_Container",
+        "iCIMS_SortSelect",
+        "input-group",
+        "input-group-btn"
+      ]
+    },
+    "url": "https://careers-daddario.icims.com/jobs/search?ss=1&in_iframe=1"
+  },
+  "tephseal-search": {
+    "signature": {
+      "controls": [
+        {
+          "classes": [],
+          "href": "https://careers-tephseal.icims.com/jobs/28774/detailer-%28flat-rate%29---562042-%28indianapolis%2c-in%29/job?in_iframe=1",
+          "label": "28774 - Detailer (flat rate) - 562042 (Indianapolis, IN)",
+          "tag": "a",
+          "type": ""
+        },
+        {
+          "classes": [],
+          "href": "https://careers-tephseal.icims.com/jobs/28775/detailer-%28flat-rate%29-812540--arlington-tx/job?in_iframe=1",
+          "label": "28775 - Detailer (flat rate) 812540 Arlington TX",
+          "tag": "a",
+          "type": ""
+        },
+        {
+          "classes": [],
+          "href": "https://careers-tephseal.icims.com/jobs/28776/service-washer-%28hourly%29-812540--arlington-tx/job?in_iframe=1",
+          "label": "28776 - Service Washer (HOURLY) 812540 Arlington TX",
+          "tag": "a",
+          "type": ""
+        },
+        {
+          "classes": [],
+          "href": "https://careers-tephseal.icims.com/jobs/28777/detailer-rv-%28hourly%29--200720-%28winter-garden%2c-fl%29/job?in_iframe=1",
+          "label": "28777 - Detailer RV (hourly) 200720 (Winter Garden, FL)",
+          "tag": "a",
+          "type": ""
+        },
+        {
+          "classes": [],
+          "href": "https://careers-tephseal.icims.com/jobs/28778/detailer-%28flat-rate%29--200740-%28jacksonville%2c-fl%29/job?in_iframe=1",
+          "label": "28778 - Detailer (flat rate) 200740 (Jacksonville, FL)",
+          "tag": "a",
+          "type": ""
+        },
+        {
+          "classes": [],
+          "href": "https://careers-tephseal.icims.com/jobs/28779/detailer-%28flat-rate%29-510410-%28lithonia%2c-ga%29/job?in_iframe=1",
+          "label": "28779 - Detailer (flat rate) 510410 (Lithonia, GA)",
+          "tag": "a",
+          "type": ""
+        },
+        {
+          "classes": [],
+          "href": "https://careers-tephseal.icims.com/jobs/28780/detailer-%28flat-rate%29--540290---huntsville-al/job?in_iframe=1",
+          "label": "28780 - Detailer (flat rate) -540290 - Huntsville AL",
+          "tag": "a",
+          "type": ""
+        },
+        {
+          "classes": [],
+          "href": "https://careers-tephseal.icims.com/jobs/28781/detailer-%28flat-rate%29-450512-%28greenville%2c-sc%29/job?in_iframe=1",
+          "label": "28781 - Detailer (flat rate) 450512 (Greenville, SC)",
+          "tag": "a",
+          "type": ""
+        },
+        {
+          "classes": [],
+          "href": "https://careers-tephseal.icims.com/jobs/28782/tinter-%28flat-rate%29-200752-%28jacksonville%2c-fl%29/job?in_iframe=1",
+          "label": "28782 - Tinter (flat rate) 200752 (Jacksonville, FL)",
+          "tag": "a",
+          "type": ""
+        },
+        {
+          "classes": [],
+          "href": "https://careers-tephseal.icims.com/jobs/28783/tinter-%28flat-rate%29-200752-%28jacksonville%2c-fl%29/job?in_iframe=1",
+          "label": "28783 - Tinter (flat rate) 200752 (Jacksonville, FL)",
+          "tag": "a",
+          "type": ""
+        },
+        {
+          "classes": [],
+          "href": "https://careers-tephseal.icims.com/jobs/28784/detailer-%28flat-rate%29-830320-%28frederick%2c-co%29/job?in_iframe=1",
+          "label": "28784 - Detailer (flat rate) 830320 (Frederick, CO)",
+          "tag": "a",
+          "type": ""
+        },
+        {
+          "classes": [],
+          "href": "https://careers-tephseal.icims.com/jobs/28785/detailer-%28flat-rate%29-300124-%28west-palm-beach%2c-fl%29/job?in_iframe=1",
+          "label": "28785 - Detailer (flat rate) 300124 (West Palm Beach, FL)",
+          "tag": "a",
+          "type": ""
+        },
+        {
+          "classes": [],
+          "href": "https://careers-tephseal.icims.com/jobs/28786/detailer-%28flat-rate%29---555080---jackson-ms/job?in_iframe=1",
+          "label": "28786 - Detailer (flat rate) - 555080 - Jackson MS",
+          "tag": "a",
+          "type": ""
+        },
+        {
+          "classes": [],
+          "href": "https://careers-tephseal.icims.com/jobs/28787/detailer-%28flat-rate%29-830250-%28denver%2c-co%29/job?in_iframe=1",
+          "label": "28787 - Detailer (flat rate) 830250 (Denver, CO)",
+          "tag": "a",
+          "type": ""
+        },
+        {
+          "classes": [],
+          "href": "https://careers-tephseal.icims.com/jobs/28790/detailer-%28flat-rate%29---675110-%28mobile%2c-al%29/job?in_iframe=1",
+          "label": "28790 - Detailer (flat rate) - 675110 (Mobile, AL)",
+          "tag": "a",
+          "type": ""
+        },
+        {
+          "classes": [],
+          "href": "https://careers-tephseal.icims.com/jobs/28791/closer-detailer-%28flat-rate%29---675110-%28mobile%2c-al%29/job?in_iframe=1",
+          "label": "28791 - Closer/Detailer (flat rate) - 675110 (Mobile, AL)",
+          "tag": "a",
+          "type": ""
+        },
+        {
+          "classes": [],
+          "href": "https://careers-tephseal.icims.com/jobs/28792/closer-detailer-%28flat-rate%29---675075%28mobile%2c-al%29/job?in_iframe=1",
+          "label": "28792 - Closer/Detailer (flat rate) - 675075(Mobile, AL)",
+          "tag": "a",
+          "type": ""
+        },
+        {
+          "classes": [],
+          "href": "https://careers-tephseal.icims.com/jobs/28793/closer-detailer-%28flat-rate%29---675065-%28mobile%2c-al%29/job?in_iframe=1",
+          "label": "28793 - Closer/Detailer (flat rate) - 675065 (Mobile, AL)",
+          "tag": "a",
+          "type": ""
+        },
+        {
+          "classes": [],
+          "href": "https://careers-tephseal.icims.com/jobs/28794/detailer-%28flat-rate%29-880470-%28mesa%2c-az%29/job?in_iframe=1",
+          "label": "28794 - Detailer (flat rate) 880470 (Mesa, AZ)",
+          "tag": "a",
+          "type": ""
+        },
+        {
+          "classes": [],
+          "href": "https://careers-tephseal.icims.com/jobs/28795/detailer-%28flat-rate%29--820050--%28albuquerque%2c-nm%29/job?in_iframe=1",
+          "label": "28795 - Detailer (flat rate) 820050 (Albuquerque, NM)",
+          "tag": "a",
+          "type": ""
+        },
+        {
+          "classes": [],
+          "href": "https://careers-tephseal.icims.com/jobs/search?pr=0&in_iframe=1",
+          "label": "First page of results First",
+          "tag": "a",
+          "type": ""
+        },
+        {
+          "classes": [],
+          "href": "https://careers-tephseal.icims.com/jobs/search?pr=7&in_iframe=1",
+          "label": "Last page of results Last",
+          "tag": "a",
+          "type": ""
+        },
+        {
+          "classes": [],
+          "href": "https://careers-tephseal.icims.com/jobs/login?loginOnly=1&redirect=search&in_iframe=1&hashed=-435708048",
+          "label": "Log back in!",
+          "tag": "a",
+          "type": ""
+        },
+        {
+          "classes": [],
+          "href": "https://careers-tephseal.icims.com/jobs/search?pr=1&in_iframe=1",
+          "label": "Next page of results",
+          "tag": "a",
+          "type": ""
+        },
+        {
+          "classes": [
+            "selected"
+          ],
+          "href": "https://careers-tephseal.icims.com/jobs/search?pr=0&in_iframe=1&schemaId=&o=",
+          "label": "Page 1 of 8 , Current Page",
+          "tag": "a",
+          "type": ""
+        },
+        {
+          "classes": [],
+          "href": "https://careers-tephseal.icims.com/jobs/search?pr=1&in_iframe=1&schemaId=&o=",
+          "label": "Page 2 of 8",
+          "tag": "a",
+          "type": ""
+        },
+        {
+          "classes": [],
+          "href": "https://careers-tephseal.icims.com/jobs/search?pr=2&in_iframe=1&schemaId=&o=",
+          "label": "Page 3 of 8",
+          "tag": "a",
+          "type": ""
+        },
+        {
+          "classes": [],
+          "href": "https://careers-tephseal.icims.com/jobs/search?pr=3&in_iframe=1&schemaId=&o=",
+          "label": "Page 4 of 8",
+          "tag": "a",
+          "type": ""
+        },
+        {
+          "classes": [],
+          "href": "https://careers-tephseal.icims.com/jobs/search?pr=4&in_iframe=1&schemaId=&o=",
+          "label": "Page 5 of 8",
+          "tag": "a",
+          "type": ""
+        },
+        {
+          "classes": [],
+          "href": "https://careers-tephseal.icims.com/jobs/search?pr=5&in_iframe=1&schemaId=&o=",
+          "label": "Page 6 of 8",
+          "tag": "a",
+          "type": ""
+        },
+        {
+          "classes": [],
+          "href": "https://careers-tephseal.icims.com/jobs/search?pr=6&in_iframe=1&schemaId=&o=",
+          "label": "Page 7 of 8",
+          "tag": "a",
+          "type": ""
+        },
+        {
+          "classes": [],
+          "href": "https://careers-tephseal.icims.com/jobs/search?pr=7&in_iframe=1&schemaId=&o=",
+          "label": "Page 8 of 8",
+          "tag": "a",
+          "type": ""
+        },
+        {
+          "classes": [],
+          "href": "https://careers-tephseal.icims.com/jobs/search?pr=&in_iframe=1",
+          "label": "Previous page of results",
+          "tag": "a",
+          "type": ""
+        },
+        {
+          "classes": [],
+          "href": "https://careers-tephseal.icims.com/jobs/intro?in_iframe=1",
+          "label": "Welcome page",
+          "tag": "a",
+          "type": ""
+        }
+      ],
+      "fields": [
+        {
+          "classes": [],
+          "label": "",
+          "required": false,
+          "tag": "input",
+          "type": "hidden"
+        },
+        {
+          "classes": [],
+          "label": "",
+          "required": false,
+          "tag": "input",
+          "type": "hidden"
+        },
+        {
+          "classes": [
+            "iCIMS_InfoData_JobSearch"
+          ],
+          "label": "",
+          "required": false,
+          "tag": "input",
+          "type": "hidden"
+        },
+        {
+          "classes": [
+            "iCIMS_InfoData_JobSearch"
+          ],
+          "label": "",
+          "required": false,
+          "tag": "input",
+          "type": "hidden"
+        },
+        {
+          "classes": [
+            "iCIMS_InfoData_JobSearch",
+            "iCIMS_JobSearchSubmitBtn_Mobile",
+            "iCIMS_Search_Action_Container"
+          ],
+          "label": "",
+          "required": false,
+          "tag": "input",
+          "type": "submit"
+        },
+        {
+          "classes": [
+            "iCIMS_SearchButtonKeywordContainer",
+            "input-group",
+            "input-group-btn"
+          ],
+          "label": "",
+          "required": false,
+          "tag": "input",
+          "type": "submit"
+        },
+        {
+          "classes": [
+            "Field_SearchKeywords",
+            "form-control",
+            "form-group",
+            "iCIMS_RoundedInput",
+            "input-group"
+          ],
+          "label": "Start your job search here",
+          "required": false,
+          "tag": "input",
+          "type": "text"
+        },
+        {
+          "classes": [
+            "Field_SearchMultiSelect",
+            "iCIMS_InfoData_JobSearch"
+          ],
+          "label": "Location",
+          "required": false,
+          "tag": "select",
+          "type": "select"
+        },
+        {
+          "classes": [
+            "iCIMS_SortSelect"
+          ],
+          "label": "Sort By",
+          "required": false,
+          "tag": "select",
+          "type": "select"
+        }
+      ],
+      "shell_classes": [
+        "Field_SearchKeywords",
+        "Field_SearchMultiSelect",
+        "additionalFields",
+        "form-control",
+        "form-group",
+        "iCIMS_InfoData_JobSearch",
+        "iCIMS_InfoMsg_Jobs",
+        "iCIMS_JobHeaderTag",
+        "iCIMS_JobSearchSubmitBtn_Mobile",
+        "iCIMS_JobSearchTable",
+        "iCIMS_RoundedInput",
+        "iCIMS_SearchButtonKeywordContainer",
+        "iCIMS_SearchResultsHeader",
+        "iCIMS_Search_Action_Container",
+        "iCIMS_SortSelect",
+        "input-group",
+        "input-group-btn"
+      ]
+    },
+    "url": "https://careers-tephseal.icims.com/jobs/search?ss=1&in_iframe=1"
+  }
+}

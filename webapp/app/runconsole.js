@@ -7,15 +7,18 @@ const steps=(R)=>{
   return [{label:"Started",state:"done"},{label:n?`${n} completed`:"Working",state:"active"},{label:"Needs you",state:""},{label:"Finished",state:""}];
 };
 /* R23: where the current application is. Opening, Signing in, Page 2 of 5, Review. Stays put while paused. */
-const STAGE_LABEL={opening:"Opening",signing_in:"Signing in",filling:"Filling",review:"Review"};
+const STAGE_LABEL={opening:"Opening",signing_in:"Signing in",filling:"Filling",queue:"Filling",review:"Review"};
 const ORDER=["opening","signing_in","filling","review"];
+const ORDER_AT=P=>ORDER.indexOf(P.stage==="queue"?"filling":P.stage);
 function stageText(P){
+  if(P.stage==="queue")return P.page&&P.total?`Filling ${P.page} of ${P.total}`:"Filling";
+  if(P.stage==="review"&&P.page&&P.total)return `Review ${P.page} of ${P.total}`;
   if(P.stage==="filling")return P.page?(P.total?`Page ${P.page} of ${P.total}`:`Page ${P.page}`):"Filling";
   return STAGE_LABEL[P.stage]||"";
 }
 function strip(R){
   const P=R.progress;if(R.done||!P||!P.stage||P.stage==="done"||R.kind==="find")return "";
-  const at=ORDER.indexOf(P.stage);
+  const at=ORDER_AT(P);
   const cells=ORDER.map((k,i)=>`<li class="${i<at?"done":i===at?"active":""}"${i===at?' aria-current="step"':""}>${esc(i===at?stageText(P):STAGE_LABEL[k])}</li>`).join("");
   return `<div class="run-progress"><ol>${cells}</ol><span class="sr-only" aria-live="polite">${esc(stageText(P))}</span></div>`;
 }

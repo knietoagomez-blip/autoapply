@@ -386,7 +386,7 @@ Each pattern is a regex, any case. For each application the first pattern that m
 - Workday and LinkedIn Easy Apply rows run the normal way, in place.
 - A review page that expired while waiting is reloaded once; if the form is gone the row becomes `retry_later`.
 - If HandsOff closes mid-queue, rows not yet reviewed keep their status and get a note.
-- The web app switch comes later; for now this is command line only.
+- In the web app, Applications has a switch, "Fill first, review after" (off by default, remembered per browser). When it is on, the apply buttons start the run with `--queue 5`. The Live run strip reads "Filling 2 of 5", then "Review 1 of 4", and a "Queued" list at each pause shows which applications wait. Runs for links you pick by hand ignore the switch.
 
 ## What's new card (R18)
 After HandsOff updates, the Overview shows "What's new since you last opened HandsOff": up to 10 titles of the changes merged since the version this browser last saw, and "and N more" when there are more. Click Dismiss to hide it. The first time you open HandsOff nothing is shown. The list holds titles only, no descriptions or names. Which version you last saw is kept in this browser.

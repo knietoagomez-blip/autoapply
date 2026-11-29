@@ -156,6 +156,19 @@ def which_rule(label, rules, profile=None, origin=None):
         profile_first = isinstance(rules, answers.ProfileFirst)
     except ImportError:
         answers, profile_first = None, False
+    if profile_first and isinstance(rules, answers.Classic):
+        rule = answers.find(label, rules)  # same first match as answer_for (R1: always-pause subjects answered only by own rules)
+        if rule is None:
+            return None
+        if origin:
+            n = next((i for i, r in enumerate(rules) if r is rule), 0) + 1
+            return Match(f"{origin}:{n}", str(rule["answer"]))
+        mine = (profile or {}).get("answers") or []
+        for k, own in enumerate(mine):
+            if own is rule:
+                return Match(f"answers:{k + 1}", str(rule["answer"]))
+        n = next((i for i, r in enumerate(rules) if r is rule), 0) + 1
+        return Match(f"builtin:{n}", str(rule["answer"]))
     if profile_first:
         rule = answers.find(label, rules)
         if rule is None:

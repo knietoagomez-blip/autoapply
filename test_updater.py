@@ -2,11 +2,18 @@
 
 Each test makes a throwaway "GitHub" (a bare repo) and a copy of it, like a user's folder.
 """
+import json
 import os
+import re
+import socket
 import subprocess
 import sys
 import tempfile
+import threading
+import time
 import unittest
+import urllib.request
+from http.server import BaseHTTPRequestHandler, HTTPServer
 from pathlib import Path
 from unittest import mock
 
@@ -309,7 +316,7 @@ class WebBanner(unittest.TestCase):
             web = Web(box)
             try:
                 code, body = web.call("/api/update")
-                self.assertEqual((code, body), (200, {"note": None, "available": False}))
+                self.assertEqual((code, body), (200, {"note": None, "available": False, "release": False}))
                 web.m.UPDATE.update(note="HandsOff updated itself to the newest version.", available=True)
                 self.assertEqual(web.call("/api/update")[1]["available"], True)
                 self.assertEqual(web.call("/api/update/dismiss", {})[0], 200)
@@ -357,6 +364,180 @@ class WebBanner(unittest.TestCase):
                     browser.close()
         finally:
             b.doCleanups()
+
+
+SHA_OLD = "a" * 64
+SHA_NEW = "b" * 64
+
+
+class _Sha(BaseHTTPRequestHandler):
+    body = (SHA_NEW + "  handsoff-source.zip\n").encode()
+
+    def do_GET(self):
+        if not self.path.startswith("/handsoff-source.sha256?fresh="):
+            self.send_response(404)
+            self.end_headers()
+            return
+        self.send_response(200)
+        self.send_header("Content-Length", str(len(self.body)))
+        self.end_headers()
+        self.wfile.write(self.body)
+
+    def log_message(self, *a):
+        pass
+
+
+class ReleaseCheck(unittest.TestCase):
+    """R3: release mode asks the published checksum, never git."""
+
+    def setUp(self):
+        self.tmp = tempfile.mkdtemp()
+        _Sha.body = (SHA_NEW + "  handsoff-source.zip\n").encode()
+        self.srv = HTTPServer(("127.0.0.1", 0), _Sha)
+        threading.Thread(target=self.srv.serve_forever, daemon=True).start()
+        self.addCleanup(self.srv.server_close)
+        self.addCleanup(self.srv.shutdown)
+        p = mock.patch.dict(os.environ, {
+            "HANDSOFF_RELEASE_MODE": "1", "HANDSOFF_VERSION": SHA_OLD, "HANDSOFF_SUPPORT_DIR": self.tmp,
+            "HANDSOFF_RELEASE_URL": f"http://127.0.0.1:{self.srv.server_address[1]}"})
+        p.start()
+        self.addCleanup(p.stop)
+        g = mock.patch.object(updater, "git", side_effect=AssertionError("no git in release mode"))
+        g.start()
+        self.addCleanup(g.stop)
+
+    def test_newer_is_available(self):
+        r = updater.check()
+        self.assertEqual(r["state"], "available")
+        self.assertEqual(r["version"], SHA_NEW)
+
+    def test_same_is_current(self):
+        with mock.patch.dict(os.environ, {"HANDSOFF_VERSION": SHA_NEW}):
+            self.assertEqual(updater.check()["state"], "current")
+
+    def test_skip_version_is_not_offered(self):
+        Path(self.tmp, "skip-version").write_text(SHA_NEW.upper() + "\n")
+        self.assertEqual(updater.check()["state"], "current")
+
+    def test_bad_content_fails(self):
+        for bad in (b"not a sha\n", b"", b"abc\n"):
+            _Sha.body = bad
+            self.assertEqual(updater.check()["state"], "failed", bad)
+
+    def test_server_down_is_offline(self):
+        self.srv.shutdown()
+        self.srv.server_close()
+        self.assertEqual(updater.check()["state"], "offline")
+
+    def test_missing_env_is_off(self):
+        for key in ("HANDSOFF_VERSION", "HANDSOFF_RELEASE_URL"):
+            with mock.patch.dict(os.environ):
+                os.environ.pop(key)
+                self.assertEqual(updater.check()["state"], "off")
+
+    def test_update_stays_off(self):
+        self.assertEqual(updater.update()["state"], "off")
+
+    def test_git_path_untouched_without_release_mode(self):
+        with mock.patch.dict(os.environ):
+            os.environ.pop("HANDSOFF_RELEASE_MODE")
+            os.environ["HANDSOFF_NO_UPDATE"] = "1"
+            self.assertEqual(updater.check()["state"], "off")  # git path's own "off", no http call
+
+
+class ReleaseBannerPage(unittest.TestCase):
+    def test_release_banner_text(self):
+        from playwright.sync_api import sync_playwright
+        from test_approval import Base, Web, row
+        b = Base()
+        try:
+            with mock.patch.dict(os.environ, {"HANDSOFF_NO_UPDATE": "1", "HANDSOFF_RELEASE_MODE": "1"}):
+                web = Web(b.box([row("a", "new")]))
+                b.addCleanup(web.close)
+                web.m.UPDATE.update(note=None, available=True)
+                with sync_playwright() as pw:
+                    browser = pw.chromium.launch()
+                    try:
+                        page = browser.new_page()
+                        page.goto(web.base)
+                        banner = page.locator("#update")
+                        banner.get_by_role("button", name="Restart to update").wait_for()
+                        self.assertIn("a minute or two", banner.inner_text())
+                    finally:
+                        browser.close()
+        finally:
+            b.doCleanups()
+
+
+class WebRelease(unittest.TestCase):
+    """R3: the page's button in release mode asks the launcher for a restart."""
+
+    def setUp(self):
+        self.tmp = tempfile.mkdtemp()
+        p = mock.patch.dict(os.environ, {"HANDSOFF_RELEASE_MODE": "1", "HANDSOFF_VERSION": SHA_OLD,
+                                         "HANDSOFF_SUPPORT_DIR": self.tmp, "HANDSOFF_NO_UPDATE": "1"})
+        p.start()
+        self.addCleanup(p.stop)
+
+    def test_api_busy_and_restart_request(self):
+        from test_approval import Base, Web, row
+        b = Base()
+        try:
+            web = Web(b.box([row("a", "new")]))
+            try:
+                web.m.UPDATE.update(note=None, available=True)
+                code, body = web.call("/api/update")
+                self.assertEqual((code, body["available"], body["release"]), (200, True, True))
+                web.m.RUNS["tester"] = mock.Mock(done=False)
+                code, body = web.call("/api/update", {})
+                self.assertEqual(code, 400)
+                self.assertIn("run finishes", body["error"])
+                self.assertFalse(Path(self.tmp, "restart-request").exists())
+                del web.m.RUNS["tester"]
+                web.m.SERVER["srv"] = fake_srv = mock.Mock()
+                with mock.patch.object(web.m.updater, "update", side_effect=AssertionError("no update()")):
+                    code, body = web.call("/api/update", {})
+                self.assertEqual(code, 200)
+                self.assertEqual((body["restarting"], body["release"]), (True, True))
+                self.assertTrue(Path(self.tmp, "restart-request").exists())
+                self.assertEqual(web.m.SERVER.get("exit_code"), 75)
+                self.assertFalse(web.m.UPDATE["available"])
+            finally:
+                web.m.SERVER.pop("exit_code", None)
+                web.m.SERVER.pop("srv", None)
+                web.close()
+        finally:
+            b.doCleanups()
+
+    def test_web_py_exits_75_after_the_restart_button(self):
+        with socket.socket() as s:
+            s.bind(("127.0.0.1", 0))
+            port = s.getsockname()[1]
+        data = tempfile.mkdtemp()
+        env = dict(os.environ, HANDSOFF_DATA_DIR=data, PYTHONPATH="")
+        p = subprocess.Popen([sys.executable, str(Path(updater.__file__).parent / "web.py"), "--port", str(port),
+                              "--no-open"], env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+        try:
+            base = f"http://127.0.0.1:{port}"
+            token = None
+            for _ in range(100):
+                try:
+                    html = urllib.request.urlopen(base + "/", timeout=2).read().decode()
+                    token = re.search(r"[\"']([A-Za-z0-9_-]{30,})[\"']", html).group(1)
+                    break
+                except Exception:
+                    time.sleep(0.2)
+            self.assertTrue(token, "web.py didn't start")
+            req = urllib.request.Request(base + "/api/update", data=b"{}", method="POST",
+                                         headers={"X-Token": token, "Content-Type": "application/json"})
+            body = json.loads(urllib.request.urlopen(req, timeout=5).read())
+            self.assertTrue(body["restarting"])
+            self.assertEqual(p.wait(timeout=30), 75)
+            self.assertTrue(Path(self.tmp, "restart-request").exists())
+        finally:
+            if p.poll() is None:
+                p.kill()
+            p.stdout.close()
 
 
 if __name__ == "__main__":

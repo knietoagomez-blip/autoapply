@@ -1,0 +1,106 @@
+{
+  "caseware": {
+    "signature": {
+      "controls": [
+        {
+          "classes": [],
+          "href": "https://jobs.lever.co/caseware",
+          "label": "",
+          "tag": "a",
+          "type": ""
+        },
+        {
+          "classes": [
+            "postings-btn",
+            "template-btn-submit"
+          ],
+          "href": "https://jobs.lever.co/caseware/474bb730-3d6d-4286-9ec1-ee88ce49a181/apply",
+          "label": "Apply for this job",
+          "tag": "a",
+          "type": ""
+        },
+        {
+          "classes": [
+            "postings-btn",
+            "template-btn-submit"
+          ],
+          "href": "https://jobs.lever.co/caseware/474bb730-3d6d-4286-9ec1-ee88ce49a181/apply",
+          "label": "Apply for this job",
+          "tag": "a",
+          "type": ""
+        },
+        {
+          "classes": [],
+          "href": "https://www.lever.co/job-seeker-support/",
+          "label": "Jobs powered by",
+          "tag": "a",
+          "type": ""
+        },
+        {
+          "classes": [],
+          "href": "https://jobs.lever.co/caseware",
+          "label": "https://jobs.lever.co/caseware",
+          "tag": "a",
+          "type": ""
+        }
+      ],
+      "fields": [],
+      "shell_classes": [
+        "last-section-apply",
+        "posting-categories",
+        "posting-category",
+        "posting-header",
+        "posting-headline",
+        "posting-page",
+        "posting-requirements",
+        "postings-btn-wrapper"
+      ]
+    },
+    "url": "https://jobs.lever.co/caseware/474bb730-3d6d-4286-9ec1-ee88ce49a181"
+  },
+  "mainspring-energy": {
+    "signature": {
+      "controls": [
+        {
+          "classes": [
+            "postings-btn",
+            "template-btn-submit"
+          ],
+          "href": "https://jobs.lever.co/mainspringenergy/e9688912-29c2-4b76-82c8-6be7e6d4de07/apply",
+          "label": "Apply for this job",
+          "tag": "a",
+          "type": ""
+        },
+        {
+          "classes": [
+            "postings-btn",
+            "template-btn-submit"
+          ],
+          "href": "https://jobs.lever.co/mainspringenergy/e9688912-29c2-4b76-82c8-6be7e6d4de07/apply",
+          "label": "Apply for this job",
+          "tag": "a",
+          "type": ""
+        },
+        {
+          "classes": [],
+          "href": "https://www.lever.co/job-seeker-support/",
+          "label": "Jobs powered by",
+          "tag": "a",
+          "type": ""
+        }
+      ],
+      "fields": [],
+      "shell_classes": [
+        "last-section-apply",
+        "posting-categories",
+        "posting-category",
+        "posting-header",
+        "posting-headline",
+        "posting-page",
+        "posting-requirements",
+        "postings-btn-wrapper"
+      ]
+    },
+    "url": "https://jobs.lever.co/mainspringenergy/e9688912-29c2-4b76-82c8-6be7e6d4de07"
+  }
+}

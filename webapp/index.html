@@ -1103,7 +1103,10 @@ function renderUpdate(){
   const b=$("#update"),u=S.upd;
   if(u.busy){b.hidden=false;b.className="upd new";b.innerHTML=`<p>${esc(u.busy)}</p>`;return}
   const parts=[];
-  if(u.available)parts.push(`<p><b>A new version of HandsOff is ready.</b> Updating takes a few seconds and keeps your profiles and tracker as they are.</p>
+  if(u.available)parts.push(u.release
+    ?`<p><b>A new version of HandsOff is ready.</b> Restart to update: it takes a minute or two and keeps your profiles and tracker as they are.</p>
+    <button class="btn small primary" id="updGo"${running()?" disabled title=\"Wait until the run finishes\"":""}>Restart to update</button>`
+    :`<p><b>A new version of HandsOff is ready.</b> Updating takes a few seconds and keeps your profiles and tracker as they are.</p>
     <button class="btn small primary" id="updGo"${running()?" disabled title=\"Wait until the run finishes\"":""}>Update and restart</button>`);
   else if(u.note)parts.push(`<p>${esc(u.note)}</p><button class="btn small" id="updOk">OK</button>`);
   b.hidden=!parts.length;b.className="upd"+(u.available?" new":"");b.innerHTML=parts.join("");
@@ -1117,9 +1120,9 @@ async function updateNow(){
   S.upd.busy="Updating HandsOff...";renderUpdate();
   try{const r=await api("/api/update",{});
     if(!r.restarting){S.upd={note:r.message,available:false};return renderUpdate()}
-    S.upd.busy="Updated. Restarting HandsOff, this page will reload by itself...";renderUpdate();
+    S.upd.busy=r.release?"Restarting HandsOff to install the new version. This page will reload by itself, it can take a minute or two...":"Updated. Restarting HandsOff, this page will reload by itself...";renderUpdate();
     await new Promise(r=>setTimeout(r,2000));
-    for(let i=0;i<60;i++){  // wait for the new version to answer, then load its page (new token)
+    for(let i=0;i<(r.release?600:60);i++){  // release: up to 10 min (download, install). wait for the new version to answer, then load its page (new token)
       try{const r=await fetch("/",{cache:"no-store"});if(r.ok){location.reload();return}}catch(e){}
       await new Promise(r=>setTimeout(r,1000))}
     S.upd={busy:"HandsOff didn't come back. Close it and open it again."};renderUpdate();

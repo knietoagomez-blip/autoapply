@@ -450,8 +450,10 @@ class Run:
             if skip:
                 self.send("s")
             return
-        self.send("")
+        # clear first: the script can answer the Enter and print its next prompt before send() returns,
+        # and clearing afterwards would wipe that new pause (the page would never see it)
         self._clear_pause()
+        self.send("")
 
     def submitted(self):
         """The pause card's "I submitted it": the script marks the job submitted and goes on."""
@@ -810,7 +812,8 @@ class Handler(BaseHTTPRequestHandler):
             if u.path == "/api/profile":
                 return self._send(200, profile_info(name))
             if u.path == "/api/update":
-                return self._send(200, {"note": UPDATE["note"], "available": UPDATE["available"]})
+                return self._send(200, {"note": UPDATE["note"], "available": UPDATE["available"],
+                                        "release": updater._release_mode()})
             if u.path == "/api/debug":
                 f = folder(name) / "debug_fields.json"
                 return self._send(200, {"text": f.read_text(encoding="utf-8") if f.exists() else ""})
@@ -933,6 +936,7 @@ class Handler(BaseHTTPRequestHandler):
 NOTE_STATES = ("updated", "updated_pkgs", "branch", "branch_ahead", "dirty", "ahead", "failed", "pkgs_failed", "no_venv", "no_access")
 UPDATE = {"note": None, "available": False, "checked": None}  # what the page's banner shows
 CHECK_EVERY = 30 * 60  # seconds between background checks for a newer main
+RESTART_EXIT = 75  # exit code that tells bootstrap.sh "restart me and update"
 SERVER = {}  # the running server, so an update from the page can restart it
 
 
@@ -955,6 +959,8 @@ def update_now():
     busy = [n for n, r in RUNS.items() if not r.done]
     if busy:
         raise ValueError("Wait until the run finishes (or stop it), then update.")
+    if updater._release_mode():  # R3: bootstrap.sh downloads, verifies and starts the new version
+        return release_restart()
     res = updater.update()
     if res["state"] not in ("updated", "updated_pkgs"):
         UPDATE["available"] = False
@@ -965,6 +971,27 @@ def update_now():
         SERVER["restart"] = res
         threading.Timer(0.5, srv.shutdown).start()  # after this reply has gone out
     return {"restarting": bool(srv), "message": res["message"]}
+
+
+def release_restart():
+    """R3: ask the launcher for a restart. It sees the request file and exit code 75, then runs its
+    whole check, verify, install and health-check path again. Nothing is downloaded here."""
+    support = os.environ.get("HANDSOFF_SUPPORT_DIR")
+    if not support:
+        raise ValueError("HandsOff can't restart itself here. Close it and open it again.")
+    try:
+        tmp = Path(support) / "restart-request.tmp"
+        tmp.write_text(f"{int(time.time())}\n")
+        os.replace(tmp, Path(support) / "restart-request")
+    except OSError as e:
+        raise ValueError(f"HandsOff couldn't ask for a restart ({e}).")
+    UPDATE["available"] = False
+    srv = SERVER.get("srv")
+    if srv:
+        SERVER["exit_code"] = RESTART_EXIT
+        threading.Timer(0.5, srv.shutdown).start()  # after this reply has gone out
+    return {"restarting": bool(srv), "release": True,
+            "message": "Restarting HandsOff to install the new version."}
 
 
 def restart(note=None, open_browser=False):
@@ -1056,6 +1083,9 @@ def main():
             t.start()
         for t in ts:
             t.join()
+    if SERVER.get("exit_code"):  # R3: release mode, the launcher restarts us
+        srv.server_close()
+        sys.exit(SERVER["exit_code"])
     if SERVER.get("restart"):  # the page's Update button: start the new version on the same port
         srv.server_close()
         print(SERVER["restart"]["message"], "Restarting...")

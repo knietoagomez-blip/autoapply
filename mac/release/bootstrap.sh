@@ -49,7 +49,11 @@ if [[ -f "$LOG" ]] && (( $(/usr/bin/wc -c < "$LOG") > 5 * 1024 * 1024 )); then
   if [[ -f "$LOG.1" ]]; then mv -f "$LOG.1" "$LOG.2"; fi
   mv -f "$LOG" "$LOG.1"
 fi
-exec > >(/usr/bin/tee -a "$LOG") 2>&1
+# R3: after a restart for an update the output already goes to the log, so don't tee twice.
+if [[ -z "${HANDSOFF_BOOTSTRAP_REEXEC:-}" ]]; then
+  exec > >(/usr/bin/tee -a "$LOG") 2>&1
+fi
+unset HANDSOFF_BOOTSTRAP_REEXEC
 export HANDSOFF_LOG_DIR="$SUPPORT/logs"
 
 say() { printf '%s %s\n' "$(date '+%Y-%m-%d %H:%M:%S')" "$*"; }
@@ -250,6 +254,9 @@ export UV_CACHE_DIR="$SUPPORT/uv-cache/$ARCH"
 export PLAYWRIGHT_BROWSERS_PATH="$SUPPORT/browsers/$ARCH"
 export HANDSOFF_DATA_DIR="$SUPPORT/data"
 export HANDSOFF_RELEASE_MODE=1
+# R3: web.py checks this URL for newer betas while it is open, and writes restart-request here.
+export HANDSOFF_RELEASE_URL="$RELEASE"
+export HANDSOFF_SUPPORT_DIR="$SUPPORT"
 export PYTHONUNBUFFERED=1
 
 PY=""
@@ -384,5 +391,13 @@ write_status "$RUNNING"  # ready means the version and env cleanup is finished
 code=0
 wait "$WEB" || code=$?
 WEB=""
+# R3: web.py exits 75 after writing restart-request when the person pressed "Restart to update".
+# Run this whole script again in the same process: it downloads, verifies, health-checks, rolls back.
+if [[ "$code" == 75 && -f "$SUPPORT/restart-request" ]]; then
+  rm -f "$SUPPORT/restart-request"
+  say "Restarting HandsOff to update."
+  export HANDSOFF_BOOTSTRAP_REEXEC=1
+  exec "$0" "$@"
+fi
 say "HandsOff stopped."
 exit "$code"

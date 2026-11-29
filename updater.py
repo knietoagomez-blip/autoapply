@@ -23,8 +23,12 @@ it has to work even when a package is missing.
 """
 import os
 import re
+import ssl
 import subprocess
 import sys
+import time
+import urllib.error
+import urllib.request
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent
@@ -160,8 +164,45 @@ def _counts():
     return behind, ahead
 
 
+def _release_mode():
+    return os.environ.get("HANDSOFF_RELEASE_MODE") == "1"
+
+
+def release_check(timeout=10):
+    """R3: in the packaged Mac beta, is a newer signed beta published? Reads one small checksum
+    file and changes nothing. Downloading and installing is bootstrap.sh's job (a restart)."""
+    mine = (os.environ.get("HANDSOFF_VERSION") or "").strip().lower()
+    base = (os.environ.get("HANDSOFF_RELEASE_URL") or "").strip().rstrip("/")
+    if not mine or not base:
+        return result("off", None)
+    url = f"{base}/handsoff-source.sha256?fresh={int(time.time())}"
+    try:
+        with urllib.request.urlopen(url, timeout=timeout, context=ssl.create_default_context()) as r:
+            text = r.read(4096).decode("utf-8", "replace")
+    except (OSError, ValueError, urllib.error.URLError, ssl.SSLError) as e:  # URLError, timeouts, bad URL
+        return result("offline", detail=str(e))
+    words = text.split()
+    remote = words[0].lower() if words else ""
+    if not re.fullmatch(r"[0-9a-f]{64}", remote):
+        return result("failed", detail="the release checksum file is unreadable")
+    if remote == mine:
+        return result("current")
+    skip = ""
+    support = os.environ.get("HANDSOFF_SUPPORT_DIR")
+    if support:
+        try:
+            skip = (Path(support) / "skip-version").read_text().strip().lower()
+        except OSError:
+            skip = ""
+    if skip and remote == skip:  # that version failed to start here before: don't offer it again
+        return result("current")
+    return result("available", version=remote)
+
+
 def check(fetch=True):
     """Is an update waiting? Changes nothing on disk except git's copy of origin/main."""
+    if _release_mode():
+        return release_check()
     problem = _local_problem()
     if problem:
         return problem
@@ -222,6 +263,8 @@ def update(python=None):
     """Move to the newest main if that's safe. Returns a result dict; 'updated' means the code changed
     and the caller should restart itself to run it."""
     python = python or sys.executable
+    if _release_mode():  # start-up updates are bootstrap.sh's job
+        return result("off", None)
     first = check(fetch=True)
     if first["state"] != "available":
         return first

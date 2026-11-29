@@ -6,9 +6,10 @@
 
 --apply copies the tracker to tracker.before-ats-<time>.csv first, and changes only the `ats` column.
 A value already there is kept, except blank or Unknown, which are worked out again. Refused while that
-person has an apply run going. Does not import paths.py (it works through several people).
+person has an apply run going. Uses the shared data directory without selecting one active profile.
 """
 import argparse
+import os
 import shutil
 from collections import Counter
 from datetime import datetime
@@ -18,6 +19,11 @@ import ats
 import csvstore
 
 ROOT = Path(__file__).resolve().parent
+
+
+def data_root():
+    """The same data-root rule as paths.DATA_ROOT, without selecting a profile."""
+    return Path(os.environ.get("HANDSOFF_DATA_DIR", ROOT)).expanduser().resolve()
 
 
 def people(root, name=None):
@@ -96,7 +102,7 @@ def main(argv=None):
     ap.add_argument("--profile", help="one person in profiles/ (default: all)")
     ap.add_argument("--apply", action="store_true", help="write the column (default: dry run)")
     a = ap.parse_args(argv)
-    found = people(ROOT, a.profile)
+    found = people(data_root(), a.profile)
     if not found:
         raise SystemExit("No tracker.csv found.")
     for label, folder in found:

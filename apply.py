@@ -432,6 +432,7 @@ def main():
                         save(job)
                         continue
                     profile["_job_text"] = ""
+                    profile["_firm"] = job["firm"]
                     profile["_job_kind"] = job.get("job_kind", "")  # employment-type boxes follow it (generic.py)
                     if is_linkedin(url):
                         work, url = resolve_linkedin(ctx, page, url, profile.get("linkedin_share_profile", True))

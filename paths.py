@@ -23,7 +23,7 @@ PROFILES = DATA_ROOT / "profiles"
 
 # Keys that belong to one person. Never borrowed from the shared root secrets.env
 # or the shell when a profile is active, so one person's logins can't leak into another's run.
-PERSONAL_KEYS = ("EMAIL_APP_PASSWORD", "EMAIL_ADDRESS", "EMAIL_IMAP_HOST", "WORKDAY_PASSWORD")
+PERSONAL_KEYS = ("EMAIL_APP_PASSWORD", "EMAIL_ADDRESS", "EMAIL_IMAP_HOST", "WORKDAY_PASSWORD", "ICIMS_PASSWORD")
 
 
 def shared_firms(root=None, data_root=None):

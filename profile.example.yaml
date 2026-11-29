@@ -137,3 +137,10 @@ answers:
   - match: "veteran"
     answer: "not wish"
 
+
+# ---- R6: LinkedIn pacing (optional) ----
+# Protects your LinkedIn account: waits between LinkedIn pages, caps them per day, no nights in batch runs.
+# linkedin_pacing: true           # false turns all of this off
+# linkedin_daily_cap: 40          # LinkedIn job pages per day, 0 = no cap
+# linkedin_gap_seconds: [20, 60]  # random wait before each LinkedIn page (min, max)
+# linkedin_night: "23:00-07:00"   # batch and retry runs skip LinkedIn then, "" = no night window

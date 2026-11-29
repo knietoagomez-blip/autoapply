@@ -568,7 +568,10 @@ def fill_textareas(page, profile):
                 else:
                     answers.hold(asked)
                 continue
-            ans = typed_answer(answer_for(label, rules), label)
+            raw = answer_for(label, rules)
+            ans = typed_answer(raw, label)
+            if raw and ans is None:  # held: a placeholder this job can't fill, so no fallback types into it
+                continue
             src = ("text_answers", None) if ans else None
             if not ans and re.search(r"hours (you are |you're )?available|indicate (the )?hours|available hours|hours of availability|hours.{0,30}available to work", label, re.I):
                 ans = job_hours(profile.get("_job_text", ""))
@@ -612,7 +615,10 @@ def rich_answer(label, near, profile):
     paused, own = pause_gate(label, profile)  # R1: always-pause subjects, never an essay or fallback
     if paused:
         return typed_answer(own, label)
-    ans = typed_answer(answer_for(label, profile.get("text_answers", [])), label)
+    raw = answer_for(label, profile.get("text_answers", []))
+    ans = typed_answer(raw, label)
+    if raw and ans is None:  # held (placeholder this job can't fill): no fallback
+        return None
     if not ans and re.search(r"(companies|employers).{0,40}(worked|employed)|reason for leaving|employment history", label, re.I):
         ans = profile.get("work_history") or "Please see attached resume."
     if not ans and essays.configured(profile):

@@ -109,7 +109,7 @@ class Form(unittest.TestCase):
         cls.browser.close()
         cls.pw.stop()
 
-    def run_form(self, job):
+    def run_form(self, job, profile=PROFILE):
         paused = []
         real_pause = generic.pause
         generic.pause = lambda page, msg: paused.append(msg)
@@ -119,9 +119,9 @@ class Form(unittest.TestCase):
             page = self.browser.new_page()
             page.goto(MOCK)
             for _ in range(2):
-                generic.fill_all(page, PROFILE, generic.rules_for(PROFILE), set())
+                generic.fill_all(page, profile, generic.rules_for(profile), set())
             v = page.evaluate("() => ({text: document.getElementById('why_us').value, area: document.getElementById('team').value,"
-                              " rich: document.getElementById('rich').innerText.trim()})")
+                              " now: document.getElementById('now').value, rich: document.getElementById('rich').innerText.trim()})")
             page.close()
         finally:
             generic.pause = real_pause
@@ -144,6 +144,17 @@ class Form(unittest.TestCase):
         self.assertEqual(len(paused), 1, paused)
         self.assertIn("Why do you want to join this team", paused[0])
         self.assertIn("desk", paused[0])
+
+    def test_held_text_answer_gets_no_fallback(self):
+        # a text_answers rule with {desk} matches; the essay for "why ... team" would also fit the box,
+        # but a held box must stay empty (never filled by a later fallback)
+        prof = dict(PROFILE, text_answers=PROFILE["text_answers"] + [{"match": "why now", "answer": "The {desk} desk, now."}],
+                    essays=[{"keywords": ["why", "now"], "answer": "A plain saved essay."}] + PROFILE["essays"])
+        v, _ = self.run_form(JOB, prof)
+        self.assertEqual(v["now"], "The Leveraged Finance desk, now.")
+        v, paused = self.run_form(dict(JOB, desk=""), prof)
+        self.assertEqual(v["now"], "")
+        self.assertTrue(any("why now" in m.lower() for m in paused), paused)
 
 
 if __name__ == "__main__":

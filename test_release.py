@@ -656,5 +656,226 @@ class Bootstrap(BootstrapBase):
         self.assertLess((logs / "launcher.log").stat().st_size, 100_000)
 
 
+# ---------- R4: launcher window steps (the @@ line protocol) ----------
+
+STEP_IDS = ["download", "python", "packages", "browser", "start"]
+
+
+def protocol(out):
+    """The @@step / @@ready / @@failed lines of bootstrap's output, as tuples."""
+    found = []
+    for line in out.splitlines():
+        if not line.startswith("@@"):
+            continue
+        words = line.split()
+        found.append((words[0][2:], *words[1:]))
+    return found
+
+
+def sequences(lines):
+    """Split into runs of steps: a new one starts at a download step once the last one's download ended."""
+    runs = []
+    for item in lines:
+        if item[0] == "step" and item[1] == "download":
+            ended = runs and any(i[1] == "download" and i[2] != "start" for i in runs[-1] if i[0] == "step")
+            if not runs or ended:
+                runs.append([])
+        if runs:
+            runs[-1].append(item)
+    return runs
+
+
+class LauncherSteps(BootstrapBase):
+    def check_ok(self, run, version, expect=None):
+        """All 5 ids once, in order, each ending done/skip, then @@ready <sha12>."""
+        steps = [i for i in run if i[0] == "step"]
+        ends = {}
+        for item in steps:
+            ends[item[1]] = item[2]
+        self.assertEqual([i[1] for i in steps if i[2] in ("done", "skip", "fail")], STEP_IDS, run)
+        for id_ in STEP_IDS:
+            self.assertIn(ends[id_], ("done", "skip"), run)
+        self.assertEqual(run[-1], ("ready", version[:12]), run)
+        for id_, state in (expect or {}).items():
+            self.assertEqual(ends[id_], state, (id_, run))
+
+    def runs(self, out):
+        return sequences(protocol(out))
+
+    def test_fresh_install_runs_every_step(self):
+        v1 = self.publish(make_zip(build=1))
+        _, _, out = self.launch_ok()
+        runs = self.runs(out)
+        self.assertEqual(len(runs), 1)
+        self.check_ok(runs[0], v1, {"download": "done", "packages": "done", "browser": "done", "start": "done"})
+        self.assertIn("Checking for the latest HandsOff beta", out, "say lines stay")
+
+    def test_cached_version_skips_everything_but_start(self):
+        v1 = self.publish(make_zip(build=1))
+        self.launch_ok()
+        _, _, out = self.launch_ok()
+        runs = self.runs(out)
+        self.assertEqual(len(runs), 1)
+        self.check_ok(runs[0], v1, {"download": "skip", "python": "skip", "packages": "skip",
+                                    "browser": "skip", "start": "done"})
+
+    def test_new_version_same_requirements_downloads_only(self):
+        self.publish(make_zip(build=1))
+        self.launch_ok()
+        v2 = self.publish(make_zip(build=2))
+        _, _, out = self.launch_ok()
+        self.check_ok(self.runs(out)[0], v2, {"download": "done", "packages": "skip", "browser": "skip"})
+
+    def test_bundled_install_counts_as_download(self):
+        self.publish(make_zip(build=1), sig="bad")
+        _, _, out = self.launch_ok()
+        self.check_ok(self.runs(out)[0], self.bundled, {"download": "done"})
+
+    def test_offline_keeps_installed_version(self):
+        v1 = self.publish(make_zip(build=1))
+        self.launch_ok()
+        for f in self.rel.iterdir():
+            f.unlink()
+        _, _, out = self.launch_ok()
+        self.check_ok(self.runs(out)[0], v1, {"download": "skip"})
+        self.assertIn("Keeping the installed version", out)
+
+    def test_use_previous(self):
+        v1 = self.publish(make_zip(build=1))
+        self.launch_ok()
+        self.publish(make_zip(build=2))
+        self.launch_ok()
+        (self.support / "use-previous").touch()
+        _, _, out = self.launch_ok()
+        runs = self.runs(out)
+        self.assertEqual(len(runs), 1)
+        self.check_ok(runs[0], v1, {"download": "skip"})
+
+    def test_rollback_emits_a_second_sequence(self):
+        v1 = self.publish(make_zip(build=1))
+        self.launch_ok()
+        self.publish(make_zip("crash", build=2))
+        _, _, out = self.launch_ok()
+        runs = self.runs(out)
+        self.assertEqual(len(runs), 2, runs)
+        first, second = runs
+        self.assertIn(("step", "start", "fail"), first)
+        self.assertNotIn("ready", [i[0] for i in first])
+        self.check_ok(second, v1, {"download": "skip", "start": "done"})
+        self.assertIn("Rolling back", out)
+
+    def test_hanging_start_fails_the_start_step(self):
+        self.publish(make_zip(build=1))
+        self.launch_ok()
+        self.publish(make_zip("hang", build=2))
+        _, _, out = self.launch_ok({"HANDSOFF_TEST_HEALTH_SECONDS": "2"})
+        self.assertIn(("step", "start", "fail"), self.runs(out)[0])
+
+    def test_failed_install_fails_packages_then_rolls_back(self):
+        v1 = self.publish(make_zip(build=1))
+        self.launch_ok()
+        self.publish(make_zip(build=2, requirements="FAIL_INSTALL==1\n"))
+        _, _, out = self.launch_ok()
+        runs = self.runs(out)
+        self.assertEqual(len(runs), 2, runs)
+        self.assertIn(("step", "packages", "fail"), runs[0])
+        self.check_ok(runs[1], v1)
+
+    def test_nothing_starts_ends_with_failed(self):
+        self.publish(make_zip("crash", build=1))
+        code, out = self.launch_fail()
+        self.assertEqual(code, 1)
+        lines = protocol(out)
+        self.assertEqual(lines[-1][0], "failed", lines)
+        self.assertIn(("step", "start", "fail"), lines)
+        self.assertNotIn("ready", [i[0] for i in lines])
+
+    def test_port_used_by_another_app_ends_with_failed(self):
+        code = ("import socketserver, http.server as h\n"
+                "class S(h.HTTPServer):\n"
+                "    def server_bind(self):\n"
+                "        socketserver.TCPServer.server_bind(self)\n"
+                "        self.server_name, self.server_port = self.server_address[:2]\n"
+                f"S(('127.0.0.1', {self.port}), h.SimpleHTTPRequestHandler).serve_forever()\n")
+        other = subprocess.Popen([sys.executable, "-c", code],
+                                 stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
+        self.procs.append(other)
+        for _ in range(100):
+            try:
+                socket.create_connection(("127.0.0.1", self.port), 0.2).close()
+                break
+            except OSError:
+                time.sleep(0.1)
+        else:
+            self.fail("the stand-in app never opened its port")
+        code, out = self.launch_fail()
+        self.assertEqual(code, 1)
+        lines = protocol(out)
+        self.assertEqual(len(lines), 1)
+        self.assertEqual(lines[0][0], "failed")
+
+    def test_already_running_skips_every_step(self):
+        v1 = self.publish(make_zip(build=1))
+        first = self.start()
+        for _ in range(300):
+            if self.ping():
+                break
+            time.sleep(0.1)
+        time.sleep(0.5)  # current is written just after the port answers
+        code, out = self.launch_fail()
+        self.assertEqual(code, 0, out)
+        lines = protocol(out)
+        self.assertEqual(lines[:5], [("step", i, "skip") for i in STEP_IDS])
+        self.assertEqual(lines[5], ("ready", v1[:12]))
+        first.send_signal(signal.SIGTERM)
+        first.communicate(timeout=20)
+
+    def test_r3_restart_emits_a_fresh_sequence(self):
+        v1 = self.publish(make_zip("restart", build=1))
+        p = self.start()
+        deadline = time.time() + 40
+        while time.time() < deadline and not (self.starts() >= 2 and self.ping()):
+            time.sleep(0.2)
+        time.sleep(0.5)
+        p.send_signal(signal.SIGTERM)
+        out, _ = p.communicate(timeout=20)
+        runs = self.runs(out.decode())
+        self.assertEqual(len(runs), 2, runs)
+        self.check_ok(runs[0], v1, {"download": "done"})
+        self.check_ok(runs[1], v1, {"download": "skip", "python": "skip", "packages": "skip", "browser": "skip"})
+
+    def starts(self):
+        try:
+            return (self.support / "starts.log").read_text().count("start")
+        except FileNotFoundError:
+            return 0
+
+    def test_machine_lines_are_not_timestamped(self):
+        self.publish(make_zip(build=1))
+        _, _, out = self.launch_ok()
+        for line in out.splitlines():
+            if "@@" in line:
+                self.assertTrue(line.startswith("@@"), line)
+        self.assertGreater(len(protocol(out)), 5)
+
+    def test_swift_reads_the_protocol_and_hides_it(self):
+        swift = (RELEASE / "HandsOffApp.swift").read_text()
+        for needle in ('hasPrefix("@@")', '"@@step"', '"@@ready"', '"@@failed"', "DisclosureGroup(\"Details\"",
+                       "Open dashboard", "already set up", "Version \\(version)"):
+            self.assertIn(needle, swift)
+        for id_ in STEP_IDS:
+            self.assertIn(f'SetupStep(id: "{id_}"', swift)
+        # protocol lines go to the state machine, not to the visible log
+        self.assertLess(swift.index("handleMachineLine(part)"), swift.index("lines.append(Bootstrap.dropTime(part))"))
+        self.assertIn("detailsOpen = true", swift)
+        self.assertIn("Use previous version", swift)
+        self.assertIn("stopForQuit", swift)
+
+    def test_bootstrap_documents_the_protocol(self):
+        text = BOOTSTRAP.read_text()
+        self.assertIn("@@step <id> <state> [eta]", text)
+        self.assertIn("Port $PORT is used", text)
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -685,6 +685,16 @@ def sequences(lines):
     return runs
 
 
+@unittest.skipUnless(sys.platform == "darwin" and shutil.which("swiftc"), "needs swiftc (macOS CI has it)")
+class SwiftCompiles(unittest.TestCase):
+    """R4: the launcher window is only built on pushes to main, so type-check the Swift on every PR."""
+    def test_app_typechecks(self):
+        app = ROOT / "mac" / "release" / "HandsOffApp.swift"
+        r = subprocess.run(["swiftc", "-parse-as-library", "-typecheck", "-framework", "AppKit",
+                            "-framework", "SwiftUI", str(app)], capture_output=True, text=True, timeout=300)
+        self.assertEqual(r.returncode, 0, r.stderr[-4000:])
+
+
 class LauncherSteps(BootstrapBase):
     def check_ok(self, run, version, expect=None):
         """All 5 ids once, in order, each ending done/skip, then @@ready <sha12>."""

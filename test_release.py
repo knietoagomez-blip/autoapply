@@ -202,7 +202,12 @@ class H(BaseHTTPRequestHandler):
         pass
 
 print("fake web.py up", flush=True)
-HTTPServer(("127.0.0.1", port), H).serve_forever()
+class S(HTTPServer):
+    def server_bind(self):  # skip HTTPServer's reverse DNS lookup: it can stall 30 s or more on CI Macs
+        import socketserver
+        socketserver.TCPServer.server_bind(self)
+        self.server_name, self.server_port = self.server_address[:2]
+S(("127.0.0.1", port), H).serve_forever()
 '''
 
 

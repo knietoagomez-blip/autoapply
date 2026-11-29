@@ -148,7 +148,7 @@ class ImporterTests(Store):
 
     def test_default_sort_is_file_order_and_priority_sort(self):
         self.imp(GOOD)
-        names = [r["name"] for r in self.rows("program")]  # Kenny, Nov 27: the CSV's own order is the default
+        names = [r["name"] for r in self.rows("program")]  # owner, Nov 27: the CSV's own order is the default
         self.assertEqual(names, ["Example Fellowship A", "Example Ambassador B", "Example Insight C", "Example Accelerator D", "Example Leadership E"])
         self.assertEqual([r["name"] for r in sorted(self.rows("program"), key=programs.sort_key)],
                          ["Example Fellowship A", "Example Ambassador B", "Example Accelerator D",

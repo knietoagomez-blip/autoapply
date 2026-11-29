@@ -18,7 +18,7 @@ MONTHS["sept"] = 9
 
 GRAD_Q = re.compile(r"graduat|degree (completion|conferr|award)|expected (completion|end)", re.I)
 START_Q = re.compile(r"(available|availability|earliest|desired|preferred|internship|intended) (start|to start)|"
-                     r"start date.{0,30}(available|internship)|date (you are )?available|when can you start", re.I)
+                     r"start date.{0,30}(available|internship)|date (you are )?available|availability date|when can you start", re.I)
 NOT_Q = re.compile(r"birth|dob\b|today|signature|expir|issue date|end date of (employment|work)", re.I)
 
 

@@ -14,10 +14,12 @@ permissions:
   contents: read
 
 jobs:
-  # Full suite on the self-hosted Mac. Fork PRs never run here: a fork could run its own code on that Mac.
+  # Full suite on a Mac. Which Mac comes from the repo variable MAC_RUNNER (JSON):
+  # unset = the owner's self-hosted runners (private repo), '["macos-latest"]' = GitHub's own Macs (free on a public repo).
+  # See docs/public-repo.md. Fork PRs never run here: a fork could run its own code on a self-hosted Mac.
   test:
     if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
-    runs-on: [self-hosted, macOS, ARM64]
+    runs-on: ${{ fromJSON(vars.MAC_RUNNER || '["self-hosted","macOS","ARM64"]') }}
     timeout-minutes: 60
     env:
       HANDSOFF_NO_UPDATE: "1"
@@ -26,6 +28,10 @@ jobs:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0  # test_answers / test_approval / test_discovery compare against older commits
+      - uses: actions/setup-python@v5  # GitHub's own Macs only; your Mac uses its own python3
+        if: runner.environment == 'github-hosted'
+        with:
+          python-version: "3.12"
       - name: Create throwaway venv and install packages
         run: |
           export PLAYWRIGHT_BROWSERS_PATH="$HOME/Library/Caches/handsoff-ci-browsers"
@@ -35,7 +41,7 @@ jobs:
       - name: Run tests (headless, mock pages only, no real sites or secrets)
         run: |
           export PLAYWRIGHT_BROWSERS_PATH="$HOME/Library/Caches/handsoff-ci-browsers"
-          "$RUNNER_TEMP/venv/bin/python" -m unittest discover -p "test_*.py"
+          "$RUNNER_TEMP/venv/bin/python" tests/run_parallel.py -j 4  # each test file in its own process, 4 at once
 
   # Quick tier on a GitHub-hosted runner. It may never start when billing is blocked, so do not require it.
   fast:

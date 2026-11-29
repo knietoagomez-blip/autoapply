@@ -10,6 +10,8 @@ import yaml
 from playwright.sync_api import TimeoutError as PWTimeout
 
 import answers
+import dates
+import file_limits
 import manual_submit
 import paths
 import profile_fields
@@ -112,12 +114,30 @@ DUMP_JS = r"""() => {
   const aidOf = e => e.getAttribute('data-automation-id') || '';
   const label = e => { const f = e.closest('[data-automation-id^="formField"]') || e.closest('fieldset');
                        return ((f && f.innerText) || e.getAttribute('aria-label') || '').trim().slice(0, 120); };
-  const secret = e => e.type === 'password' || /password/i.test(aidOf(e) + ' ' + e.id + ' ' + (e.name || ''));
+  // password, passcode and PIN boxes, judged by the box's OWN names and labels (a sign-in form's heading
+  // mentions a password too, and its email box should stay readable)
+  const SECRET = /pass ?word|pass ?code|pass ?phrase|passwd|\bpwd\b|\bpin\b|\bpin ?code\b/i;
+  const ownWords = e => {
+    const f = e.closest('[data-automation-id^="formField"]') || e.closest('fieldset');
+    const heading = f && f.querySelectorAll('input:not([type=hidden]), textarea').length === 1
+      ? ((f.querySelector('legend, label') || {}).innerText || '') : '';
+    const by = (e.getAttribute('aria-labelledby') || '').split(/\s+/)
+      .map(id => (document.getElementById(id) || {}).innerText || '');
+    return [heading, ...by, ...[...(e.labels || [])].map(l => l.innerText), aidOf(e), e.id, e.getAttribute('name'),
+            ...['autocomplete', 'placeholder', 'aria-label'].map(a => e.getAttribute(a))]
+      .join(' | ').replace(/([a-z0-9])([A-Z])/g, '$1 $2').replace(/[_\-\[\].]+/g, ' ');
+  };
+  const secret = e => e.type === 'password' || SECRET.test(ownWords(e));
   // real markup, without scripts/styles/icons and without anything typed into password boxes
   const html = (e, max) => {
     const c = e.cloneNode(true);
+    // judged on the page's own boxes (a copy has lost its labels), then removed from the matching copy
+    const boxes = n => [n, ...n.querySelectorAll('input')];
+    const copies = boxes(c);
+    boxes(e).forEach((x, i) => {
+      if (x.tagName === 'INPUT' && secret(x)) ['value', 'aria-valuenow', 'aria-valuetext', 'data-value'].forEach(a => copies[i].removeAttribute(a));
+    });
     c.querySelectorAll('script,style,svg,noscript').forEach(x => x.remove());
-    [c, ...c.querySelectorAll('input')].forEach(x => { if (x.tagName === 'INPUT' && secret(x)) x.removeAttribute('value'); });
     return c.outerHTML.slice(0, max);
   };
   const buttons = [...document.querySelectorAll('button,a,[role=button],input[type=submit],input[type=button]')]
@@ -126,7 +146,7 @@ DUMP_JS = r"""() => {
   const fields = [...document.querySelectorAll('input,select,textarea,button[aria-haspopup],[role=combobox],[role=listbox]')]
     .filter(e => e.type !== 'hidden' && (shown(e) || e.type === 'file'))
     .map(e => ({tag: e.tagName, type: e.type || e.getAttribute('role'), id: e.id, name: e.getAttribute('name') || '',
-                aid: aidOf(e), label: label(e), value: secret(e) ? '(hidden)' : (e.value || '').slice(0, 60),
+                aid: aidOf(e), label: label(e), value: secret(e) ? (e.value ? '(hidden)' : '') : (e.value || '').slice(0, 60),
                 required: e.required || e.getAttribute('aria-required') === 'true',
                 invalid: e.getAttribute('aria-invalid') === 'true'}));
   const aids = [...new Set([...document.querySelectorAll('[data-automation-id]')].filter(shown).map(aidOf))];
@@ -203,9 +223,65 @@ def is_submit(page, button):
     return any(name and SUBMIT_TEXT.search(name) for name in names)
 
 
+# ---------- "already applied" and removed postings ----------
+
+# Narrower than generic.py's wording on purpose (and generic imports this file): a job marked skipped is never
+# applied to, and descriptions say things like "until the position is filled".
+ALREADY_APPLIED = re.compile(r"(?<!if )\byou(?:['’]ve| have) already (?:applied|submitted (?:an|your) application)\b", re.I)
+POSTING_GONE = re.compile(r"page you are looking for (?:doesn['’]t|does not) exist|"
+                          r"(?<!until )this (?:job|job posting|position|posting|requisition) (?:is no longer "
+                          r"(?:available|open|active|posted|accepting applications)|has (?:been (?:closed|filled|removed)|expired))|"
+                          r"no longer accepting applications for this (?:job|position|role)", re.I)
+# anything that means there is still something to do here
+STILL_OPEN = ", ".join(A(a) for a in ("adventureButton", "autofillWithResume", "applyManually", "createAccountLink",
+                                       "signInLink", "signInSubmitButton", "createAccountSubmitButton",
+                                       "file-upload-input-ref"))
+
+
+class JobUnavailable(Exception):
+    """The page says there is nothing to apply to. `status` is what the tracker gets."""
+
+    def __init__(self, status, words):
+        super().__init__(words)
+        self.status, self.words = status, words
+
+
+def unavailable(page):
+    """(tracker status, the page's words) when it plainly says already applied or posting gone, else None.
+    Only a short page with no fields, no Apply, sign-in or Next button counts."""
+    try:
+        text = page.inner_text("body")
+        if len(text) > 1500:
+            return None
+        text = " ".join(text.split())
+        for status, rx in (("skipped:already applied", ALREADY_APPLIED), ("skipped:posting closed", POSTING_GONE)):
+            found = rx.search(text)
+            if not found:
+                continue
+            fields = page.locator("input:not([type=hidden]):not([type=search]), select, textarea")
+            apply_button = re.compile(r"^\s*apply\b", re.I)
+            for loc in (fields, page.locator(STILL_OPEN), page.get_by_role("button", name=apply_button),
+                        page.get_by_role("link", name=apply_button)):
+                if loc.locator("visible=true").count():
+                    return None
+            if find_next(page):
+                return None
+            return status, found.group(0)
+    except Exception:  # the page is changing under us: not a clear statement
+        return None
+    return None
+
+
+def check_unavailable(page):
+    found = unavailable(page)
+    if found:
+        raise JobUnavailable(*found)
+
+
 def on_application(page, timeout):
     end = time.time() + timeout / 1000
     while time.time() < end:
+        check_unavailable(page)
         if not page.locator(AUTH_FORM).locator("visible=true").count() and (
                 find_next(page) or page.locator(A("file-upload-input-ref")).count()):
             return True
@@ -309,6 +385,7 @@ def start_application(page, url):
     if found:
         page.click(A("adventureButton"))
     elif not visible(page, already, 3000):
+        check_unavailable(page)
         pause(page, "Couldn't find the Apply button. Click Apply yourself.")
     for aid in ("autofillWithResume", "applyManually"):
         if visible(page, A(aid), 5000):
@@ -2325,17 +2402,41 @@ def fill_prompts(page, rules, tried, sources=None):
         picker(page, g, ans)
 
 
-def upload_resume(page, resume):
+# the words that belong to this upload box: its own section, never one that holds other questions too
+UPLOAD_WORDS_JS = r"""el => {
+  let n = el.parentElement, words = '';
+  for (let i = 0; i < 5 && n && n !== document.body; i++, n = n.parentElement) {
+    if ([...n.querySelectorAll('input, select, textarea')].some(x => x !== el && x.type !== 'hidden' && x.type !== 'file')) break;
+    words = n.innerText || words;
+  }
+  return words.slice(0, 600);
+}"""
+
+
+def upload_resume(page, resume, profile=None):
     inp = page.locator(A("file-upload-input-ref"))
     if not inp.count():
         return
-    name = Path(resume).name
-    if page.get_by_text(name).count():
-        if ("resume-seen", page.url) not in RUN:
-            RUN.add(("resume-seen", page.url))
-            print(f"  resume already attached, not uploading again: {name}")
-        return
-    print(f"  uploading resume: {name}")
+    profile = {**(profile or {}), "resume_path": resume}
+    for path in file_limits.candidates("resume", profile):  # resume_path or one of resume_alt_paths
+        name = Path(path).name
+        if page.get_by_text(name).count():
+            if ("resume-seen", page.url) not in RUN:
+                RUN.add(("resume-seen", page.url))
+                print(f"  resume already attached, not uploading again: {name}")
+            return
+    allowed, biggest = file_limits.limits(inp.first.evaluate(UPLOAD_WORDS_JS), inp.first.get_attribute("accept"))
+    if allowed or biggest:
+        picked, why = file_limits.pick("resume", profile, allowed, biggest)
+        if why:
+            if "resume-limit" not in RUN:  # once per application
+                RUN.add("resume-limit")
+                unsure(why)
+                pause(page, f"{why}. Upload a file that fits in the browser (or add one under resume_alt_paths "
+                            "in profile.yaml), DON'T click Next, the script will.")
+            return
+        resume = picked or resume
+    print(f"  uploading resume: {Path(resume).name}")
     inp.first.set_input_files(resume)
     page.wait_for_timeout(5000)  # Workday parses the resume
 
@@ -2420,11 +2521,76 @@ def fill_extra_text(page, profile, tried):
             print(f"  couldn't fill {key}:", str(e).splitlines()[0][:100])
 
 
+# ---------- date questions (graduation, start date) ----------
+
+DAY_INPUT = '[data-automation-id="dateSectionDay-input"], input[aria-label="Day"], input[placeholder="DD"]'
+# the innermost visible form fields built from Workday's date boxes, each with its question
+DATE_QUESTIONS_JS = r"""() => {
+  document.querySelectorAll('[data-aa-date-q]').forEach(f => f.removeAttribute('data-aa-date-q'));
+  return [...document.querySelectorAll('[data-automation-id^="formField"]')]
+    .filter(f => f.getClientRects().length && !f.querySelector('[data-automation-id^="formField"]')
+              && f.querySelector('[data-automation-id^="dateSection"]'))
+    .map((f, i) => {
+      f.setAttribute('data-aa-date-q', i);
+      return {n: i, q: ((f.querySelector('legend, label') || {}).innerText || '').trim()};
+    });
+}"""
+FULL_DATE = re.compile(r"\d{1,2}[/.-]\d{1,2}[/.-]\d{4}|\d{4}-\d{1,2}-\d{1,2}|[A-Za-z]+\.?\s+\d{1,2},?\s+\d{4}")
+
+
+def stated_date(question, profile):
+    """(date, whether the profile states the day) for a date question we can answer, else (None, False).
+    dates.py decides which questions count. Nothing here is made up: no May for a blank grad_month, and
+    no 1st of the month for a date written without a day."""
+    d = dates.wanted(question, profile)
+    if d is None:
+        return None, False
+    if dates.GRAD_Q.search(question):
+        if str(profile.get("grad_month") or "").strip().lower() not in dates.MONTHS:
+            return None, False
+        return d, False
+    raw = profile.get("available_from")
+    return d, not isinstance(raw, str) or bool(FULL_DATE.search(raw))
+
+
+def fill_date_questions(page, profile, tried):
+    """Empty Month / Day / Year questions. A box that already holds something is left as it is."""
+    for found in page.evaluate(DATE_QUESTIONS_JS):
+        question = " ".join(found["q"].split())
+        d, has_day = stated_date(question, profile)
+        mark = ("date question", question, page.url, signature(page))
+        if d is None or mark in tried:
+            continue
+        tried.add(mark)
+        field = page.locator(f'[data-aa-date-q="{found["n"]}"]')
+        try:
+            parts = [(field.locator(css), text) for css, text in
+                     ((MONTH_INPUT, f"{d.month:02d}"), (DAY_INPUT, f"{d.day:02d}"), (YEAR_INPUT, str(d.year)))]
+            parts = [(loc, text) for loc, text in parts if loc.count()]
+            if not parts or any(loc.first.evaluate(SEGMENT_VALUE) for loc, _ in parts):
+                continue
+            if field.locator(DAY_INPUT).count() and not has_day:
+                unsure(f"left this date for you, your profile doesn't give the day: {question[:80]!r}")
+                continue
+            for loc, text in parts:
+                type_into(loc.first, text)
+            parts[-1][0].first.press("Tab", timeout=3000)
+            page.wait_for_timeout(500)
+            if all(box_shows(loc.first, text) for loc, text in parts):
+                print("  filled date:", question[:80])
+            else:
+                unsure(f"couldn't set this date: {question[:80]!r}")
+        except Exception as e:
+            unsure(f"couldn't set this date: {question[:80]!r}")
+            print("   ", str(e).splitlines()[0][:100])
+
+
 def fill_page(page, profile, rules, tried):
-    upload_resume(page, profile["resume_path"])
+    upload_resume(page, profile["resume_path"], profile)
     fill_names(page, profile, tried)
     fill_text(page, profile)
     fill_experience(page, profile, tried)
+    fill_date_questions(page, profile, tried)
     fill_dropdowns(page, rules, tried, profile.get("relocate", ""))
     fill_radios(page, rules, profile.get("relocate", ""))
     fill_prompts(page, rules, tried, profile.get("how_did_you_hear"))
@@ -2511,6 +2677,10 @@ def run_steps(page, url, profile, auto_submit):
         print("  site says too many attempts, skipping for now")
         dump_page(page, "too many attempts")
         return "retry_later"
+    except JobUnavailable as e:
+        print(f"  the page says: {e.words!r}")
+        dump_page(page, f"skipped: {e.words}")  # kept so a wrong skip can be checked
+        return e.status
 
 
 def application_steps(page, url, profile, auto_submit):
@@ -2527,6 +2697,7 @@ def application_steps(page, url, profile, auto_submit):
         fill_page(page, profile, rules, tried)
         nxt = find_next(page)
         if not nxt:
+            check_unavailable(page)
             pause(page, "Can't find the Next button. Get the form to the next step yourself.")
             continue
         if is_submit(page, nxt):

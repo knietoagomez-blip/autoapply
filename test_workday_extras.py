@@ -53,8 +53,10 @@ class WorkdayExtras(unittest.TestCase):
     def test_left_alone(self):
         v = self.run_steps(dict(PROFILE, **BASE))
         # minor question, bare Start Date, date widget, search box, boxes under a shared heading
-        for box in ("am", "sd", "segm", "segy", "fcra", "coc", "sks", "g1", "g2", "g3"):
+        for box in ("am", "sd", "fcra", "coc", "sks", "g1", "g2", "g3"):
             self.assertEqual(v[box], "", box)
+        # "When can you start?" is a date question: the whole run answers it from available_from
+        self.assertEqual((v["segm"], v["segy"]), ("06", "2027"))
         self.assertEqual(v["amd"], "Select One")
         self.assertEqual(v["radio"], 0)
         self.assertEqual(v["pre"], "typed by hand")
@@ -69,6 +71,14 @@ class WorkdayExtras(unittest.TestCase):
             if box != "pre":
                 self.assertEqual(v[box], "", box)
         self.assertEqual((v["cy"], v["cs"], v["amd"], v["radio"]), ("Select One", "Select One", "Select One", 0))
+
+    def test_text_filler_never_types_into_date_boxes(self):
+        page = self.browser.new_page()
+        self.addCleanup(page.close)
+        page.goto(MOCK)
+        workday.fill_extra_text(page, PROFILE, set())
+        for box in ("sd", "segm", "segy"):
+            self.assertEqual(page.locator(f"#{box}").input_value(), "", box)
 
     def test_cleared_box_is_not_refilled_on_the_same_step(self):
         page = self.browser.new_page()

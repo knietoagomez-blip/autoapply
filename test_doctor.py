@@ -24,7 +24,7 @@ def trow(url, firm="A"):
 SECRETS = {"APIFY_TOKEN": "apify_api_SECRETTOKEN123", "WORKDAY_PASSWORD": "hunter2-SECRET",
            "EMAIL_APP_PASSWORD": "abcd efgh SECRETAPP", "FIRECRAWL_API_KEY": "fc-SECRETFIRE"}
 GOOD_PROFILE = {"first_name": "Ann", "last_name": "Lee", "email": "ann@example.com", "phone": "5551234567",
-                "school": "Rutgers New Brunswick", "grad_year": 2028, "resume_path": "resume.pdf"}
+                "school": "Hudson New Brunswick", "grad_year": 2028, "resume_path": "resume.pdf"}
 
 
 def pdf(path, size=2000):
@@ -188,7 +188,7 @@ class Checks(unittest.TestCase):
         sup = self.dir / "Support"
         f = Fake(sup / "data")
         home = self.dir / "home"
-        (home / "Desktop" / "autoapply" / "profiles" / "kenny").mkdir(parents=True)
+        (home / "Desktop" / "autoapply" / "profiles" / "alex").mkdir(parents=True)
         with mock.patch("pathlib.Path.home", return_value=home):
             self.assertNotIn("machine.olddata", self.run_(f))
             with mock.patch.dict(os.environ, {"HANDSOFF_RELEASE_MODE": "1"}):

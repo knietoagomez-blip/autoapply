@@ -387,3 +387,6 @@ Each pattern is a regex, any case. For each application the first pattern that m
 - A review page that expired while waiting is reloaded once; if the form is gone the row becomes `retry_later`.
 - If HandsOff closes mid-queue, rows not yet reviewed keep their status and get a note.
 - The web app switch comes later; for now this is command line only.
+
+## Confidence colors on the review page (R15)
+Off by default. Put `confidence_outlines: true` in profile.yaml and, at a review page, each field HandsOff filled gets a colored outline: green = sure (your own answer), amber = check (a built-in rule), red = guess. A small legend sits in the bottom right corner. The same levels as the "What I filled" sheet. The outlines are removed before anything is clicked and when you press Enter. Only review pages are painted; Workday is not wired yet.

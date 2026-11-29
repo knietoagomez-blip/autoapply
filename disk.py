@@ -31,6 +31,8 @@ def size_of(path):
     return total
 
 
+DATA_SUBS = ("profiles", "data", "logo-cache")  # person data in a dev checkout
+
 SUPPORT_ITEMS = (
     ("versions", "App versions"),
     ("envs", "Python environments"),
@@ -40,8 +42,12 @@ SUPPORT_ITEMS = (
 
 
 def report(web):
-    items = [{"id": "data", "title": "Data folder", "path_label": "Data folder",
-              "bytes": size_of(web.DATA_ROOT)}]
+    root = Path(web.DATA_ROOT)
+    if root == Path(getattr(web, "ROOT", "")):  # dev checkout: the data lives next to the code, so skip venv/.git
+        data = sum(size_of(root / sub) for sub in DATA_SUBS)
+    else:
+        data = size_of(root)
+    items = [{"id": "data", "title": "Data folder", "path_label": "Data folder", "bytes": data}]
     support = os.environ.get("HANDSOFF_SUPPORT_DIR")
     if support:
         base = Path(support)

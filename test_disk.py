@@ -57,6 +57,19 @@ class SizeAndReport(unittest.TestCase):
             self.assertNotIn(bad, text)
         self.assertEqual(disk.handle_get(web, "x", {}), disk.report(web))
 
+    def test_dev_checkout_counts_only_person_data(self):
+        root = self.tmp / "repo"
+        (root / "profiles" / "p").mkdir(parents=True)
+        (root / "profiles" / "p" / "f").write_bytes(b"x" * 500)
+        (root / "venv").mkdir()
+        (root / "venv" / "big").write_bytes(b"x" * 50000)
+        web = SimpleNamespace(DATA_ROOT=root, ROOT=root)
+        with mock.patch.dict(os.environ, {}, clear=False):
+            os.environ.pop("HANDSOFF_SUPPORT_DIR", None)
+            got = disk.report(web)["items"][0]["bytes"]
+        self.assertGreaterEqual(got, 500)
+        self.assertLess(got, 50000, "venv is code, not data")
+
 
 class DiskPage(Base):
     @classmethod

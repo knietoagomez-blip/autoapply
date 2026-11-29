@@ -20,9 +20,21 @@ from workday import SOURCE_QUESTION, best_sources, word_re
 import workday
 
 
+# Questions workday.rules_for's "graduation year" rule misses, e.g. iCIMS (Susquehanna):
+# "What year did you (or will you) graduate from your most recent degree program?"
+GRAD_YEAR_Q = r"\byear\b.{0,40}\bgraduat|\bgraduat\w*.{0,30}\byear\b"
+
+
 def rules_for(profile):
-    """workday.rules_for plus the optional profile fields (profile_fields.py), which go last."""
-    return profile_fields.add_rules(workday.rules_for(profile), profile)
+    """workday.rules_for, a wider graduation-year rule, then the optional profile fields (profile_fields.py)."""
+    rules = workday.rules_for(profile)
+    if profile.get("grad_year"):
+        rule = {"match": GRAD_YEAR_Q, "answer": str(profile["grad_year"])}
+        if isinstance(rules, answers.ProfileFirst):
+            rules = answers.ProfileFirst(list(rules) + [{**rule, "source": "builtin"}])
+        else:
+            rules = list(rules) + [rule]
+    return profile_fields.add_rules(rules, profile)
 
 LABEL_JS = """el => {
   const t = x => (x || '').trim();
@@ -56,7 +68,8 @@ TEXT_FIELDS = [
     (r"preferred (first )?name|nick ?name", "first_name"),
 ]
 
-PLACEHOLDER = re.compile(r"^\s*(please (select|choose).*|select.*|choose.*|--.*)?\s*$", re.I)
+# Empty dropdown text: "Select...", "Please choose", "-- ... --", "— Make a Selection —" (iCIMS), blank
+PLACEHOLDER = re.compile(r"^[\s\-\u2012-\u2015]*(please (select|choose).*|select.*|choose.*|make a (selection|choice).*|--.*)?\s*$", re.I)
 
 
 TEXT_INPUTS = ('input:not([type]), input[type="text"], input[type="email"], input[type="tel"], '
@@ -221,7 +234,7 @@ def choose(texts, value, label):
     if k is not None:
         return k
     words = [w.lower() for w in re.findall(r"[A-Za-z]{4,}", value)]
-    if len(words) >= 2:  # "Rutgers University-New Brunswick" vs "Rutgers University - New Brunswick"
+    if len(words) >= 2:  # "Hudson University-New Brunswick" vs "Hudson University - New Brunswick"
         scores = [sum(w in t.lower() for w in words) for t in texts]
         best = max(scores)
         if best >= 2 and scores.count(best) == 1:
@@ -244,7 +257,7 @@ def shown(page):
 
 
 def loose_pick(texts, value):
-    """First option that contains value (for school_fallback: plain "Rutgers" takes any Rutgers campus)."""
+    """First option that contains value (for school_fallback: plain "Hudson" takes any Hudson campus)."""
     v = clean(value).lower()
     return next((i for i, t in enumerate(texts) if v and v in t.lower()), None)
 
@@ -726,7 +739,7 @@ CHECK_GROUPS = [
 
 
 # Which employment-type boxes to tick, by the job_kind column (eligibility settings fill it in).
-# No job_kind (Kenny's settings) = the internship answer, as before.
+# No job_kind (default settings) = the internship answer, as before.
 KIND_OPTIONS = {"full_time": r"full[- ]?time|permanent|regular", "rotational": r"full[- ]?time|permanent|regular",
                 "part_time": r"part[- ]?time", "off_cycle": r"intern|co-?op|temporary"}
 

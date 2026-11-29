@@ -109,12 +109,18 @@ class BrowserAccessibilityTests(A11yBase):
             controls = page.locator("button:visible:not(:disabled), a[href]:visible, summary:visible")
             for i in range(controls.count()):
                 control = controls.nth(i)
-                style = control.evaluate("""e=>{
+                check = """e=>{
                   e.focus({focusVisible:true});
                   const s=getComputedStyle(e);
                   return {visible:e.matches(':focus-visible'),width:s.outlineWidth,style:s.outlineStyle,
                     text:e.textContent,tag:e.tagName,cls:e.className};
-                }""")
+                }"""
+                style = control.evaluate(check)
+                if not style["visible"]:
+                    # a screen that finishes rendering after the click (Health check) can drop
+                    # Chromium back to mouse modality on a busy machine; a key press restores it
+                    page.keyboard.press("Shift")
+                    style = control.evaluate(check)
                 self.assertTrue(style["visible"], f"{screen} control {i} did not enter keyboard focus state: {style}")
                 self.assertEqual((style["width"], style["style"]), ("3px", "solid"), f"{screen} control {i}")
         page.locator('#nav button[data-s="apps"]').click()

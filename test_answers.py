@@ -531,6 +531,9 @@ class WebRuleTesterTests(unittest.TestCase):
         added = {k: v for k, v in new.items() if k not in old}
         self.assertEqual(set(added.values()), {""}, added)
         replies[1][-1]["basics"] = {k: v for k, v in new.items() if k in old}
+        # Profile keys added since BASE (Nov 29: greetings) come back empty for this profile.
+        extra = {k: replies[1][-1].pop(k) for k in list(replies[1][-1]) if k not in replies[0][-1]}
+        self.assertFalse(any(extra.values()), extra)
         self.assertEqual(replies[0], replies[1])
 
 

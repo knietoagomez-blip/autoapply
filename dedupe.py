@@ -8,6 +8,8 @@ Two different requisition IDs from the same system are always different jobs.
 import re
 from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
 
+import listing_sites
+
 # Only parameters that never pick which job is shown. Anything unknown is kept.
 # (LinkedIn job links drop their whole query below, which covers trk, refId and trackingId.)
 TRACKING = re.compile(r"utm_\w+|gclid|fbclid|msclkid|mc_cid|mc_eid|li_fat_id|_hsenc|_hsmi", re.I)
@@ -104,6 +106,49 @@ def match(job, rows):
             continue  # one system, two requisition IDs: two jobs
         return "possible", r
     return None, None
+
+
+# ---------- reposts under another company name: flags for a person, never a match ----------
+
+# Words that many different jobs share. A title needs 3 other words to count as specific.
+_COMMON = {"the", "a", "an", "and", "of", "for", "in", "co", "op", "summer", "spring", "fall", "winter", "intern",
+           "interns", "internship", "analyst", "program", "finance", "financial", "student", "undergraduate"}
+
+
+def is_board(firm):
+    return employer(firm) in {employer(n) for n in listing_sites.BOARD_NAMES}
+
+
+def _specific(title):
+    return len({w for w in _plain(title).split() if w not in _COMMON and not w.isdigit()}) >= 3
+
+
+def repost(job, rows):
+    """The rows from OTHER companies that look like this same posting. match() and already_handled() don't
+    use this: it never skips, merges or changes anything.
+
+    Same title and, either
+      one side is a known job board and the places are the same (or one is blank and the title is specific), or
+      the title is specific and both places are given and the same."""
+    firm, title, place = employer(job.get("firm")), _plain(job.get("title")), _place(job.get("location"))
+    if not firm or not title:
+        return []
+    req, board, specific = requisition(job.get("url")), is_board(job.get("firm")), _specific(job.get("title"))
+    out = []
+    for r in rows:
+        if r is job or employer(r.get("firm")) in ("", firm) or _plain(r.get("title")) != title:
+            continue
+        other, their_place = requisition(r.get("url")), _place(r.get("location"))
+        if req and other and req[0] == other[0] and req[1] != other[1]:
+            continue  # one system, two requisition IDs: two jobs
+        same_place = bool(place) and place == their_place
+        if board or is_board(r.get("firm")):
+            if not (same_place or (specific and not (place and their_place))):
+                continue
+        elif not (specific and same_place):
+            continue
+        out.append(r)
+    return out
 
 
 def same_job_rows(rows, url):

@@ -7,7 +7,7 @@ const o = a => a.map(x => ({ value: x, label: x }));
 const YN = o(["Yes", "No"]);
 const schools = [];
 for (let i = 0; i < 300; i++) schools.push("Academy " + String(i).padStart(3, "0"));
-schools.push("Rutgers, the State University of New Jersey - Camden", "Rutgers, the State University of New Jersey - Newark", "Rutgers, the State University of New Jersey - New Brunswick", "Princeton University");
+schools.push("Hudson, the State University of New Jersey - Camden", "Hudson, the State University of New Jersey - Newark", "Hudson, the State University of New Jersey - New Brunswick", "Princeton University");
 const COUNTRIES = o(["Afghanistan", "Canada", "Mexico", "United Kingdom", "United States", "United States Minor Outlying Islands", "Uruguay"]);
 const DISC = o(["Accounting", "Biology", "Business Administration", "Computer Science", "Economics", "Finance", "History", "Mathematics"]);
 const DEG = o(["High School", "Associate's Degree", "Bachelor's Degree", "Master's Degree", "Master of Business Administration (M.B.A.)", "Doctor of Philosophy (Ph.D.)"]);

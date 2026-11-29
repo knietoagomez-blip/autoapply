@@ -1,0 +1,5 @@
+.version-card{all:unset;box-sizing:border-box;cursor:pointer;display:flex;align-items:center;justify-content:space-between;gap:8px;padding:7px 10px;border-radius:8px;color:var(--side-muted);font:11px var(--f-mono);width:100%}
+.version-card:hover{background:var(--side-hover);color:var(--side-ink)}
+.version-label{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.version-copy{font:10px var(--f-body);opacity:0;transition:opacity .15s}
+.version-card:hover .version-copy,.version-card:focus-visible .version-copy{opacity:1}

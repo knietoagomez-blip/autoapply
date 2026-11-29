@@ -152,3 +152,12 @@ answers:
 # never_answer:            # regexes (any case). A matching question ALWAYS pauses, even if a rule of yours matches.
 #   - "security clearance"
 # allow_auto: []           # built-in subjects to switch off: criminal, disability, salary, relatives
+
+# ---- R10: placeholders in saved answers (optional) ----
+# {firm} {desk} {location} {title} work inside essays: and text_answers: and are filled from the job being applied to.
+# Example (put it in an answer, not here):
+#   essays:
+#     - keywords: ["why", "team"]
+#       answer: "I want to join {firm}'s {desk} team in {location}."
+# {{firm}} types the literal text {firm}. A job with no desk (or an unknown name like {salary}) leaves the
+# box empty and the run pauses once to ask you. Dropdown and radio answers are not changed.

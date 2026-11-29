@@ -345,3 +345,9 @@ If you write a rule about the subject in `answers:` (for example `match: "salary
 To add your own never-answer questions, put regexes under `never_answer:` in profile.yaml. These always pause, even if a rule matches.
 To let a subject be answered by rules again, list it under `allow_auto:` (criminal, disability, salary, relatives).
 A wrong pattern or name is refused with a clear message before the run starts. This works with `profile_answers_first` on or off.
+
+## Placeholders in saved answers (R10)
+In `essays:` and `text_answers:` you can write `{firm}`, `{desk}`, `{location}` and `{title}`. Each application fills them from that job, for example `I want to join {firm}'s {desk} team in {location}.`
+The text is filled first and cut to the box's length afterwards, so a long firm name can make HandsOff use the `short` version.
+To type a real brace, write `{{` or `}}`. This only applies to an answer that has a placeholder; any other answer is typed exactly as written.
+If the job has no value (say no desk) or the name is unknown (like `{salary}`), the box stays empty and the run pauses once and lists it. Dropdown and radio `answers:` never use placeholders. Workday applications do not fill them yet.

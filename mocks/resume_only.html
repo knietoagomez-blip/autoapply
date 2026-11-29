@@ -1,0 +1,5 @@
+<!doctype html><html><body><form>
+<div class="field"><label>Resume</label><input type="file" id="resume" name="resume"></div>
+</form>
+<script>window.got = {}; document.querySelectorAll('input[type=file]').forEach(i => i.addEventListener('change', () => { window.got[i.id] = i.files[0] ? i.files[0].name : ''; }));</script>
+</body></html>

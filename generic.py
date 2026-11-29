@@ -15,6 +15,7 @@ import assessments
 import dates
 import experience
 import file_limits
+import resume_pick
 import greenhouse_upload
 import filled
 import icims_auth
@@ -907,6 +908,23 @@ FILE_NEAR_JS = """el => {
 }"""
 
 
+def desk_resume(profile, done):
+    """R16: the resume for this job's desk (resumes_by_desk), or None. Looked up once per application;
+    the answer is kept in `done` as "resume-pick:<path>" ("resume-pick:" = none)."""
+    for item in done:
+        if isinstance(item, str) and item.startswith("resume-pick:"):
+            return item[len("resume-pick:"):] or None
+    first = None
+    try:
+        first, why = resume_pick.choose(profile, placeholders.current(), paths.ACTIVE.dir)
+        if why:
+            print(f"  note: {why}")
+    except Exception:
+        pass
+    done.add("resume-pick:" + (first or ""))
+    return first
+
+
 def upload_files(page, profile, done):
     """Uploads each kind of file at most once per application (re-uploading a resume makes some sites wipe answers)."""
     # handles, not .all(): Greenhouse removes a file input once its upload lands, which would shift the others
@@ -919,7 +937,8 @@ def upload_files(page, profile, done):
             if kind not in KIND_PATH or kind in done:
                 continue
             allowed, max_bytes = file_limits.limits(inp.evaluate(FILE_NEAR_JS), inp.get_attribute("accept"))
-            path, why = file_limits.pick(kind, profile, allowed, max_bytes)
+            first = desk_resume(profile, done) if kind == "resume" else None
+            path, why = file_limits.pick(kind, profile, allowed, max_bytes, first)
             if why:  # "PDF only" / "1MB max" and none of her files fit: leave it to her
                 print(f"  can't upload: {why}")
                 file_limits.hold(why)
@@ -933,13 +952,13 @@ def upload_files(page, profile, done):
                 done.add("gh:" + widget)
                 if greenhouse_upload.send(page, inp, widget, path):
                     print(f"  uploaded {Path(path).name} ({kind}), the form has it")
-                    note(kind.capitalize(), Path(path).name, "file", f"upload:{kind}")
+                    note(kind.capitalize(), Path(path).name, "file", f"upload:{kind}" + (" (desk resume)" if first and path == first else ""))
                 else:
                     print(f"  {kind} did NOT register: {Path(path).name}")
                 continue
             inp.set_input_files(path)
             print(f"  uploaded {Path(path).name} ({kind})")
-            note(kind.capitalize(), Path(path).name, "file", f"upload:{kind}")
+            note(kind.capitalize(), Path(path).name, "file", f"upload:{kind}" + (" (desk resume)" if first and path == first else ""))
             page.wait_for_timeout(7000)  # sites parse the file / prefill
         except Exception:
             pass

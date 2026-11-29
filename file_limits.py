@@ -56,13 +56,17 @@ def limits(text, accept=None):
     return allowed, biggest
 
 
-def candidates(kind, profile):
+def candidates(kind, profile, first=None):
+    """first (R16, a per-desk resume) goes before resume_path for the resume box only."""
     main = profile.get({"resume": "resume_path", "transcript": "transcript_path",
                         "cover": "cover_letter_path"}[kind])
     alts = profile.get(ALT_KEYS[kind]) or []
     if isinstance(alts, str):
         alts = [alts]
-    return [str(p) for p in [main, *alts] if p]
+    out = [str(p) for p in [main, *alts] if p]
+    if first and kind == "resume":
+        out = [str(first)] + [p for p in out if p != str(first)]
+    return out
 
 
 def fits(path, allowed, max_bytes):
@@ -74,9 +78,9 @@ def fits(path, allowed, max_bytes):
     return not (max_bytes and p.stat().st_size > max_bytes)
 
 
-def pick(kind, profile, allowed, max_bytes):
+def pick(kind, profile, allowed, max_bytes, first=None):
     """(path to upload or None, why none fits or None)."""
-    files = [p for p in candidates(kind, profile) if Path(p).exists()]
+    files = [p for p in candidates(kind, profile, first) if Path(p).exists()]
     if not files:
         return None, None
     for p in files:

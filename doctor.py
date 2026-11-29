@@ -22,6 +22,7 @@ import yaml
 
 import ats
 import csvstore
+import resume_pick
 
 GB = 1024 ** 3
 MB = 1024 ** 2
@@ -256,6 +257,21 @@ def _file_check(web, name, key, label, prof, required):
     return _c(cid, "Profile", "ok", label, f"{p}, {_size(size)}.")
 
 
+def _desk_resume_checks(web, name, prof):
+    """R16: one row per resumes_by_desk file. No setting = no rows."""
+    try:
+        rules = resume_pick.settings(prof)
+    except ValueError as e:
+        return [_c("profile.resumes_by_desk", "Profile", "fail", "Resumes by desk", str(e),
+                   "Fix resumes_by_desk on the Profile screen.", "profile")]
+    out = []
+    for i, (rx, raw) in enumerate(rules):
+        c = _file_check(web, name, "resumes_by_desk", f"Resume for {rx.pattern}", {"resumes_by_desk": raw}, True)
+        c["id"] = f"profile.resumes_by_desk.{i + 1}"
+        out.append(c)
+    return out
+
+
 def _workday_rows(web, name):
     try:
         rows = csvstore.load_rows(web.tracker_file(name))
@@ -302,6 +318,7 @@ def _profile(web, name):
     out.append(_file_check(web, name, "resume_path", "Resume", prof, True))
     out.append(_file_check(web, name, "transcript_path", "Transcript", prof, False))
     out.append(_file_check(web, name, "cover_letter_path", "Cover letter", prof, False))
+    out.extend(_desk_resume_checks(web, name, prof))
 
     have = web.read_secret_names(name)
     n = _workday_rows(web, name)

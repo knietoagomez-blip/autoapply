@@ -47,6 +47,7 @@ import approval
 import assessments
 import ats
 import manual_submit
+import progress
 import program_guard
 import dedupe
 import firm_limits
@@ -383,6 +384,7 @@ def main():
                         print(f"Not applying ({why}): {job['url']}")
                         continue
                 print(f"\n== {job['firm']} | {job['title']} | {job['location']}\n   {job['url']}")
+                progress.emit("opening")
                 over = firm_limits.refusal(job, load_rows() if gated else rows, profile)
                 if over and not a.url:
                     print(f"  {over}, skipping (firm_limits in profile.yaml)")

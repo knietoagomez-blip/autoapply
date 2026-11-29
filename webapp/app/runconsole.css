@@ -9,3 +9,10 @@
 @keyframes signal{50%{opacity:.42;box-shadow:none}}
 @media(max-width:640px){.run-console{padding:16px}.run-steps{grid-template-columns:repeat(2,1fr);row-gap:12px}.run-step:after{display:none}}
 @media(prefers-reduced-motion:reduce){.run-live i{animation:none}}
+.run-progress{margin-top:14px;padding-top:12px;border-top:1px solid var(--line)}
+.run-progress ol{display:flex;flex-wrap:wrap;gap:8px;margin:0;padding:0;list-style:none;font-size:12px}
+.run-progress li{padding:4px 10px;border:1px solid var(--line);border-radius:999px;color:var(--muted);background:var(--panel);transition:color .2s,border-color .2s}
+.run-progress li.done{color:var(--ok);border-color:color-mix(in srgb,var(--ok) 45%,var(--line));background:var(--ok-soft)}
+.run-progress li.active{color:var(--ink);border-color:var(--accent);box-shadow:0 0 12px color-mix(in srgb,var(--accent) 22%,transparent)}
+.run-progress .sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+@media(prefers-reduced-motion:reduce){.run-progress li{transition:none}}

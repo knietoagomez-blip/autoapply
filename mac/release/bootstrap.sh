@@ -358,7 +358,6 @@ else
 fi
 promote "$RUNNING"
 [[ -n "$MESSAGE" ]] || MESSAGE="Running version ${RUNNING:0:12}."
-write_status "$RUNNING"
 
 # Keep only current and previous, and the envs they use.
 keep_envs=" "
@@ -378,6 +377,7 @@ for folder in "$SUPPORT"/versions/* "$SUPPORT"/envs/*; do
 done
 rm -rf "$TMP"
 TMP=""
+write_status "$RUNNING"  # ready means the version and env cleanup is finished
 
 "$OPEN" "$BASE/" || true
 "$CAFFEINATE" -i -w "$WEB" >/dev/null 2>&1 &  # no sleep while HandsOff is open; ends with web.py

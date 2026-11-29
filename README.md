@@ -6,7 +6,7 @@ Finds Summer 2027 paid front-office and middle-office finance internships (IB, S
 
 Full user guide: [START_HERE.md](START_HERE.md). Notes for Claude Code: [CLAUDE.md](CLAUDE.md).
 
-**Mac only for now.** `apply.py` checks for keypresses with `select.select` on stdin, which crashes on Windows. On Windows, use WSL or a Mac until that is fixed.
+The source checkout runs on Mac and Windows. On Windows, use `start.bat` to open HandsOff; there is no native Windows app.
 
 ## Mac beta app (no Terminal setup)
 
@@ -15,6 +15,8 @@ Download **HandsOff-macos-universal.dmg** for Apple silicon or Intel Macs from [
 This is an unsigned beta. macOS may block its first launch. If it does, open **System Settings → Privacy & Security**, scroll to **Security**, click **Open Anyway** next to HandsOff, then confirm. If that button is not shown, open Applications, Control-click HandsOff, choose **Open**, then confirm. If you later replace the app with a newer download, macOS may ask again. Source-code updates install on launch without replacing the app. No Developer ID account is needed for this beta.
 
 HandsOff stores profiles, resumes, trackers, credentials and browser sign-ins in `~/Library/Application Support/HandsOff/data`, outside the replaceable app code. The native launcher and beta release process are described in [docs/mac-beta-distribution.md](docs/mac-beta-distribution.md).
+
+The Mac beta app and a source checkout such as `~/Desktop/autoapply` keep separate profiles and trackers. To copy an older source checkout into the beta app, open the app and use the **Import old HandsOff data** card on Welcome or Overview. It copies the selected profiles and leaves the old folder untouched. You can also scan another folder from that card.
 
 ## Had HandsOff before it updated itself? Update once by hand
 HandsOff now gets the newest version by itself every time it opens. Copies set up before that (before November 27, 2026) don't have this yet, so they need one last update by hand. It takes about two minutes and doesn't touch your profile, tracker, passwords or resume.
@@ -59,7 +61,7 @@ Then, following the checklist:
 ### Optional email connections
 In Settings, connect Gmail or Microsoft Outlook to find likely interview, deadline, follow-up, and materials-request emails. Email access is read-only; HandsOff never sends, deletes, or marks messages as read. Scans are limited to the last 90 days and at most 100 messages per connected inbox. Suggestions remain local until you accept them. OAuth tokens are stored in the operating system credential store; extracted excerpts and suggestions are profile-local.
 
-Gmail uses the shared HandsOff Desktop OAuth client with PKCE, so you only need to click **Connect** and approve read-only access to your own account. No per-person OAuth setup is needed; the Mac beta includes the shared Desktop client credential, which cannot access an inbox by itself. Each person still approves read-only access to their own account. The app is currently in Google's Testing mode and only accounts added as test users can connect; refresh tokens in Testing expire after seven days. Production use requires Google's OAuth verification for the restricted Gmail scope. For Outlook, create a Microsoft public app registration with delegated `Mail.Read`, set the localhost callback `http://127.0.0.1:8765/oauth/email/callback`, then enter its public client ID under Settings > Email connections > Setup. Replace `8765` if HandsOff runs on another port.
+Gmail uses the shared HandsOff Desktop OAuth client with PKCE, so you only need to click **Connect** and approve read-only access to your own account. No per-person OAuth setup is needed; the Mac beta includes the shared Desktop client credential, which cannot access an inbox by itself. Each person still approves read-only access to their own account. The app is currently in Google's Testing mode and only accounts added as test users can connect; refresh tokens in Testing expire after seven days. HandsOff warns when about two days remain and offers **Reconnect** after expiry. A connection made before HandsOff recorded its age may show no warning until it is reconnected. Production use requires Google's OAuth verification for the restricted Gmail scope. For Outlook, create a Microsoft public app registration with delegated `Mail.Read`, set the localhost callback `http://127.0.0.1:8765/oauth/email/callback`, then enter its public client ID under Settings > Email connections > Setup. Replace `8765` if HandsOff runs on another port.
 
 Already had the old single-person layout (profile.yaml, tracker.csv etc. in the root)? Run `python new_profile.py kenny --from-root` once to move them into `profiles/kenny/`.
 
@@ -84,7 +86,7 @@ python apply.py --yes "JOB_URL"            # one posting (LinkedIn or company li
 ```
 LinkedIn postings: `apply.py` clicks Apply and follows it to the firm's own site. Workday sites go through the Workday flow; Phenom, Oracle, iCIMS and other sites go through the generic form filler. Easy Apply jobs are marked `manual` for doing by hand.
 
-Optional: list specific firms in `firms.yaml` to check their career sites directly each run (Workday, Greenhouse, Lever, or any careers page via Firecrawl). A person's folder can have its own `firms.yaml`.
+Optional: list specific firms in `firms.yaml` to check their career sites directly each run (Workday, Greenhouse, Lever, or any careers page via Firecrawl). A person's folder can have its own `firms.yaml`. In the Mac beta, shared search settings are copied to the data folder on first use and survive app source updates. A profile's own `firms.yaml` takes precedence.
 
 Role filter lives in `classify.py`: front office (IB, S&T, research, PE, VC, HF, credit, AM, corp dev, corporate banking) and middle office (risk, treasury, product control, valuation, FP&A, compliance, strategy). Ops, tech, audit, accounting, Associate/MBA, full-time and unpaid postings get dropped.
 
@@ -106,17 +108,18 @@ Shortcuts (press `?` in the app for the full list): `Ctrl/Cmd+K` opens the comma
 | manual | LinkedIn Easy Apply. Do it by hand |
 | retry_later | Site blocked it for now (e.g. too many code attempts). Run `--retry` later |
 | review | Held back for a person to approve first (only with `require_approval` on) |
-| ineligible | Doesn't fit her eligibility settings (only with those on) |
+| ineligible | Doesn't fit the profile's eligibility settings (only with those on) |
 | skipped / error | Skipped, or something broke. The notes column says why ("stuck after 15 steps" is an error) |
 
 Set a row back to `new` to retry it. The web app's status menu offers new, reviewed, submitted, submitted?, check, manual, skipped, error and retry_later.
 
 ## Optional extras (all off until you turn them on)
 - **Cost preview:** `python find_jobs.py --estimate` shows the searches and the most they can cost, and calls nothing. After a search, a summary shows what each query found.
+- **Apify controls:** `search.apify_build` can pin the LinkedIn scraper build. `search.apify_max_usd_per_run` and `search.apify_max_usd_per_month` are optional spending limits, both unset by default. The monthly limit uses a UTC calendar month and records spend in the data folder's `apify_spend.json`; `--estimate` shows which queries a cap would skip. If more than half of a LinkedIn search's results lack a title, company, link or posting date, HandsOff skips that search. See the [firms.yaml guide](START_HERE.md#firmsyaml-what-to-search-for) for the settings and estimate details.
 - **Import your own sheet:** Applications > Import my sheet (or `python import_tracker.py SHEET.csv --profile NAME`, add `--apply` to save) adds jobs you already applied to from a .csv or .xlsx. Rejected and ghosted rows are left out, Interviewing rows get the flag, and jobs already in the tracker are updated instead of added twice.
 - **Tracker cleanup:** `python tracker_review.py [--profile NAME] [--confirmed applied.csv]` lists applications already sent, duplicates and never-approved jobs. It's a dry run; `--apply` backs up the tracker and makes the sure changes only.
 - **Checked job boards:** `firms.watchlist.yaml` has 27 employer boards to copy into a person's `firms.yaml`. `ATS_MAP.md` says which job system every other employer uses.
-- **Approval and her own answers first:** `require_approval` and `profile_answers_first` in `profile.yaml` (commented in `profile.example.yaml`). Eligibility, duplicate checks and the broader role filter are also settings; they're documented in the handoff notes, not yet in this guide. Full-time jobs always stay manual.
+- **Approval and profile answers first:** `require_approval` and `profile_answers_first` in `profile.yaml` (commented in `profile.example.yaml`). Eligibility, duplicate checks and the broader role filter are also settings; they're documented in the handoff notes, not yet in this guide. Full-time jobs always stay manual.
 
 ## Auto verification codes (optional)
 When a site emails a code, the script can read it from the inbox and type it in. Read-only: it never sends, deletes or marks mail as read, and only looks at emails from the last few minutes.

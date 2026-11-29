@@ -1,17 +1,25 @@
 # HandsOff: Master Guide
 
-Everything lives in this folder: `Desktop/autoapply` (the app used to be called AutoApply; the folder keeps its old name).
+This guide covers the source checkout in `Desktop/autoapply` (the app used to be called AutoApply; the folder keeps its old name). The Mac beta app is a separate install with its own data folder.
 
 ---
 
-## 1. Open Terminal in the right place (every time)
+## Mac beta app (no Terminal setup)
+
+Download **HandsOff-macos-universal.dmg** for Apple silicon or Intel Macs from [GitHub Releases](https://github.com/knietoagomez-blip/handsoff-releases/releases/tag/beta). Open the disk image, drag HandsOff to Applications, then open it. On first launch, the app prepares Python, the required packages and Chromium, then opens the dashboard. This setup needs an internet connection and can take several minutes.
+
+This is an unsigned beta. If macOS blocks it, open **System Settings > Privacy & Security**, scroll to **Security**, choose **Open Anyway** next to HandsOff, then confirm. If that option is not shown, open Applications, Control-click HandsOff, choose **Open**, then confirm.
+
+The beta app stores profiles, trackers, resumes, credentials and browser sign-ins in `~/Library/Application Support/HandsOff/data`. A source checkout and the beta app do not share profiles or trackers. To copy data from an older source checkout, open the beta app and use the **Import old HandsOff data** card on Welcome or Overview. It can find `~/Desktop/autoapply` or `~/autoapply`, or scan another folder. The import copies selected profiles and leaves the old folder untouched.
+
+## 1. Open the source checkout in the right place
 
 ```
 cd ~/Desktop/autoapply
 source venv/bin/activate
 ```
 
-You know it worked when the prompt starts with `(venv)`.
+You know it worked when the prompt starts with `(venv)`. These Terminal commands are for Mac. On Windows, use Command Prompt in the source checkout and start HandsOff with `start.bat`; there is no native Windows app.
 
 ---
 
@@ -20,12 +28,12 @@ You know it worked when the prompt starts with `(venv)`.
 **Easiest: the web app.** Run `python web.py`. It opens HandsOff in your browser (http://127.0.0.1:8765) with a person switcher, the job list, a live view of each run, and the profile editor. When a run needs you (CAPTCHA, email code, review page) the page shows a "Needs you" card: do the step in Chrome, then press its button instead of Enter. Keep the Terminal window open while you use it. Everything below still works from Terminal too.
 No Terminal needed: double-click `start.command` (Mac; the first time, right-click > Open) or `start.bat` (Windows). It activates the venv and starts the web app, and says what to install if the venv is missing. If a run drops its live log (Wi-Fi, laptop sleep), the page reconnects by itself and picks up where it stopped. Long job lists show 150 rows at a time, with a "Show more" button.
 
-**App icon on a Mac (Launchpad / Dock).** Once, double-click `install_mac_app.command` in this folder (the first time, right-click > Open > Open), or in Terminal run `bash install_mac_app.command`. It makes `HandsOff.app` in your Applications folder (`~/Applications`) with its own icon. From then on, open HandsOff from Launchpad, Spotlight or Applications. To keep it in the Dock: open it, then right-click its Dock icon > Options > Keep in Dock.
+**Source checkout app icon on a Mac (Launchpad / Dock).** This optional launcher is for the source checkout, separate from the Mac beta app above. Once, double-click `install_mac_app.command` in this folder (the first time, right-click > Open > Open), or in Terminal run `bash install_mac_app.command`. It makes `HandsOff.app` in your Applications folder (`~/Applications`) with its own icon. From then on, open HandsOff from Launchpad, Spotlight or Applications. To keep it in the Dock: open it, then right-click its Dock icon > Options > Keep in Dock.
 - Clicking it opens a Terminal window running the web app and opens the page. Close that window (or Ctrl+C) to stop HandsOff. If it's already running, the icon just opens the page again.
 - If macOS says it "can't be opened": right-click `HandsOff.app` > Open > Open, once. Still blocked: System Settings > Privacy & Security > Open Anyway.
 - It remembers where this folder is. If you move the folder, run `install_mac_app.command` again. To remove the app, drag it to the Trash.
 - Had the old `AutoApply.app`? Running `install_mac_app.command` again removes it and puts `HandsOff.app` in its place. If the old icon was in your Dock, drag it out and keep HandsOff instead.
-- This is a stopgap until the full desktop app (roadmap T28). Windows users keep using `start.bat` for now.
+- Windows users run the source checkout with `start.bat`; there is no native Windows app.
 
 **Cleaning up a tracker.** `python tracker_review.py --profile NAME` lists what it would fix: duplicate rows, rows that match applications you already sent, and (with `require_approval: true`) jobs that were never approved. It changes nothing. Pass `--confirmed applied.csv` (columns: firm, title, date, outcome, optional location/url/req_id) to match against applications you already sent. Add `--apply` to back up `tracker.csv` and apply only the sure changes; the possible ones stay a list in `tracker_review.csv` for you to decide.
 
@@ -63,7 +71,7 @@ New person checklist (`new_profile.py` prints it too):
 
 The root `secrets.env` only holds shared keys (APIFY_TOKEN, FIRECRAWL_API_KEY). Email and Workday passwords are only read from the person's own folder, never from the root file or the shell, so one person's logins never end up in another person's run.
 
-**Privacy:** whoever owns this Mac can read every profile folder, including their Gmail app passwords and LinkedIn logins. Only keep people here who are OK with that; anyone else should clone the repo on their own computer. An app password can read their whole inbox, so they can revoke it any time at myaccount.google.com/apppasswords. `run.log` and `debug_fields.json` hold their answers (address, GPA, EEO answers): ask before sending them to anyone, Claude included. A person's folder can also have its own `firms.yaml` to change their searches.
+**Privacy:** whoever owns this Mac can read every profile folder, including profile email app passwords and LinkedIn logins. Only keep profiles here for people who are OK with that; otherwise, they should clone the repo on their own computer. An app password can read the whole inbox, so its owner can revoke it any time at myaccount.google.com/apppasswords. `run.log` and `debug_fields.json` hold profile answers (address, GPA, EEO answers): ask before sending them to anyone, Claude included. Each profile can also have its own `firms.yaml` to change its searches.
 
 ### While it runs
 - It stops at every **review page**. Check the page and decide whether to click Submit yourself, then press **Enter** in Terminal to move on.
@@ -76,7 +84,7 @@ The root `secrets.env` only holds shared keys (APIFY_TOKEN, FIRECRAWL_API_KEY). 
 
 ## 3. Files you fill in
 
-### profile.yaml: who she is and how to answer
+### profile.yaml: applicant details and answers
 To start, copy the template, then fill it in:
 ```
 cp profile.example.yaml profile.yaml
@@ -85,34 +93,34 @@ open -e profile.yaml
 
 | Field | What to put |
 |---|---|
-| first_name, last_name, email, phone | Her info. The email is the one every new account gets made with |
-| address1, city, county, state, postal_code, country | Her home address |
+| first_name, last_name, email, phone | The applicant's information. The email is used for new accounts |
+| address1, city, county, state, postal_code, country | The applicant's home address |
 | school, major, degree | e.g. "Rutgers New Brunswick", "Finance", "Bachelor". Include the campus: dropdowns list Rutgers Camden, Newark and New Brunswick separately, and plain "Rutgers" is left for you to pick |
 | school_fallback | Optional. Used only in school dropdowns when `school` isn't listed, e.g. "Rutgers" takes the first Rutgers option |
-| grad_year, grad_month | When she graduates, e.g. 2028 and "May" |
+| grad_year, grad_month | Graduation date, e.g. 2028 and "May" |
 | gpa, major_gpa | e.g. "3.6". Leave major_gpa blank to reuse gpa |
 | relocate | "Yes" or "No" |
-| resume_path | Her resume's file name. Put the PDF in this folder |
-| transcript_path | Her transcript's file name, same folder. Blank if none |
+| resume_path | The applicant's resume file name. Put the PDF in this folder |
+| transcript_path | The applicant's transcript file name, same folder. Blank if none |
 | cover_letter_path | Optional, same folder |
-| resume_alt_paths, transcript_alt_paths, cover_letter_alt_paths | Optional lists of other versions, e.g. ["resume.docx", "resume_small.pdf"]. When an upload box says "PDF only" or "1MB max" and the main file doesn't fit, the first one that fits is used. If none fits, the run pauses so she uploads one herself |
-| accept_terms | true = ticks "I agree / I certify" boxes. She's the one certifying |
-| linkedin_share_profile | true = shares her LinkedIn profile when applying, false = doesn't |
-| linkedin_url | Her LinkedIn profile link, for "LinkedIn profile" boxes |
+| resume_alt_paths, transcript_alt_paths, cover_letter_alt_paths | Optional lists of other versions, e.g. ["resume.docx", "resume_small.pdf"]. When an upload box says "PDF only" or "1MB max" and the main file doesn't fit, the first one that fits is used. If none fits, the run pauses for a manual upload |
+| accept_terms | true = ticks "I agree / I certify" boxes. The applicant is the one certifying |
+| linkedin_share_profile | true = shares the applicant's LinkedIn profile when applying, false = doesn't |
+| linkedin_url | The applicant's LinkedIn profile link, for "LinkedIn profile" boxes |
 | phone_country | Country for phone code dropdowns. Default "United States" |
 | work_history (optional) | For "list your past employers" boxes. Blank = "Please see attached resume." |
 | middle_name, pronouns, minor | Optional. Blank = those boxes are left alone |
 | class_year | Optional. Year in school for "class standing" dropdowns, e.g. "Junior" |
 | honors, coursework, skills | Optional. Typed into boxes with those labels, e.g. "Excel, Python, Bloomberg". A box that takes several values (a multi-select list, or a "type and press Enter" tag box) gets one entry per item; `languages` and `locations_ranked` work the same way |
-| sat_score, act_score | Optional. Only fill these if she wants scores shared |
+| sat_score, act_score | Optional. Only fill these if the applicant wants scores shared |
 | locations_ranked | Optional list, best first, e.g. ["New York, NY", "Jersey City, NJ"]. Text boxes get all of them, dropdowns the first |
 | available_from | Optional. Internship start date for "available start date" boxes, e.g. "06/01/2027" |
 | citizenship_status | Optional. For "citizenship status" dropdowns, e.g. "U.S. Citizen". Sponsorship questions still use `answers:` |
 
-**answers:** dropdown, radio and button questions. Each one is a `match` (words to look for in the question) and an `answer` (words in the option to pick). The first match wins, so order matters (keep sponsorship above authorized). She should check:
+**answers:** dropdown, radio and button questions. Each one is a `match` (words to look for in the question) and an `answer` (words in the option to pick). The first match wins, so order matters (keep sponsorship above authorized). The applicant should check:
 - Sponsorship: No. Authorized to work: Yes
 - Background and conduct questions: No
-- Gender, race, Hispanic, veteran: "not wish" (decline to answer). Change these if she wants to answer.
+- Gender, race, Hispanic, veteran: "not wish" (decline to answer). Change these if the applicant wants to answer.
 
 **text_answers:** same idea, but for typed boxes like salary expectations.
 
@@ -131,12 +139,16 @@ Open it with `open -e secrets.env`.
 
 | Key | What it is | Needed? |
 |---|---|---|
-| EMAIL_APP_PASSWORD | Gmail app password for her email (Google Account > Security > 2-Step Verification > App passwords). 16 letters | Yes, for auto codes |
+| EMAIL_APP_PASSWORD | Gmail app password for the profile's email (Google Account > Security > 2-Step Verification > App passwords). 16 letters | Yes, for auto codes |
 | WORKDAY_PASSWORD | One password the script uses for every Workday account it creates | Yes, for Workday sites |
 | APIFY_TOKEN | From apify.com > Settings > Integrations. Powers the LinkedIn search | Yes, for find_jobs |
 | FIRECRAWL_API_KEY | Only if you add careers_page firms in firms.yaml | Optional |
 
 Never share this file.
+
+### Optional Gmail and Outlook connections
+
+In the web app, open Settings > Email connections to connect an inbox for read-only job email suggestions. Gmail accounts must be added as test users while the shared OAuth app remains in Google's Testing mode. Google Testing refresh tokens expire after seven days. HandsOff warns when about two days remain, then shows **Reconnect** after expiry. If a Gmail connection is older than the age tracking, its expiry can be unknown; reconnect it if a scan cannot refresh access. Outlook connections do not have this seven-day warning.
 
 ### firms.yaml: what to search for
 - **search_queries:** the LinkedIn searches. Add or remove lines like `"2027 summer analyst restructuring"`.
@@ -145,14 +157,14 @@ Never share this file.
 - **apify_build (optional):** pin the LinkedIn scraper to an Apify build ID. Omit it to use the actor's default build.
 - **apify_max_usd_per_run (optional):** skip LinkedIn searches if their maximum estimated cost would pass this dollar limit.
 - **apify_max_usd_per_month (optional):** cap LinkedIn search cost for the current UTC month. HandsOff records estimated reservations and actual result costs in `DATA_ROOT/apify_spend.json`; a failed search keeps its reservation because its cost is unknown. `--estimate` shows searches skipped by either cap.
-- **apify_price_per_1000 (optional):** cost per 1,000 results for the estimate and both caps. Set it to the price for your Apify plan.
+- **apify_price_per_1000 (optional):** cost per 1,000 results for the estimate and both caps. The default is $0.40. Set it to the price for your Apify plan.
 - **LinkedIn result shape check:** if more than half of a search's results are missing a title, company, link or posting date, HandsOff skips that search instead of adding malformed rows.
 - **firms (optional):** add a firm's careers link to check it directly every run.
   `firms.watchlist.yaml` has 27 checked boards (Blackstone, KKR, Houlihan Lokey, Apollo...) ready to copy in. `ATS_MAP.md` says which firms can't be read directly and come in through LinkedIn instead.
 
 #### Adding firms from the watchlist (step by step)
 `firms.watchlist.yaml` has 27 checked boards (Blackstone, KKR, Houlihan Lokey, Apollo...). Nothing in it runs until you copy it into a person's own file.
-1. Give the person their own search file if they don't have one: `cp firms.yaml profiles/NAME/firms.yaml`. With no `profiles/NAME/firms.yaml`, the shared root `firms.yaml` is used.
+1. Give the profile its own search file if needed: `cp firms.yaml profiles/NAME/firms.yaml`. A per-profile file takes precedence. In a source checkout, the shared root `firms.yaml` is used when no profile file exists. In the Mac beta, HandsOff copies the shared `firms.yaml` into its data folder on first use and keeps that copy across app source updates; it does not replace an existing copy.
 2. Open `firms.watchlist.yaml` and copy the firms you want (the `- name:` line plus the lines under it) into the `firms:` list of `profiles/NAME/firms.yaml`. Keep the two-space indent.
 3. Firms marked `# big` (CIBC, KeyBank, Howden...) list every job they have worldwide. Keep their `queries:` line, or add one like `queries: ["2027 summer", "intern"]`. Without it they hit `workday_max_results` and print a NOTE.
 4. Check the plan without spending anything: `python find_jobs.py --profile NAME --estimate`.
@@ -178,8 +190,8 @@ Open it with `open tracker.csv`. Every job is one row, and the **status** column
 | Status | Meaning |
 |---|---|
 | new | Not tried yet. `apply.py` picks these up |
-| reviewed | Got to the review page. She decides whether to submit |
-| submitted? | Workday: the review page was gone after the pause, so she probably clicked Submit. Check the firm's site |
+| reviewed | Got to the review page. The applicant decides whether to submit |
+| submitted? | Workday: the review page was gone after the pause, so the applicant may have clicked Submit. Check the firm's site |
 | submitted | Submitted: with --auto-submit, or by you during a pause (the notes column says so) |
 | check | Workday: clicked Submit but saw no confirmation (only with --auto-submit). Check the firm's site |
 | manual | LinkedIn Easy Apply. Do it by hand |
@@ -254,8 +266,8 @@ These are all in the web app (`python web.py`). Everything here is optional, run
 
 ---
 
-## 5. Handing it to her (one-time cleanup)
-Easiest: `python new_profile.py kenny --from-root` (keeps Kenny's test setup in its own folder), then `python new_profile.py NAME` for her and follow the checklist in section 2. Her folder starts with no logins, no Workday accounts and an empty tracker, so run `python find_jobs.py --profile NAME` for a fresh list.
+## 5. Setting up another profile (one-time cleanup)
+For an existing source checkout, run `python new_profile.py kenny --from-root` to keep Kenny's test setup in its own folder, then `python new_profile.py NAME` and follow the checklist in section 2. The new profile starts with no logins, no Workday accounts and an empty tracker, so run `python find_jobs.py --profile NAME` for a fresh list.
 
 ## If it stops on something new
 Look at `debug_fields.json`. It's a snapshot of the page where it stopped, so send that file along with a screenshot when asking for a fix.

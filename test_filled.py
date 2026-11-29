@@ -315,7 +315,10 @@ class Panel(Base):
         page = self.open("review")
         page.evaluate("document.documentElement.dataset.theme='dark'")
         page.locator("details.filled").wait_for()
-        self.assertNotEqual(page.locator(".filled-chip.low").first.evaluate("e=>getComputedStyle(e).color"), "")
+        # The card re-renders when its data arrives; a chip found before that is detached and its
+        # computed color reads "". Ask for a fresh, attached chip each time instead.
+        page.wait_for_function("(()=>{const e=document.querySelector('.filled-chip.low');"
+                               "return !!e && e.isConnected && getComputedStyle(e).color!==''})()")
 
 
 if __name__ == "__main__":

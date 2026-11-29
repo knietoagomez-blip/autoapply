@@ -422,6 +422,17 @@ dialog.note::backdrop{-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px
 <dialog class="note" id="noteDlg" aria-labelledby="noteTitle"><h2 id="noteTitle">Your note</h2><div class="s" id="noteFor"></div>
   <textarea id="noteText" maxlength="4000" aria-label="Note" placeholder="Recruiter name, referral, interview dates, what to say..."></textarea>
   <div class="row"><button class="btn" id="noteCancel">Cancel</button><button class="btn primary" id="noteSave">Save note</button></div></dialog>
+<dialog class="note" id="secretDlg" aria-labelledby="secretTitle">
+  <h2 id="secretTitle">Set secret</h2>
+  <form id="secretForm">
+    <label class="s" for="secretValue">Value</label>
+    <div class="row" style="margin:10px 0 16px;gap:8px">
+      <input class="field" id="secretValue" type="password" autocomplete="off" required style="flex:1;min-width:0">
+      <button class="btn small" id="secretShow" type="button" aria-pressed="false">Show</button>
+    </div>
+    <div class="row"><button class="btn" id="secretCancel" type="button">Cancel</button><button class="btn" id="secretRemove" type="button">Remove</button><button class="btn primary" id="secretSave" type="submit">Save</button></div>
+  </form>
+</dialog>
 
 <script>
 const TOKEN="__TOKEN__";
@@ -966,9 +977,21 @@ function bindProfile(){
     try{S.profile=await api("/api/profile/basics",values);status.textContent="Saved on this Mac."}
     catch(err){status.textContent=err.message;status.classList.add("err")}
     finally{button.disabled=false}};
-  document.querySelectorAll("[data-secret]").forEach(b=>b.onclick=async()=>{const key=b.dataset.secret;
-    const value=prompt(`Enter ${key}. Leave blank to remove it. HandsOff stores this value locally on this Mac.`,"");if(value===null)return;
-    try{const result=await api("/api/secrets",{key,value});S.profile.secrets[key]=result[key];render();toast(result[key]?`${key} saved`:`${key} removed`)}catch(e){toast(e.message,true)}});
+  const secretDlg=$("#secretDlg"),secretForm=$("#secretForm"),secretValue=$("#secretValue"),secretShow=$("#secretShow"),secretRemove=$("#secretRemove");
+  let secretKey="";
+  const closeSecret=()=>{secretValue.value="";secretValue.type="password";secretShow.textContent="Show";secretShow.setAttribute("aria-pressed","false");secretDlg.close()};
+  const saveSecret=async value=>{const key=secretKey,save=$("#secretSave");save.disabled=true;secretRemove.disabled=true;
+    try{const result=await api("/api/secrets",{key,value});S.profile.secrets[key]=result[key];closeSecret();render();toast(result[key]?`${key} saved`:`${key} removed`);
+      [...document.querySelectorAll("[data-secret]")].find(b=>b.dataset.secret===key)?.focus()}
+    catch(e){toast(e.message,true)}finally{save.disabled=false;secretRemove.disabled=false}};
+  document.querySelectorAll("[data-secret]").forEach(b=>b.onclick=()=>{secretKey=b.dataset.secret;$("#secretTitle").textContent=secretKey;
+    secretValue.value="";secretValue.type="password";secretShow.textContent="Show";secretShow.setAttribute("aria-pressed","false");
+    secretRemove.disabled=!S.profile.secrets[secretKey];secretDlg.showModal();secretValue.focus()});
+  secretForm.onsubmit=e=>{e.preventDefault();saveSecret(secretValue.value)};
+  secretRemove.onclick=()=>saveSecret("");
+  $("#secretCancel").onclick=closeSecret;
+  secretShow.onclick=()=>{const show=secretValue.type==="password";secretValue.type=show?"text":"password";secretShow.textContent=show?"Hide":"Show";secretShow.setAttribute("aria-pressed",String(show));secretValue.focus()};
+  secretDlg.oncancel=()=>{secretValue.value="";secretValue.type="password"};
   document.querySelectorAll("[data-upload]").forEach(input=>input.onchange=async()=>{const f=input.files?.[0];if(!f)return;
     const status=$("#uploadStatus");if(f.size>20*1024*1024){status.textContent="Choose a PDF smaller than 20 MB.";input.value="";return}
     status.textContent=`Saving ${f.name}…`;

@@ -38,6 +38,20 @@ Every program the launcher calls can be swapped with a `HANDSOFF_TEST_*` variabl
 
 The Gmail Desktop OAuth client credential is bundled inside the Mac app because Google's token endpoint may require it. Google classifies Desktop clients as public: this credential can be extracted from the app and does not grant Gmail access on its own. Every person must still approve read-only access, and their OAuth tokens remain in their own Mac credential store. The source archive does not contain the credential. bootstrap.sh exports it to web.py as `HANDSOFF_GOOGLE_CLIENT_SECRET`.
 
+## Launcher window (R4)
+
+The window shows five steps (Download, Python, Packages, Browser, Start) with the raw log behind "Details". bootstrap.sh prints one machine line per event, with no timestamp, so the app can match `^@@`. The app never shows these lines in the log text, and ignores unknown keywords.
+
+```
+@@step <id> <state> [eta]   id: download python packages browser start (in this order)
+                            state: start | done | skip | fail | a percent 0..100
+                            eta: optional seconds left, like 90s (only when a real estimate exists)
+@@ready <version12>         web.py answered: the window offers "Open dashboard" and the version
+@@failed <reason>           bootstrap is about to exit non-zero: the window opens Details
+```
+
+Every successful path ends each of the five ids in done or skip and then prints `@@ready`. Cached versions, offline "keeping installed version", Use previous version and "already running" print skip for what they don't do. After a failed start the rollback prints a second sequence that begins with `@@step download skip`, and a restart after "Restart to update" begins a fresh one at `download`; the app resets its list when it sees `download start` or `download skip` after a fail or a ready. A failure path stops at the failing step (`fail`) and prints `@@failed`. Versions started by start.command or git do not print these lines.
+
 ## Merge-to-beta flow
 
 `.github/workflows/mac-beta.yml` runs when `main` changes. One job, `test-build-publish`, runs the whole test suite first and then builds and publishes as later steps of the same job, so a failing test stops the beta from publishing. It is one job on purpose: the Mac runner takes one job at a time, and a separate build job would go back into the queue after the tests, where a PR test run could take the runner first. It uses a self-hosted Apple silicon Mac runner to build one universal app, package only runtime files from that exact commit, and publish assets to a rolling prerelease tagged `beta` in the separate public `handsoff-releases` repository. GitHub does not charge Actions minutes for self-hosted runner jobs; you provide the Mac and keep it online for merges to publish. The private source repository is not made public. The launcher downloads the latest source archive on each open, verifies the checksum, and installs it without replacing the app or touching profile data. Thus a merge to `main` becomes a source update on the next app launch.

@@ -1,6 +1,7 @@
 """Preview or start a new recruiting season for one profile."""
 import argparse
 import csv
+import io
 import os
 import re
 import shutil
@@ -111,6 +112,12 @@ def _tracker_header(path):
     return list(csvstore.COLS)
 
 
+def _empty_tracker_bytes(path):
+    out = io.StringIO(newline="")
+    csv.writer(out).writerow(_tracker_header(path))
+    return out.getvalue().encode("utf-8")
+
+
 def preview(profile_dir, firms_path, year, shared=False):
     try:
         year = int(year)
@@ -179,7 +186,7 @@ def apply_season(profile_dir, firms_path, year, shared=False, confirm_shared=Fal
     original_tracker = tracker.read_bytes() if tracker.exists() else None
     original_firms = firms_path.read_bytes()
     try:
-        _atomic_write(tracker, (",".join(_tracker_header(tracker)) + "\n").encode("utf-8"))
+        _atomic_write(tracker, _empty_tracker_bytes(tracker))
         _atomic_write(firms_path, plan.pop("_firms_text").encode("utf-8"))
     except Exception:
         if original_tracker is None:

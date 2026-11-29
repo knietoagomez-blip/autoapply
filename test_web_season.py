@@ -1,6 +1,5 @@
 """R9: Settings preview, confirmation, and in-run protection."""
 import csv
-from pathlib import Path
 
 from playwright.sync_api import sync_playwright
 

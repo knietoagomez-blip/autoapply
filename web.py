@@ -511,6 +511,15 @@ def active(name):
     return r if r and not r.done else None
 
 
+def queue_size(v):
+    """R20: the 'Fill first, review after' size from the page: 1 to 10, or 0 for off (absent, 0, None, False)."""
+    if v is None or v is False or v == 0:
+        return 0
+    if isinstance(v, bool) or not isinstance(v, int) or not 1 <= v <= 10:
+        raise ValueError("Queue size must be 1 to 10.")
+    return v
+
+
 def start(name, kind, body):
     folder(name)
     with LOCK:
@@ -527,6 +536,9 @@ def start(name, kind, body):
                 if body.get("retry"):
                     cmd.append("--retry")
                 cmd += ["--limit", str(max(1, min(int(body.get("limit") or 5), 100)))]
+                n = queue_size(body.get("queue"))
+                if n:
+                    cmd += ["--queue", str(n)]
         cmd = OVERRIDE_CMD(cmd) if OVERRIDE_CMD else cmd
         RUNS[name] = Run(name, kind, cmd)
         return RUNS[name]

@@ -1,0 +1,6 @@
+/* R20: fill first, review after */
+.queue-switch{display:inline-flex;flex-wrap:wrap;align-items:center;gap:8px;font-size:13px;color:var(--muted);cursor:pointer}
+.queue-switch .queue-hint{flex-basis:100%;font-size:12px;opacity:.85}
+.queue-list{padding:10px 14px;margin:10px 0;font-size:13px}
+.queue-item.reviewing{font-weight:600}
+.queue-item.done{opacity:.6}

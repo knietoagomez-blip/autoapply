@@ -279,7 +279,7 @@ class ApplyWiring(unittest.TestCase):
     def test_apply_calls_pacer_before_resolving(self):
         src = (HERE / "apply.py").read_text()
         self.assertIn("pacing.settings(profile)", src)
-        self.assertLess(src.index("pacer.before_linkedin(mode)"), src.index("manual_submit.start_job(ctx)"))
+        self.assertLess(src.index("pacer.before_linkedin(mode)"), src.index("manual_submit.start_job(ctx, ignore="))
         self.assertLess(src.index("pacer.before_linkedin(mode)"), src.index("work, url = resolve_linkedin(ctx, page, url"))
 
     def test_apply_stops_the_batch_on_a_refusal_after_the_skip_checks(self):

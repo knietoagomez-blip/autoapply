@@ -78,6 +78,8 @@ class Paint(Base):
         generic.clear_confidence(self.page)
         self.assertEqual(self.count(), 0)
         self.assertEqual(self.page.locator('div[data-aa-conf="legend"]').count(), 0)
+        self.assertEqual(self.page.locator("style").evaluate_all(
+            "s => s.filter(e => e.textContent.includes('data-aa-conf')).length"), 0, "style tag removed too")
 
     def test_clear_markers_clears(self):
         generic.paint_confidence(self.page, ROWS)

@@ -1723,9 +1723,9 @@ def clear_confidence(page):
     """Remove every outline, the legend and the style tag, in every frame. Never raises."""
     for fr in _conf_frames(page):
         try:
+            fr.evaluate("() => document.querySelectorAll('style[data-aa-conf],div[data-aa-conf=\"legend\"]')"
+                        ".forEach(e => e.remove())")  # first, while they still carry the attribute
             fr.evaluate(CLEAR_JS, ["data-aa-conf"])
-            fr.evaluate("() => document.querySelectorAll('style[data-aa-conf]').forEach(e => e.remove()), "
-                        "document.querySelectorAll('div[data-aa-conf]').forEach(e => e.remove())")
         except Exception:
             pass
 

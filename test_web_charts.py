@@ -112,8 +112,11 @@ class Charts(Base):
         self.assertEqual(page.locator(".charts").count(), 0)
 
     def test_confetti_once_then_not_after_reload(self):
-        page = self.open(first_sent=TODAY.isoformat(), sent={"s1": (TODAY.isoformat(), False)})
-        page.locator("#confetti").wait_for()
+        # the canvas lives only 2.5 s, shorter than open() can take on a busy runner: note it when it is added
+        seen = ("window.__confetti=false;new MutationObserver(()=>{if(document.getElementById('confetti'))"
+                "window.__confetti=true}).observe(document,{childList:true,subtree:true})")
+        page = self.open(first_sent=TODAY.isoformat(), sent={"s1": (TODAY.isoformat(), False)}, init=seen)
+        page.wait_for_function("window.__confetti===true")
         self.assertEqual(page.locator(".celebrate-toast").inner_text(), "First application sent. That's a big one.")
         self.assertEqual(page.evaluate("localStorage.getItem('aa_celebrated_tester')"), "1")
         page.reload()

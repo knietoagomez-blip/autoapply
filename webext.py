@@ -44,6 +44,7 @@ ROUTES = {  # (method, path) -> "module.function"
     ("POST", "/api/season"): "new_season.handle_post",  # R9
 
     ("GET", "/api/live-thumb"): "live_thumb.handle_get",  # R24
+    ("GET", "/api/disk"): "disk.handle_get",  # R13
 }
 
 

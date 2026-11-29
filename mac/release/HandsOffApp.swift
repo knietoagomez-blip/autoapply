@@ -72,6 +72,7 @@ final class Bootstrap: ObservableObject {
     @Published var steps: [SetupStep] = initialSteps
     @Published var readyVersion: String?  // set by `@@ready`; "" when no version was given
     @Published var failedReason: String?
+    @Published var deferOffer: String?  // R13: full sha from `@@offer defer <sha>`; nil = no offer
     @Published var detailsOpen = false
     private var process: Process?
     private var buffer = ""
@@ -163,6 +164,17 @@ final class Bootstrap: ObservableObject {
         start()
     }
 
+    /// R13: "Start the current version now, update next time": bootstrap.sh starts the current
+    /// version once and installs the update on the next launch.
+    func deferUpdate() {
+        guard let sha = deferOffer, process != nil else { return }
+        let file = supportDir.appendingPathComponent("defer-update")
+        try? Data((sha + "\n").utf8).write(to: file)
+        deferOffer = nil
+        onExit.append { [weak self] in self?.start() }
+        process?.terminate()
+    }
+
     func refreshPrevious() {
         let file = supportDir.appendingPathComponent("previous")
         guard let text = try? String(contentsOf: file, encoding: .utf8) else { hasPrevious = false; return }
@@ -190,6 +202,7 @@ final class Bootstrap: ObservableObject {
         steps = initialSteps
         readyVersion = nil
         failedReason = nil
+        deferOffer = nil
     }
 
     /// `@@step <id> <state> [eta]`, `@@ready <version12>`, `@@failed <reason>`. Anything else is ignored.
@@ -218,9 +231,16 @@ final class Bootstrap: ObservableObject {
         case "@@ready":
             readyVersion = words.count >= 2 ? words[1] : ""
             failedReason = nil
+            deferOffer = nil
         case "@@failed":
             failedReason = words.dropFirst().joined(separator: " ")
+            deferOffer = nil
             detailsOpen = true
+        case "@@offer":
+            // R13: `@@offer defer <sha>`. Only a full 64 character hex sha is accepted.
+            guard words.count >= 3, words[1] == "defer", words[2].count == 64,
+                  words[2].allSatisfy({ $0.isHexDigit }) else { return }
+            deferOffer = words[2].lowercased()
         default:
             return
         }
@@ -333,6 +353,14 @@ struct ContentView: View {
                     if !version.isEmpty {
                         Text("Version \(version)").font(.caption).foregroundStyle(.secondary).textSelection(.enabled)
                     }
+                }
+            }
+            if let offer = bootstrap.deferOffer {
+                HStack(spacing: 8) {
+                    Button("Start the current version now, update next time") { bootstrap.deferUpdate() }
+                        .controlSize(.small)
+                    Text("Update \(offer.prefix(12)) needs a larger download.")
+                        .font(.caption).foregroundStyle(.secondary)
                 }
             }
             DisclosureGroup("Details", isExpanded: $bootstrap.detailsOpen) {

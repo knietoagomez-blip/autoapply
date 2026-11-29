@@ -368,3 +368,6 @@ In `essays:` and `text_answers:` you can write `{firm}`, `{desk}`, `{location}` 
 The text is filled first and cut to the box's length afterwards, so a long firm name can make HandsOff use the `short` version.
 To type a real brace, write `{{` or `}}`. This only applies to an answer that has a placeholder; any other answer is typed exactly as written.
 If the job has no value (say no desk) or the name is unknown (like `{salary}`), the box stays empty and the run pauses once and lists it. Dropdown and radio `answers:` never use placeholders. Workday applications do not fill them yet.
+
+## Disk use (R13)
+Settings > Disk use shows how much space HandsOff uses: your data folder and, in the Mac app, its app versions, Python environments, browsers and logs. It only shows sizes; nothing is deleted from the page. The Mac app removes old browser builds on its own once no kept version needs them. If an update needs a big download, the launcher window offers "Start the current version now, update next time".

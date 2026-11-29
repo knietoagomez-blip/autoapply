@@ -534,6 +534,11 @@ class WebRuleTesterTests(unittest.TestCase):
         # Profile keys added since BASE (Nov 29: greetings) come back empty for this profile.
         extra = {k: replies[1][-1].pop(k) for k in list(replies[1][-1]) if k not in replies[0][-1]}
         self.assertFalse(any(extra.values()), extra)
+        # The new per-person iCIMS key is visible as a set/unset flag, without changing answers.
+        old_secrets, new_secrets = replies[0][-1]["secrets"], replies[1][-1]["secrets"]
+        self.assertEqual({k: v for k, v in new_secrets.items() if k not in old_secrets},
+                         {"ICIMS_PASSWORD": False})
+        replies[1][-1]["secrets"] = {k: v for k, v in new_secrets.items() if k in old_secrets}
         self.assertEqual(replies[0], replies[1])
 
 

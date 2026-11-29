@@ -36,6 +36,9 @@ ROUTES = {  # (method, path) -> "module.function"
     ("GET", "/api/filled"): "filled.handle_get",  # What I filled sheet at the review pause
     ("GET", "/api/migrate"): "migrate.handle_get",  # Copy data from a source-checkout folder
     ("POST", "/api/migrate"): "migrate.handle_post",
+    ("GET", "/api/accounts"): "logins.handle_get",
+    ("POST", "/api/accounts"): "logins.handle_post",
+    ("POST", "/api/accounts/delete"): "logins.handle_delete",
 }
 
 

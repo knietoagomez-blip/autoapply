@@ -58,7 +58,7 @@ GATED_STATUSES = list(csvstore.GATED_STATUSES)  # only used when require_approva
 def offered(gated):
     """Statuses a row may be set to / counted under for this person."""
     return STATUSES + (GATED_STATUSES if gated else [])
-SECRET_KEYS = ["EMAIL_APP_PASSWORD", "EMAIL_ADDRESS", "EMAIL_IMAP_HOST", "WORKDAY_PASSWORD",
+SECRET_KEYS = ["EMAIL_APP_PASSWORD", "EMAIL_ADDRESS", "EMAIL_IMAP_HOST", "WORKDAY_PASSWORD", "ICIMS_PASSWORD",
                "APIFY_TOKEN", "FIRECRAWL_API_KEY"]
 TOKEN = secrets.token_urlsafe(24)  # the page gets it; other websites can't, so they can't drive the app
 COLS = csvstore.COLS  # tracker.py isn't imported here: its paths.py would pick one person for the whole server
@@ -92,7 +92,7 @@ def read_secret_names(name):
     """Which keys are set (never their values). Personal keys come only from the person's file."""
     have = {}
     files = [DATA_ROOT / "secrets.env"] if name == ROOT_NAME else [DATA_ROOT / "secrets.env", folder(name) / "secrets.env"]
-    personal = {"EMAIL_APP_PASSWORD", "EMAIL_ADDRESS", "EMAIL_IMAP_HOST", "WORKDAY_PASSWORD"}
+    personal = {"EMAIL_APP_PASSWORD", "EMAIL_ADDRESS", "EMAIL_IMAP_HOST", "WORKDAY_PASSWORD", "ICIMS_PASSWORD"}
     for i, f in enumerate(files):
         if not f.exists():
             continue
@@ -276,7 +276,7 @@ def save_secret(name, key, value):
     value = str(value or "")
     if "\n" in value or "\r" in value:
         raise ValueError("Enter one line of text.")
-    personal = {"EMAIL_APP_PASSWORD", "EMAIL_ADDRESS", "EMAIL_IMAP_HOST", "WORKDAY_PASSWORD"}
+    personal = {"EMAIL_APP_PASSWORD", "EMAIL_ADDRESS", "EMAIL_IMAP_HOST", "WORKDAY_PASSWORD", "ICIMS_PASSWORD"}
     target = (folder(name) / "secrets.env") if name != ROOT_NAME and key in personal else DATA_ROOT / "secrets.env"
     target.parent.mkdir(parents=True, exist_ok=True)
     old = target.read_text(encoding="utf-8").splitlines() if target.exists() else []

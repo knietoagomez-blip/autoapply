@@ -15,6 +15,7 @@ import experience
 import file_limits
 import greenhouse_upload
 import filled
+import icims_auth
 from workday import ask_human, answer_for, fill_radios, best_option, signature as step_heading
 from workday import SOURCE_QUESTION, best_sources, word_re
 import workday
@@ -1523,6 +1524,8 @@ def apply_generic(page, profile, auto_submit=False):
         if captcha_showing(page):
             ask_human("CAPTCHA on screen. Solve it in the browser (don't click anything else).")
             page.wait_for_timeout(2000)
+        if icims_auth.handle(page, profile, pause):
+            continue
         out = page_outcome(page)
         if out:
             print(f"  page says: {out}")

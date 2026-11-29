@@ -26,6 +26,42 @@ func pingHandsOff() async -> Ping? {
     return Ping(busy: (object["busy"] as? NSNumber)?.intValue ?? 0)
 }
 
+/// One row of the launcher window (R4). bootstrap.sh prints `@@step <id> <state> [eta]`.
+enum StepState: Equatable {
+    case pending
+    case running(Int?)  // percent, when bootstrap reports one
+    case done
+    case skipped
+    case failed
+}
+
+struct SetupStep: Identifiable {
+    let id: String
+    let title: String
+    var state: StepState = .pending
+    var eta: Int?  // seconds left, only when bootstrap gave a real estimate
+}
+
+let initialSteps: [SetupStep] = [
+    SetupStep(id: "download", title: "Download"),
+    SetupStep(id: "python", title: "Python"),
+    SetupStep(id: "packages", title: "Packages"),
+    SetupStep(id: "browser", title: "Browser"),
+    SetupStep(id: "start", title: "Start"),
+]
+
+/// "90s" -> 90. nil for anything else.
+func parseEta(_ text: String) -> Int? {
+    guard text.hasSuffix("s"), let n = Int(text.dropLast()), n >= 0 else { return nil }
+    return n
+}
+
+func etaText(_ seconds: Int) -> String {
+    if seconds < 60 { return "less than a minute left" }
+    let minutes = (seconds + 59) / 60
+    return "about \(minutes) min left"
+}
+
 @MainActor
 final class Bootstrap: ObservableObject {
     static let shared = Bootstrap()
@@ -33,6 +69,10 @@ final class Bootstrap: ObservableObject {
     @Published var lines: [String] = ["HandsOff is ready to start."]
     @Published var running = false
     @Published var hasPrevious = false
+    @Published var steps: [SetupStep] = initialSteps
+    @Published var readyVersion: String?  // set by `@@ready`; "" when no version was given
+    @Published var failedReason: String?
+    @Published var detailsOpen = false
     private var process: Process?
     private var buffer = ""
     private var onExit: [() -> Void] = []
@@ -71,6 +111,7 @@ final class Bootstrap: ObservableObject {
                 guard let self else { return }
                 self.running = false
                 self.process = nil
+                self.readyVersion = nil
                 self.refreshPrevious()
                 if status != 0 && reason == .exit {
                     self.append("\nHandsOff stopped with an error. You can try again.\n")
@@ -85,6 +126,7 @@ final class Bootstrap: ObservableObject {
             process = p
             running = true
             lines = []
+            resetSteps()
         } catch {
             lines = ["Couldn't start HandsOff: \(error.localizedDescription)"]
         }
@@ -134,8 +176,54 @@ final class Bootstrap: ObservableObject {
         buffer += text
         let parts = buffer.components(separatedBy: .newlines)
         buffer = parts.last ?? ""
-        lines.append(contentsOf: parts.dropLast().filter { !$0.isEmpty }.map(Bootstrap.dropTime))
+        for part in parts.dropLast() where !part.isEmpty {
+            if part.hasPrefix("@@") {
+                handleMachineLine(part)  // never shown in the log text
+            } else {
+                lines.append(Bootstrap.dropTime(part))
+            }
+        }
         if lines.count > 250 { lines.removeFirst(lines.count - 250) }
+    }
+
+    func resetSteps() {
+        steps = initialSteps
+        readyVersion = nil
+        failedReason = nil
+    }
+
+    /// `@@step <id> <state> [eta]`, `@@ready <version12>`, `@@failed <reason>`. Anything else is ignored.
+    func handleMachineLine(_ line: String) {
+        let words = line.split(separator: " ", omittingEmptySubsequences: true).map(String.init)
+        guard let keyword = words.first else { return }
+        switch keyword {
+        case "@@step":
+            guard words.count >= 3, let index = steps.firstIndex(where: { $0.id == words[1] }) else { return }
+            let state = words[2]
+            // A new sequence (after a failed start, or a restart after ready) begins at "download".
+            if words[1] == "download", state == "start" || state == "skip",
+               readyVersion != nil || steps.contains(where: { $0.state == .failed }) {
+                resetSteps()
+            }
+            switch state {
+            case "start": steps[index].state = .running(nil)
+            case "done": steps[index].state = .done
+            case "skip": steps[index].state = .skipped
+            case "fail": steps[index].state = .failed
+            default:
+                guard let percent = Int(state), (0...100).contains(percent) else { return }
+                steps[index].state = .running(percent)
+            }
+            steps[index].eta = words.count >= 4 ? parseEta(words[3]) : nil
+        case "@@ready":
+            readyVersion = words.count >= 2 ? words[1] : ""
+            failedReason = nil
+        case "@@failed":
+            failedReason = words.dropFirst().joined(separator: " ")
+            detailsOpen = true
+        default:
+            return
+        }
     }
 
     /// bootstrap.sh prefixes its lines with "YYYY-MM-DD HH:MM:SS " for the log file; the window
@@ -175,6 +263,44 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 }
 
+struct StepRow: View {
+    let step: SetupStep
+
+    var body: some View {
+        HStack(spacing: 10) {
+            icon.frame(width: 18, height: 18)
+            Text(step.title).foregroundColor(step.state == .pending ? Color.secondary : Color.primary)
+            Spacer()
+            Text(detail).font(.caption).foregroundColor(step.state == .failed ? Color.red : Color.secondary)
+        }
+    }
+
+    @ViewBuilder private var icon: some View {
+        switch step.state {
+        case .pending: Image(systemName: "circle").foregroundStyle(.secondary)
+        case .running(let percent):
+            if let percent { ProgressView(value: Double(percent), total: 100).progressViewStyle(.circular).controlSize(.small) }
+            else { ProgressView().controlSize(.small) }
+        case .done: Image(systemName: "checkmark.circle.fill").foregroundStyle(.green)
+        case .skipped: Image(systemName: "minus.circle").foregroundStyle(.gray)
+        case .failed: Image(systemName: "xmark.circle.fill").foregroundStyle(.red)
+        }
+    }
+
+    private var detail: String {
+        switch step.state {
+        case .skipped: return "already set up"
+        case .failed: return "failed"
+        case .running(let percent):
+            var parts: [String] = []
+            if let percent { parts.append("\(percent)%") }
+            if let eta = step.eta { parts.append(etaText(eta)) }
+            return parts.joined(separator: ", ")
+        default: return ""
+        }
+    }
+}
+
 struct ContentView: View {
     @ObservedObject private var bootstrap = Bootstrap.shared
 
@@ -193,15 +319,35 @@ struct ContentView: View {
             }
             Text("Your profiles, resumes, trackers and browser logins stay in your Mac user account. HandsOff checks GitHub for beta updates when it opens and only installs ones signed by HandsOff.")
                 .font(.callout).foregroundStyle(.secondary)
-            ScrollView {
-                VStack(alignment: .leading, spacing: 6) {
-                    ForEach(Array(bootstrap.lines.enumerated()), id: \.offset) { _, line in
-                        Text(line).font(.system(.caption, design: .monospaced)).textSelection(.enabled)
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                    }
-                }.frame(maxWidth: .infinity, alignment: .leading).padding(12)
+            VStack(alignment: .leading, spacing: 8) {
+                ForEach(bootstrap.steps) { step in StepRow(step: step) }
             }
-            .background(Color(nsColor: .textBackgroundColor)).clipShape(RoundedRectangle(cornerRadius: 8))
+            if let reason = bootstrap.failedReason {
+                Text(reason).font(.callout).foregroundStyle(.red)
+            }
+            if let version = bootstrap.readyVersion {
+                HStack(spacing: 10) {
+                    Button("Open dashboard") {
+                        if let url = URL(string: "http://127.0.0.1:\(port)/") { NSWorkspace.shared.open(url) }
+                    }.keyboardShortcut(.defaultAction)
+                    if !version.isEmpty {
+                        Text("Version \(version)").font(.caption).foregroundStyle(.secondary).textSelection(.enabled)
+                    }
+                }
+            }
+            DisclosureGroup("Details", isExpanded: $bootstrap.detailsOpen) {
+                ScrollView {
+                    VStack(alignment: .leading, spacing: 6) {
+                        ForEach(Array(bootstrap.lines.enumerated()), id: \.offset) { _, line in
+                            Text(line).font(.system(.caption, design: .monospaced)).textSelection(.enabled)
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                        }
+                    }.frame(maxWidth: .infinity, alignment: .leading).padding(12)
+                }
+                .frame(minHeight: 120)
+                .background(Color(nsColor: .textBackgroundColor)).clipShape(RoundedRectangle(cornerRadius: 8))
+            }
+            Spacer(minLength: 0)
             HStack {
                 Text("Quit HandsOff to stop its local server.").font(.caption).foregroundStyle(.secondary)
                 Spacer()
@@ -215,7 +361,7 @@ struct ContentView: View {
                 }
             }
         }
-        .padding(20).frame(minWidth: 520, minHeight: 400)
+        .padding(20).frame(minWidth: 520, minHeight: 460)
         .onAppear { bootstrap.start() }
     }
 }

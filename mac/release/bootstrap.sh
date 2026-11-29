@@ -57,6 +57,12 @@ unset HANDSOFF_BOOTSTRAP_REEXEC
 export HANDSOFF_LOG_DIR="$SUPPORT/logs"
 
 say() { printf '%s %s\n' "$(date '+%Y-%m-%d %H:%M:%S')" "$*"; }
+# R4: machine lines for the launcher window (no timestamp, so the app can match ^@@):
+#   @@step <id> <state> [eta]   id: download python packages browser start
+#                               state: start | done | skip | fail | 0..100
+#   @@ready <version12>         web.py answered       @@failed <reason>   the person must see it
+step() { printf '@@step %s\n' "$*"; }
+all_steps() { local id; for id in download python packages browser start; do step "$id" "$1"; done; }
 
 # ---------- stopping ----------
 WEB=""
@@ -134,10 +140,13 @@ probe() {
 case "$(probe)" in
   handsoff)
     say "HandsOff is already running. Opening it."
+    all_steps skip
+    printf '@@ready %s\n' "$(read_sha current | /usr/bin/cut -c1-12)"
     "$OPEN" "$BASE/"
     exit 0 ;;
   other)
     say "Port $PORT is used by another app. Quit it and open HandsOff again."
+    printf '@@failed %s\n' "Port $PORT is used by another app. Quit it and open HandsOff again."
     exit 1 ;;
 esac
 
@@ -151,6 +160,7 @@ CANDIDATE=""
 STATE=""
 MESSAGE=""
 REASON=""
+DOWNLOADED=""
 
 # Unpack a verified zip into versions/<sha>. A half copy is never left under the real name.
 install_zip() {
@@ -202,6 +212,7 @@ fetch_release() {
   fi
   say "Installing HandsOff update ${expected:0:12}..."
   install_zip "$TMP/source.zip" "$expected" || return 1
+  DOWNLOADED=1
   CANDIDATE="$expected"
 }
 
@@ -223,6 +234,7 @@ use_bundled() {
 
 # ---------- choose the version to start ----------
 PINNED=""
+step download start
 if [[ -f "$SUPPORT/use-previous" ]]; then
   rm -f "$SUPPORT/use-previous"
   if [[ -n "$PREV" ]]; then
@@ -243,10 +255,13 @@ if [[ -z "$CANDIDATE" ]]; then
     CANDIDATE="$CUR"; STATE="kept_installed"; MESSAGE="Kept the installed version: $REASON."
   else
     say "Using the version included with this app: $REASON."
-    use_bundled || exit 1
+    use_bundled || { step download fail; printf '@@failed %s\n' "The version included with this app couldn't be installed."; exit 1; }
+    DOWNLOADED=1
     STATE="bundled"; MESSAGE="Installed the version included with the app: $REASON."
   fi
 fi
+
+if [[ -n "$DOWNLOADED" ]]; then step download done; else step download skip; fi
 
 # ---------- env (keyed by requirements.txt) ----------
 export UV_PYTHON_INSTALL_DIR="$SUPPORT/python/$ARCH"
@@ -266,30 +281,45 @@ prepare_env() {  # sets PY for version $1
   name="$ARCH-$req_hash"
   env="$SUPPORT/envs/$name"
   if [[ ! -f "$env/.requirements-installed" ]]; then
+    step python start
     if ! "$UV" python find 3.12 >/dev/null 2>&1; then
       say "Preparing Python for this Mac (first launch only)..."
-      run "$UV" python install 3.12 || { say "Python couldn't be installed. Check your internet connection."; return 1; }
+      run "$UV" python install 3.12 || { step python fail; say "Python couldn't be installed. Check your internet connection."; return 1; }
+      step python done
+    else
+      step python skip
     fi
+    step packages start
     say "Installing app components..."
     rm -rf "$env"
     if ! run "$UV" venv --python 3.12 "$env" || \
        ! run "$UV" pip install --python "$env/bin/python" -r "$version/requirements.txt"; then
       rm -rf "$env"
+      step packages fail
       say "HandsOff couldn't install its components for version ${1:0:12}."
       return 1
     fi
     touch "$env/.requirements-installed"
+    step packages done
+  else
+    step python skip
+    step packages skip
   fi
   # Chromium only when the env is new or its playwright line changed (or the browsers were removed).
   pw_line="$(/usr/bin/grep -iE '^[[:space:]]*playwright' "$version/requirements.txt" || true)"
   if [[ "$(/bin/cat "$env/.playwright-chromium" 2>/dev/null || true)" != "$pw_line" ]] || \
      ! /bin/ls -d "$PLAYWRIGHT_BROWSERS_PATH"/chromium* >/dev/null 2>&1; then
+    step browser start
     say "Preparing the browser (first launch may take a few minutes)..."
     if ! run "$env/bin/python" -m playwright install chromium; then
+      step browser fail
       say "HandsOff couldn't prepare the browser. Check your internet connection."
       return 1
     fi
     printf '%s' "$pw_line" > "$env/.playwright-chromium"
+    step browser done
+  else
+    step browser skip
   fi
   printf '%s\n' "$name" > "$version/.env-name"
   PY="$env/bin/python"
@@ -300,6 +330,7 @@ start_version() {
   local sha="$1" i
   prepare_env "$sha" || return 1
   export HANDSOFF_VERSION="$sha"
+  step start start
   say "Starting HandsOff ${sha:0:12}. Your profile files stay in Application Support."
   (cd "$SUPPORT/versions/$sha" && exec "$PY" web.py --port "$PORT" --no-open) &
   WEB=$!
@@ -307,12 +338,14 @@ start_version() {
     if ! kill -0 "$WEB" 2>/dev/null; then
       wait "$WEB" 2>/dev/null || true
       WEB=""
+      step start fail
       say "Version ${sha:0:12} stopped before it was ready."
       return 1
     fi
-    if [[ "$(probe)" == "handsoff" ]]; then return 0; fi
+    if [[ "$(probe)" == "handsoff" ]]; then step start done; return 0; fi
     sleep 0.5
   done
+  step start fail
   say "Version ${sha:0:12} didn't answer within $HEALTH_SECONDS seconds."
   stop_web
   return 1
@@ -350,12 +383,14 @@ else
   for fallback in "$CUR" "$PREV"; do
     [[ -n "$fallback" && "$fallback" != "$FAILED" ]] || continue
     say "Rolling back to version ${fallback:0:12}."
+    step download skip  # a second sequence: the app starts its list again
     if start_version "$fallback"; then RUNNING="$fallback"; break; fi
   done
   if [[ -z "$RUNNING" ]]; then
     STATE="failed"; MESSAGE="No installed version of HandsOff could start."
     write_status ""
     say "HandsOff couldn't start. You can try again, or download the app again."
+    printf '@@failed %s\n' "No installed version of HandsOff could start."
     exit 1
   fi
   write_file skip-version "$FAILED"
@@ -385,6 +420,7 @@ done
 rm -rf "$TMP"
 TMP=""
 write_status "$RUNNING"  # ready means the version and env cleanup is finished
+printf '@@ready %s\n' "${RUNNING:0:12}"
 
 "$OPEN" "$BASE/" || true
 "$CAFFEINATE" -i -w "$WEB" >/dev/null 2>&1 &  # no sleep while HandsOff is open; ends with web.py

@@ -16,3 +16,4 @@
 .run-progress li.active{color:var(--ink);border-color:var(--accent);box-shadow:0 0 12px color-mix(in srgb,var(--accent) 22%,transparent)}
 .run-progress .sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 @media(prefers-reduced-motion:reduce){.run-progress li{transition:none}}
+.run-wait{display:inline-block;margin-bottom:2px;color:var(--muted);font-size:12px;font-variant-numeric:tabular-nums}

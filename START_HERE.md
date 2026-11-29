@@ -355,6 +355,14 @@ In Live run, a small card shows a recent picture of the browser page, for when C
 - `live_thumbnail: false` in profile.yaml stops the run from taking pictures at all.
 - Workday applications don't take pictures yet.
 
+## Pause timer, quiet hours and a daily cap (R7)
+
+- The Live run screen shows how long the run has been waiting for you at a pause ("Waiting 12 min"). It updates every 30 seconds and survives a page reload.
+- `quiet_hours: "23:00-07:00"` in profile.yaml: batch and retry runs start no new application in that window. The one in progress finishes.
+- `daily_application_cap: 20`: batch and retry runs stop after that many applications started in a local day (`0` = no cap).
+- When either one applies, the run ends with a line like `Stopped: Daily application cap reached (20) 2026-11-29`. Jobs not reached keep their status.
+- Links you pass by hand only get a warning. These keys are separate from `linkedin_pacing`: turning that off does not turn them off.
+
 ## Placeholders in saved answers (R10)
 In `essays:` and `text_answers:` you can write `{firm}`, `{desk}`, `{location}` and `{title}`. Each application fills them from that job, for example `I want to join {firm}'s {desk} team in {location}.`
 The text is filled first and cut to the box's length afterwards, so a long firm name can make HandsOff use the `short` version.

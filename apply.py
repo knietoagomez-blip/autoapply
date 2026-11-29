@@ -439,6 +439,10 @@ def main():
                         job["status"] = "skipped"
                         save(job)
                         continue
+                why = pacer.before_application(mode)  # R7: quiet hours, daily application cap
+                if why:  # every later job would be refused too: stop, leave the rest untouched
+                    print(f"Stopped: {why}")
+                    break
                 if is_linkedin(job["url"]):  # R6: space out LinkedIn pages, daily cap, no nights in batch runs
                     why = pacer.before_linkedin(mode)
                     if why:

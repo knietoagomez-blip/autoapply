@@ -24,15 +24,33 @@ HO.on("run-event",e=>{
   if(e.type==="progress")R.progress=e.progress;
   if(e.type==="job"||e.type==="start"||e.type==="end")R.progress=null;
 });
+/* R7: how long the run has been waiting for the person. Server time (pause.since) corrected by the page's own clock skew. */
+function waitText(R){
+  if(!R.pause||!R.pause.since)return "";
+  if(R.skew===undefined)R.skew=R.now?Date.now()/1000-R.now:0;
+  const mins=Math.floor((Date.now()/1000-R.skew-R.pause.since)/60);
+  if(mins<1)return "Waiting less than a minute";
+  if(mins<60)return `Waiting ${mins} min`;
+  const m=mins%60;return m?`Waiting ${Math.floor(mins/60)} h ${m} min`:`Waiting ${Math.floor(mins/60)} h`;
+}
+let waitTimer=null;
+function stopWait(){if(waitTimer){clearInterval(waitTimer);waitTimer=null}}
+function tickWait(){
+  const el=document.getElementById("pauseWait"),R=typeof S!=="undefined"&&S.run;
+  if(!el||!R||!R.pause||S.screen!=="run"){stopWait();return}
+  el.textContent=waitText(R);
+}
 function update(screen){
   document.getElementById("runConsole")?.remove();
+  if(screen!=="run"||!S.run||!S.run.pause||S.run.done)stopWait();
   if(screen!=="run"||!S.run)return;
   const R=S.run,hero=document.querySelector("#view .hero");if(!hero)return;
   const state=R.done?"Run complete":R.pause?"Waiting for you":R.kind==="find"?"Searching sources":"Automation active";
   const sub=R.pause?.kind?`Paused · ${R.pause.kind.replace(/_/g," ")}`:R.job?String(R.job):`${R.results?.length||0} completed`;
   const box=document.createElement("section");box.id="runConsole";box.className="run-console panel";box.setAttribute("aria-label","Live run progress");
-  box.innerHTML=`<div class="run-console-head"><div><span class="run-live"><i></i>${R.done?"COMPLETE":R.pause?"AWAITING INPUT":"LIVE"}</span><h2>${esc(state)}</h2><p>${esc(sub)}</p></div><span class="run-counter">${(R.results?.length||0).toString().padStart(2,"0")} <small>DONE</small></span></div><div class="run-steps">${steps(R).map((s,i)=>`<div class="run-step ${s.state}"><i>${s.state==="done"?"✓":String(i+1).padStart(2,"0")}</i><span>${esc(s.label)}</span></div>`).join("")}</div>${strip(R)}`;
+  box.innerHTML=`<div class="run-console-head"><div><span class="run-live"><i></i>${R.done?"COMPLETE":R.pause?"AWAITING INPUT":"LIVE"}</span><h2>${esc(state)}</h2>${R.pause&&!R.done?`<span id="pauseWait" class="run-wait">${esc(waitText(R))}</span>`:""}<p>${esc(sub)}</p></div><span class="run-counter">${(R.results?.length||0).toString().padStart(2,"0")} <small>DONE</small></span></div><div class="run-steps">${steps(R).map((s,i)=>`<div class="run-step ${s.state}"><i>${s.state==="done"?"✓":String(i+1).padStart(2,"0")}</i><span>${esc(s.label)}</span></div>`).join("")}</div>${strip(R)}`;
   hero.after(box);
+  if(R.pause&&!R.done&&!waitTimer)waitTimer=setInterval(tickWait,30000);
 }
 HO.on("render",update);
 })();

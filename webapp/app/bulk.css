@@ -1,13 +1,13 @@
 /* bulk (T39) */
 .bulkbar{display:inline-flex;gap:8px;flex-wrap:wrap}
 .bulktoast{position:fixed;left:50%;bottom:64px;transform:translateX(-50%);z-index:11;display:flex;align-items:center;gap:6px;
-  background:var(--ink);color:var(--bg);padding:8px 8px 8px 16px;border-radius:10px;font-size:13px;box-shadow:0 8px 24px rgba(0,0,0,.3);max-width:min(560px,92vw)}
+  background:var(--ink);color:var(--bg);padding:8px 8px 8px 16px;border-radius:10px;font-size:13px;box-shadow:0 8px 24px var(--shadow-medium);max-width:min(560px,92vw)}
 .bulktoast button{border:0;background:var(--accent);color:var(--on-accent);font:inherit;font-weight:600;padding:5px 12px;border-radius:7px;cursor:pointer}
 .bulktoast button:focus-visible{outline:2px solid var(--on-accent);outline-offset:2px}
 @media (prefers-reduced-motion:no-preference){.bulktoast{animation:bulkin .2s ease-out}@keyframes bulkin{from{opacity:0;transform:translate(-50%,6px)}}}
 /* export menu (T39); export has no stylesheet of its own, bulk.css carries it */
 .expwrap{position:relative;display:inline-block}
-.expmenu{position:absolute;right:0;top:48px;z-index:6;min-width:210px;background:var(--panel2);border:1px solid var(--line);border-radius:12px;padding:6px;box-shadow:0 12px 32px rgba(0,0,0,.35);display:flex;flex-direction:column}
+.expmenu{position:absolute;right:0;top:48px;z-index:6;min-width:210px;background:var(--panel2);border:1px solid var(--line);border-radius:12px;padding:6px;box-shadow:0 12px 32px var(--shadow-strong);display:flex;flex-direction:column}
 .hero:has(.expmenu){z-index:7}  /* .hero isolates its children, so lift it over the glass panel below while the Export menu is open */
 .expmenu button{border:0;background:transparent;color:var(--ink);font:inherit;text-align:left;padding:9px 12px;border-radius:8px;cursor:pointer}
-.expmenu button:hover,.expmenu button:focus-visible{background:var(--accent-soft);outline:none}
+.expmenu button:hover{background:var(--accent-soft)}

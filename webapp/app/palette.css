@@ -1,5 +1,5 @@
-dialog.command-dialog{position:fixed;inset:15vh auto auto 50%;transform:translateX(-50%);margin:0;width:min(600px,calc(100vw - 28px));max-height:70vh;padding:8px;border:1px solid var(--glass-line);border-radius:18px;background:linear-gradient(145deg,color-mix(in srgb,var(--panel) 88%,var(--info) 12%),var(--panel) 40%);color:var(--ink);box-shadow:0 28px 90px rgba(0,0,0,.48)}
-dialog.command-dialog[open]{animation:paletteIn .16s var(--ease) both}dialog.command-dialog::backdrop{background:rgba(5,6,10,.52);backdrop-filter:blur(7px)}
+dialog.command-dialog{position:fixed;inset:15vh auto auto 50%;transform:translateX(-50%);margin:0;width:min(600px,calc(100vw - 28px));max-height:70vh;padding:8px;border:1px solid var(--glass-line);border-radius:18px;background:linear-gradient(145deg,color-mix(in srgb,var(--panel) 88%,var(--info) 12%),var(--panel) 40%);color:var(--ink);box-shadow:0 28px 90px var(--shadow-strong)}
+dialog.command-dialog[open]{animation:paletteIn .16s var(--ease) both}dialog.command-dialog::backdrop{background:var(--backdrop-scrim);backdrop-filter:blur(7px)}
 @keyframes paletteIn{from{opacity:0;transform:translate(-50%,-6px) scale(.99)}to{opacity:1;transform:translate(-50%,0) scale(1)}}
 .command-search{display:flex;align-items:center;gap:12px;padding:12px 13px;border-bottom:1px solid var(--line)}
 .command-mark{display:grid;place-items:center;width:26px;height:26px;border:1px solid var(--line);border-radius:8px;color:var(--accent);font:13px var(--f-mono)}

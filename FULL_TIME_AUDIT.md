@@ -8,7 +8,7 @@ Full-time and rotational jobs stay **manual**. With `require_approval` on, `appr
   - full_time and rotational tick Full-time, Permanent or Regular.
   - part_time ticks Part-time.
   - off_cycle ticks Intern, Co-op or Temporary.
-  - No job_kind keeps the old answer, Summer or Intern. Kenny's runs don't change.
+  - No job_kind keeps the old answer, Summer or Intern. Existing runs don't change.
   - A rule in the profile's `checkbox_answers` still wins.
 - Tests: `test_job_kind.py` (5 tests on a mock form).
 

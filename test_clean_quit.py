@@ -70,7 +70,10 @@ class Live:
                                   cwd=self.box.root, env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
                                   text=True)
         test.addCleanup(self.kill)
-        assert wait_for(self.up), "web.py did not start"
+        if not wait_for(self.up):
+            self.p.kill()
+            out = self.p.communicate(timeout=10)[0] or ""
+            raise AssertionError("web.py did not start in 15 s. Its output:\n" + out[-4000:])
         page = self.get("/", token=False)
         self.token = page.split('const TOKEN="')[1].split('"')[0]
         test.live = self

@@ -202,7 +202,12 @@ class H(BaseHTTPRequestHandler):
         pass
 
 print("fake web.py up", flush=True)
-HTTPServer(("127.0.0.1", port), H).serve_forever()
+class S(HTTPServer):
+    def server_bind(self):  # skip HTTPServer's reverse DNS lookup: it can stall 30 s or more on CI Macs
+        import socketserver
+        socketserver.TCPServer.server_bind(self)
+        self.server_name, self.server_port = self.server_address[:2]
+S(("127.0.0.1", port), H).serve_forever()
 '''
 
 
@@ -378,7 +383,9 @@ sys.exit(2)
                 break
             time.sleep(0.1)
         else:
-            self.fail("bootstrap never got ready")
+            os.killpg(p.pid, signal.SIGTERM)
+            out = p.communicate(timeout=20)[0].decode(errors="replace")
+            self.fail("bootstrap never got ready in 30 s. Its output:\n" + out[-4000:])
         state = self.status()
         ping = self.ping()
         p.send_signal(signal.SIGTERM)
@@ -540,15 +547,25 @@ class Bootstrap(BootstrapBase):
         self.assertIn("no previous version", out)
 
     def test_f_port_used_by_another_app(self):
-        other = subprocess.Popen([sys.executable, "-m", "http.server", str(self.port), "--bind", "127.0.0.1"],
+        # Not `python -m http.server`: its bind asks DNS for this machine's name, which stalls 30 s+ on
+        # GitHub's Macs, so the port wasn't open yet when the launcher looked.
+        code = ("import socketserver, http.server as h\n"
+                "class S(h.HTTPServer):\n"
+                "    def server_bind(self):\n"
+                "        socketserver.TCPServer.server_bind(self)\n"
+                "        self.server_name, self.server_port = self.server_address[:2]\n"
+                f"S(('127.0.0.1', {self.port}), h.SimpleHTTPRequestHandler).serve_forever()\n")
+        other = subprocess.Popen([sys.executable, "-c", code],
                                  stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
         self.procs.append(other)
-        for _ in range(50):
+        for _ in range(100):
             try:
                 socket.create_connection(("127.0.0.1", self.port), 0.2).close()
                 break
             except OSError:
                 time.sleep(0.1)
+        else:
+            self.fail("the stand-in app never opened its port")
         code, out = self.launch_fail()
         self.assertEqual(code, 1)
         self.assertIn(f"Port {self.port} is used by another app. Quit it and open HandsOff again.", out)

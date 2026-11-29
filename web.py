@@ -339,11 +339,12 @@ class Run:
         self.person, self.kind, self.cmd = person, kind, cmd
         self.events, self.cond = [], threading.Condition()
         self.pause, self.job, self.done, self.code = None, None, False, None
+        self.progress = None  # R23: latest @@progress dict for the current job
         self.results = []
         self.started = time.time()
         self._partial, self._msg = "", []
         self._stopping = False
-        env = dict(os.environ, PYTHONUNBUFFERED="1", PYTHONIOENCODING="utf-8")
+        env = dict(os.environ, PYTHONUNBUFFERED="1", PYTHONIOENCODING="utf-8", HANDSOFF_WEB="1")
         # own process group, so stopping the run also stops Chromium and anything else it started
         group = ({"creationflags": subprocess.CREATE_NEW_PROCESS_GROUP} if os.name == "nt"
                  else {"start_new_session": True})
@@ -358,8 +359,17 @@ class Run:
             self.cond.notify_all()
 
     def _line(self, line):
-        self.emit("line", {"text": line})
         s = line.strip()
+        if s.startswith("@@progress "):  # R23: machine line for the progress strip, never shown in the log
+            try:
+                data = json.loads(s[len("@@progress "):])
+            except ValueError:
+                data = None
+            if isinstance(data, dict) and isinstance(data.get("stage"), str):
+                self.progress = data
+                self.emit("progress", {"progress": data})
+            return
+        self.emit("line", {"text": line})
         if s.startswith(">>>"):
             self._msg = [s[3:].strip()]
             if pause_kind(s) == "linkedin":
@@ -369,6 +379,7 @@ class Run:
         m = re.match(r"== (.*)", s)
         if m:
             self.job = m.group(1)
+            self.progress = None
             self._clear_pause()
             self.emit("job", {"job": self.job})
         m = re.match(r"-> ([\w?]+)", s)
@@ -403,6 +414,7 @@ class Run:
             self._line(self._partial)
         self.code = self.proc.wait()
         self.done = True
+        self.progress = None
         self._clear_pause()
         self.emit("end", {"code": self.code})
 
@@ -475,7 +487,7 @@ class Run:
     def state(self):
         return {"person": self.person, "kind": self.kind, "pause": self.pause, "job": self.job,
                 "done": self.done, "code": self.code, "results": self.results, "started": self.started,
-                "events": len(self.events)}
+                "events": len(self.events), "progress": self.progress}
 
 
 RUNS = {}

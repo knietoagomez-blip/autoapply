@@ -575,7 +575,7 @@ def main():
                         page = ctx.new_page()
                         progress.emit("queue", len(queued.pending) + 1, queued.size)
                 try:
-                    manual_submit.start_job(ctx)  # confirmations already open don't count for this job
+                    manual_submit.start_job(ctx, ignore=[e["tab"] for e in queued.pending] if queued else ())  # confirmations already open (or in queued tabs, R20) don't count for this job
                     url, work = job["url"], page
                     if "Easy Apply" in job["notes"]:
                         page.goto(url)

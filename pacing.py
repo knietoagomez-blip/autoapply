@@ -6,6 +6,10 @@ profile.yaml (all optional):
   linkedin_gap_seconds: [20, 60]  # random wait before each LinkedIn page, except the first of a run
   linkedin_night: "23:00-07:00"   # batch and retry runs do not open LinkedIn in this window, "" = none
 
+R7 (optional, separate from linkedin_pacing, absent = off; they apply to every job site):
+  quiet_hours: ""                 # e.g. "23:00-07:00": batch and retry runs start no new application then
+  daily_application_cap: 0        # applications started per local day, 0 = no cap
+
 Links the user passes by hand ("url" mode) only get a warning for the cap and the night window.
 The day's count lives in the person's pacing.json. HANDSOFF_TEST_NO_PACING=1 makes gaps 0 (tests).
 """
@@ -16,7 +20,8 @@ import re
 import time
 from collections import namedtuple
 
-Settings = namedtuple("Settings", "on cap gap night")  # night = (start_min, end_min, text) or None
+# night / quiet = (start_min, end_min, text) or None
+Settings = namedtuple("Settings", "on cap gap night quiet app_cap", defaults=(None, 0))
 
 DEFAULTS = {"linkedin_pacing": True, "linkedin_daily_cap": 40,
             "linkedin_gap_seconds": [20, 60], "linkedin_night": "23:00-07:00"}
@@ -25,6 +30,21 @@ _WINDOW = re.compile(r"^\s*(\d{1,2}):(\d{2})\s*-\s*(\d{1,2}):(\d{2})\s*$")
 
 def _num(v):
     return isinstance(v, (int, float)) and not isinstance(v, bool)
+
+
+def _window(key, text):
+    """(start_min, end_min, label) from "HH:MM-HH:MM", None for "". Bad text raises ValueError."""
+    if not isinstance(text, str):
+        raise ValueError(f"{key} must be a time window like \"23:00-07:00\" or \"\", not {text!r}.")
+    if not text.strip():
+        return None
+    m = _WINDOW.match(text)
+    if not m:
+        raise ValueError(f"{key} must look like \"23:00-07:00\" (or \"\" for none), not {text!r}.")
+    h1, m1, h2, m2 = (int(x) for x in m.groups())
+    if h1 > 23 or h2 > 23 or m1 > 59 or m2 > 59:
+        raise ValueError(f"{key} {text!r} has a time that does not exist.")
+    return (h1 * 60 + m1, h2 * 60 + m2, f"{h1:02d}:{m1:02d} and {h2:02d}:{m2:02d}")
 
 
 def settings(profile):
@@ -44,19 +64,13 @@ def settings(profile):
         raise ValueError(f"linkedin_gap_seconds: min {gap[0]} is bigger than max {gap[1]}.")
     if gap[1] > 600:
         raise ValueError(f"linkedin_gap_seconds: max {gap[1]} is over 600 seconds.")
-    text = p["linkedin_night"] if p.get("linkedin_night") is not None else DEFAULTS["linkedin_night"]
-    night = None
-    if not isinstance(text, str):
-        raise ValueError(f"linkedin_night must be a time window like \"23:00-07:00\" or \"\", not {text!r}.")
-    if text.strip():
-        m = _WINDOW.match(text)
-        if not m:
-            raise ValueError(f"linkedin_night must look like \"23:00-07:00\" (or \"\" for none), not {text!r}.")
-        h1, m1, h2, m2 = (int(x) for x in m.groups())
-        if h1 > 23 or h2 > 23 or m1 > 59 or m2 > 59:
-            raise ValueError(f"linkedin_night {text!r} has a time that does not exist.")
-        night = (h1 * 60 + m1, h2 * 60 + m2, f"{h1:02d}:{m1:02d} and {h2:02d}:{m2:02d}")
-    return Settings(on, cap, (float(gap[0]), float(gap[1])), night)
+    night = _window("linkedin_night", p["linkedin_night"] if p.get("linkedin_night") is not None
+                    else DEFAULTS["linkedin_night"])
+    quiet = _window("quiet_hours", p["quiet_hours"] if p.get("quiet_hours") is not None else "")
+    app_cap = p["daily_application_cap"] if p.get("daily_application_cap") is not None else 0
+    if isinstance(app_cap, bool) or not isinstance(app_cap, int) or app_cap < 0:
+        raise ValueError(f"daily_application_cap needs a whole number, 0 or more (0 = no cap), not {app_cap!r}.")
+    return Settings(on, cap, (float(gap[0]), float(gap[1])), night, quiet, app_cap)
 
 
 def in_night(night, minute):
@@ -76,31 +90,59 @@ class Pacer:
     def _today(self):
         return time.strftime("%Y-%m-%d", self.local(self.now()))
 
-    def _count(self, today):
+    def _counts(self, today):
+        """(linkedin_opens, applications) for today. Old files without "applications" count 0."""
         try:
             with open(self.path, encoding="utf-8") as f:
                 d = json.load(f)
-            if d.get("day") == today:
-                n = d.get("linkedin_opens", 0)
-                if isinstance(n, int) and not isinstance(n, bool) and n >= 0:
-                    return n
-                raise ValueError("bad count")
-            return 0
+            if d.get("day") != today:
+                return 0, 0
+            out = []
+            for k in ("linkedin_opens", "applications"):
+                n = d.get(k, 0)
+                if not isinstance(n, int) or isinstance(n, bool) or n < 0:
+                    raise ValueError("bad count")
+                out.append(n)
+            return tuple(out)
         except FileNotFoundError:
-            return 0
+            return 0, 0
         except Exception:
             print("  note: pacing.json could not be read, counting from 0 again")
-            self._write(today, 0)
-            return 0
+            self._write(today, 0, 0)
+            return 0, 0
 
-    def _write(self, today, n):
+    def _count(self, today):
+        return self._counts(today)[0]
+
+    def _write(self, today, n, apps=0):
         try:
             tmp = str(self.path) + ".tmp"
             with open(tmp, "w", encoding="utf-8") as f:
-                json.dump({"day": today, "linkedin_opens": n}, f)
+                json.dump({"day": today, "linkedin_opens": n, "applications": apps}, f)
             os.replace(tmp, self.path)
         except Exception:
             pass
+
+    def before_application(self, mode):
+        """R7: None = go ahead (the start is counted); a string = refused (batch / retry), with the reason.
+        url mode (links the user passed) only warns. Both settings off = nothing read or written."""
+        c = self.cfg
+        if not c.quiet and not c.app_cap:
+            return None
+        today = self._today()
+        opens, apps = self._counts(today)
+        t = self.local(self.now())
+        why = None
+        if c.app_cap and apps >= c.app_cap:
+            why = f"Daily application cap reached ({c.app_cap}) {today}"
+        elif c.quiet and in_night(c.quiet, t.tm_hour * 60 + t.tm_min):
+            why = f"Not starting new applications between {c.quiet[2]} (quiet_hours in profile.yaml)"
+        if why:
+            if mode in ("batch", "retry"):
+                return why
+            print(f"  note: {why}. Starting anyway because you passed this link yourself.")
+        self._write(today, opens, apps + 1)
+        return None
 
     def before_linkedin(self, mode):
         """None = go ahead (after any gap, and the open is counted); a string = refused, with the reason."""
@@ -108,7 +150,7 @@ class Pacer:
         if not c.on:
             return None
         today = self._today()
-        n = self._count(today)
+        n, apps = self._counts(today)
         t = self.local(self.now())
         why = None
         if c.cap and n >= c.cap:
@@ -126,5 +168,5 @@ class Pacer:
                 print(f"  waiting {round(secs)} s before the next LinkedIn page (linkedin_pacing in profile.yaml)")
                 self.sleep(secs)
         self.opened += 1
-        self._write(today, n + 1)
+        self._write(today, n + 1, apps)
         return None

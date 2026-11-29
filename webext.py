@@ -34,6 +34,8 @@ ROUTES = {  # (method, path) -> "module.function"
     # Doctor (Top 10 #10): health check, read-only
     ("GET", "/api/doctor"): "doctor.handle",
     ("GET", "/api/filled"): "filled.handle_get",  # What I filled sheet at the review pause
+    ("GET", "/api/migrate"): "migrate.handle_get",  # Copy data from a source-checkout folder
+    ("POST", "/api/migrate"): "migrate.handle_post",
 }
 
 

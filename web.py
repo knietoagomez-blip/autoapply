@@ -13,6 +13,7 @@ import argparse
 import base64
 import json
 import os
+import socketserver
 import re
 import secrets
 import shutil
@@ -974,6 +975,13 @@ class Server(ThreadingHTTPServer):
     so a feature script could silently fail to load (net::ERR_CONNECTION_RESET). 128 = macOS's somaxconn."""
     daemon_threads = True
     request_queue_size = 128
+
+    def server_bind(self):
+        # HTTPServer.server_bind asks DNS for this machine's full name (socket.getfqdn) before the port starts
+        # listening. On a Mac with slow reverse DNS (GitHub's macOS runners, some home networks) that can stall
+        # for 30 s or more. The name is only cosmetic, so skip the lookup.
+        socketserver.TCPServer.server_bind(self)
+        self.server_name, self.server_port = self.server_address[:2]
 
 
 def main():

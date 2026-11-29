@@ -378,7 +378,9 @@ sys.exit(2)
                 break
             time.sleep(0.1)
         else:
-            self.fail("bootstrap never got ready")
+            os.killpg(p.pid, signal.SIGTERM)
+            out = p.communicate(timeout=20)[0].decode(errors="replace")
+            self.fail("bootstrap never got ready in 30 s. Its output:\n" + out[-4000:])
         state = self.status()
         ping = self.ping()
         p.send_signal(signal.SIGTERM)

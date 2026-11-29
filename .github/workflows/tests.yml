@@ -15,7 +15,7 @@ permissions:
 
 jobs:
   # Full suite on a Mac. Which Mac comes from the repo variable MAC_RUNNER (JSON):
-  # unset = the owner's self-hosted runners (private repo), '["macos-14"]' = GitHub's own Macs (free on a public repo).
+  # unset = the owner's self-hosted runners (private repo), '["macos-latest"]' = GitHub's own Macs (free on a public repo).
   # See docs/public-repo.md. Fork PRs never run here: a fork could run its own code on a self-hosted Mac.
   test:
     if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository

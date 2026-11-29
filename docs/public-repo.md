@@ -4,7 +4,7 @@ The repo can be public or private. One setting tells CI which Macs to use, so go
 
 ## Going public
 1. Merge the PR that added this file (CI picks its Mac from `MAC_RUNNER`, personal details scrubbed from current files).
-2. Settings > Secrets and variables > Actions > Variables: add `MAC_RUNNER` = `["macos-14"]`. CI now uses GitHub's own Macs, free on a public repo.
+2. Settings > Secrets and variables > Actions > Variables: add `MAC_RUNNER` = `["macos-latest"]`. CI now uses GitHub's own Macs, free on a public repo.
 3. Settings > Actions > Runners: **Remove** both self-hosted runners (handsoff-mac, handsoff-mac-2), then stop their services on the Mac (`cd ~/actions-runner && ./svc.sh stop && ./svc.sh uninstall`, same in `~/actions-runner-2`). A public repo must never have a self-hosted runner: a stranger's PR could run code on that Mac.
 4. Settings > Actions > General > Fork pull request workflows: "Require approval for all external contributors".
 5. Your GitHub email settings: turn on "Keep my email addresses private" and "Block command line pushes that expose my email", and set `git config --global user.email` to your `...@users.noreply.github.com` address. Old commits keep the old email.

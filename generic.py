@@ -20,9 +20,21 @@ from workday import SOURCE_QUESTION, best_sources, word_re
 import workday
 
 
+# Questions workday.rules_for's "graduation year" rule misses, e.g. iCIMS (Susquehanna):
+# "What year did you (or will you) graduate from your most recent degree program?"
+GRAD_YEAR_Q = r"\byear\b.{0,40}\bgraduat|\bgraduat\w*.{0,30}\byear\b"
+
+
 def rules_for(profile):
-    """workday.rules_for plus the optional profile fields (profile_fields.py), which go last."""
-    return profile_fields.add_rules(workday.rules_for(profile), profile)
+    """workday.rules_for, a wider graduation-year rule, then the optional profile fields (profile_fields.py)."""
+    rules = workday.rules_for(profile)
+    if profile.get("grad_year"):
+        rule = {"match": GRAD_YEAR_Q, "answer": str(profile["grad_year"])}
+        if isinstance(rules, answers.ProfileFirst):
+            rules = answers.ProfileFirst(list(rules) + [{**rule, "source": "builtin"}])
+        else:
+            rules = list(rules) + [rule]
+    return profile_fields.add_rules(rules, profile)
 
 LABEL_JS = """el => {
   const t = x => (x || '').trim();
@@ -56,7 +68,8 @@ TEXT_FIELDS = [
     (r"preferred (first )?name|nick ?name", "first_name"),
 ]
 
-PLACEHOLDER = re.compile(r"^\s*(please (select|choose).*|select.*|choose.*|--.*)?\s*$", re.I)
+# Empty dropdown text: "Select...", "Please choose", "-- ... --", "— Make a Selection —" (iCIMS), blank
+PLACEHOLDER = re.compile(r"^[\s\-\u2012-\u2015]*(please (select|choose).*|select.*|choose.*|make a (selection|choice).*|--.*)?\s*$", re.I)
 
 
 TEXT_INPUTS = ('input:not([type]), input[type="text"], input[type="email"], input[type="tel"], '

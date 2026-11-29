@@ -46,6 +46,7 @@ logo-cache/
 # Programs (T51): each person's program CSVs and the imported rows, personal notes in both
 /data/
 /programs/
+apify_spend.json
 learn_pending.json
 learn_pending.json.tmp
 

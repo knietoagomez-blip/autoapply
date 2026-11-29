@@ -4,9 +4,10 @@ Run daily:  python find_jobs.py                  # the one profile (or --profile
             python find_jobs.py --profile all    # search once, add new rows to everyone's tracker
 """
 import html
+import json
 import sys
 import re
-from datetime import date
+from datetime import date, datetime, timezone
 from urllib.parse import urlparse
 
 import requests
@@ -107,26 +108,54 @@ def lever_jobs(company):
 
 
 def linkedin_jobs(query, s, limit=None):
-    """LinkedIn search via Apify (logged out, never touches her account). Needs APIFY_TOKEN."""
+    """LinkedIn search via Apify (logged out, never touches the user's account). Needs APIFY_TOKEN."""
     from apify_client import ApifyClient
     client = ApifyClient(os.environ["APIFY_TOKEN"])
     window = {"day": "r86400", "week": "r604800", "month": "r2592000"}[s.get("date_posted", "week")]
-    run = client.actor("valig/linkedin-jobs-scraper").call(run_input={
+    run_input = {
         "keywords": query, "location": s.get("linkedin_location", "United States"),
         "datePosted": window, "limit": limit or s.get("max_per_query", 100),
-    })
-    out = []
+    }
+    actor = client.actor("valig/linkedin-jobs-scraper")
+    if s.get("apify_build"):
+        run = actor.call(run_input=run_input, build=s["apify_build"])
+    else:
+        run = actor.call(run_input=run_input)
     ds = run["defaultDatasetId"] if isinstance(run, dict) else (
         getattr(run, "default_dataset_id", None) or getattr(run, "defaultDatasetId"))
+    items = []
     for j in client.dataset(ds).iterate_items():
         if not isinstance(j, dict):
-            j = j.model_dump(by_alias=True) if hasattr(j, "model_dump") else dict(j)
+            try:
+                j = j.model_dump(by_alias=True) if hasattr(j, "model_dump") else dict(j)
+            except (TypeError, ValueError):
+                j = {}
+        items.append(j)
+
+    def present(value):
+        return isinstance(value, str) and bool(value.strip())
+
+    def first_present(item, *keys):
+        return next((item.get(key) for key in keys if present(item.get(key))), None)
+
+    def complete(item):
+        return (present(first_present(item, "title"))
+                and present(first_present(item, "companyName", "company"))
+                and present(first_present(item, "applyUrl", "url", "link"))
+                and present(first_present(item, "postedDate", "date")))
+
+    incomplete = sum(not complete(item) for item in items)
+    if items and incomplete * 2 > len(items):
+        raise ApifyShapeChanged(len(items))
+
+    out = []
+    for j in items:
         out.append({
-            "firm": j.get("companyName", ""),
+            "firm": first_present(j, "companyName", "company") or "",
             "title": j.get("title", ""),
             "location": j.get("location", ""),
-            "posted": (j.get("postedDate") or "")[:10],
-            "url": j.get("applyUrl") or j.get("url", ""),
+            "posted": (first_present(j, "postedDate", "date") or "")[:10],
+            "url": first_present(j, "applyUrl", "url", "link") or "",
             "desc": j.get("description", "") or "",
             "notes": "LinkedIn Easy Apply" if "EASY" in str(j.get("applyType", "")).upper() else "",
         })
@@ -187,6 +216,16 @@ def fetch_all(cfg):
     batches = []
     if os.environ.get("APIFY_TOKEN"):
         left = s.get("max_linkedin_results")  # optional cap on paid LinkedIn results for the whole run
+        run_spent = 0.0
+        month = utc_month()
+        monthly_cap = optional_cap(s, "apify_max_usd_per_month")
+        spend_path = paths.DATA_ROOT / "apify_spend.json"
+        try:
+            month_spent = read_month_spend(spend_path, month) if monthly_cap is not None else 0.0
+            spend_error = None
+        except (OSError, ValueError, TypeError, json.JSONDecodeError) as e:
+            month_spent = 0.0
+            spend_error = e
         for q in s.get("search_queries", []):
             limit = int(s.get("max_per_query", 100))
             if left is not None:
@@ -194,13 +233,55 @@ def fetch_all(cfg):
                     print(f"  LinkedIn '{q}': not run (max_linkedin_results reached)")
                     continue
                 limit = min(limit, int(left))
+            projected = projected_apify_cost(s, limit)
+            reason = apify_cap_reason(s, projected, run_spent, month_spent, spend_error)
+            if reason:
+                print(f"  LinkedIn '{q}': not run ({reason})")
+                continue
+
+            # Reserve before the request. A failed call is ambiguous, so its reservation stays
+            # charged for the rest of this run and in the monthly ledger.
+            run_spent += projected
+            if monthly_cap is not None:
+                month_spent += projected
+                try:
+                    write_month_spend(spend_path, month, month_spent)
+                except (OSError, ValueError, TypeError) as e:
+                    print(f"  LinkedIn '{q}': not run (couldn't reserve monthly Apify spend: {e})")
+                    month_spent -= projected
+                    run_spent -= projected
+                    spend_error = e
+                    continue
             try:
                 found = linkedin_jobs(q, s, limit)
+            except ApifyShapeChanged as e:
+                actual = actual_apify_cost(s, e.item_count)
+                run_spent += actual - projected
                 if left is not None:
-                    left -= len(found)
-                batches.append((f"LinkedIn '{q}'", found, ""))
+                    left -= e.item_count
+                if monthly_cap is not None:
+                    month_spent += actual - projected
+                    try:
+                        write_month_spend(spend_path, month, month_spent)
+                    except (OSError, ValueError, TypeError) as write_error:
+                        print(f"  WARNING: couldn't reconcile monthly Apify spend: {write_error}")
+                print(f"  LinkedIn '{q}': LinkedIn search results changed shape; nothing was added")
+                continue
             except Exception as e:
                 print(f"  LinkedIn '{q}': failed ({e})")
+                continue
+
+            actual = actual_apify_cost(s, len(found))
+            run_spent += actual - projected
+            if monthly_cap is not None:
+                month_spent += actual - projected
+                try:
+                    write_month_spend(spend_path, month, month_spent)
+                except (OSError, ValueError, TypeError) as e:
+                    print(f"  WARNING: couldn't reconcile monthly Apify spend: {e}")
+            if left is not None:
+                left -= len(found)
+            batches.append((f"LinkedIn '{q}'", found, ""))
     else:
         print("  (no APIFY_TOKEN set, skipping LinkedIn search)")
 
@@ -308,19 +389,120 @@ def add_to_tracker(person, batches, s):
 PRICE_PER_1000 = 0.40  # valig/linkedin-jobs-scraper list price, Nov 2026 ("$0.4/1K jobs"; from $0.28 on paid plans)
 
 
+class ApifyShapeChanged(Exception):
+    def __init__(self, item_count):
+        self.item_count = item_count
+
+
+def optional_cap(search, key):
+    value = search.get(key)
+    return None if value is None else float(value)
+
+
+def apify_price(search):
+    return float(search.get("apify_price_per_1000", PRICE_PER_1000))
+
+
+def projected_apify_cost(search, limit):
+    """Maximum price for one query, using the same per-result estimate as --estimate."""
+    return round(max(0, int(limit)) * apify_price(search) / 1000, 8)
+
+
+def actual_apify_cost(search, item_count):
+    return projected_apify_cost(search, item_count)
+
+
+def utc_month():
+    return datetime.now(timezone.utc).strftime("%Y-%m")
+
+
+def read_month_spend(path, month):
+    if not path.exists():
+        return 0.0
+    data = json.loads(path.read_text(encoding="utf-8"))
+    if not isinstance(data, dict) or not isinstance(data.get("months", {}), dict):
+        raise ValueError("invalid spend log format")
+    return float(data.get("months", {}).get(month, 0.0))
+
+
+def write_month_spend(path, month, amount):
+    months = {}
+    if path.exists():
+        data = json.loads(path.read_text(encoding="utf-8"))
+        if not isinstance(data, dict) or not isinstance(data.get("months", {}), dict):
+            raise ValueError("invalid spend log format")
+        months = data.get("months", {})
+    months[month] = round(max(0.0, amount), 8)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    temporary = path.with_name(path.name + ".tmp")
+    temporary.write_text(json.dumps({"months": months}, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+    temporary.replace(path)
+
+
+def apify_cap_reason(search, projected, run_spent, month_spent, spend_error=None):
+    run_cap = optional_cap(search, "apify_max_usd_per_run")
+    month_cap = optional_cap(search, "apify_max_usd_per_month")
+    if month_cap is not None and spend_error is not None:
+        return "monthly Apify spend is unavailable; check apify_spend.json"
+    if run_cap is not None and run_spent + projected > run_cap + 1e-9:
+        return f"apify_max_usd_per_run ${run_cap:.2f} would be exceeded"
+    if month_cap is not None and month_spent + projected > month_cap + 1e-9:
+        return f"apify_max_usd_per_month ${month_cap:.2f} would be exceeded"
+    return None
+
+
+def estimate_apify_plan(search, month_spent=0.0, spend_error=None):
+    """Conservative no-network plan: assume each planned query returns its full limit."""
+    left = search.get("max_linkedin_results")
+    run_spent = month_cost = 0.0
+    planned, skipped = [], []
+    for query in search.get("search_queries", []):
+        limit = int(search.get("max_per_query", 100))
+        if left is not None:
+            if left <= 0:
+                skipped.append((query, "max_linkedin_results reached"))
+                continue
+            limit = min(limit, int(left))
+        projected = projected_apify_cost(search, limit)
+        reason = apify_cap_reason(search, projected, run_spent, month_spent + month_cost, spend_error)
+        if reason:
+            skipped.append((query, reason))
+            continue
+        planned.append((query, limit))
+        run_spent += projected
+        month_cost += projected
+        if left is not None:
+            left -= limit
+    return planned, skipped
+
+
 def estimate(cfg):
     """What a run would search and the most it could cost. Calls nothing."""
     s = cfg["search"]
-    price = float(s.get("apify_price_per_1000", PRICE_PER_1000))
+    price = apify_price(s)
     queries = s.get("search_queries", [])
     per = int(s.get("max_per_query", 100))
     most = len(queries) * per
     if s.get("max_linkedin_results") is not None:
         most = min(most, int(s["max_linkedin_results"]))
+    caps_configured = s.get("apify_max_usd_per_run") is not None or s.get("apify_max_usd_per_month") is not None
+    skipped = []
+    if caps_configured:
+        spend_error = None
+        month_spent = 0.0
+        if s.get("apify_max_usd_per_month") is not None:
+            try:
+                month_spent = read_month_spend(paths.DATA_ROOT / "apify_spend.json", utc_month())
+            except (OSError, ValueError, TypeError, json.JSONDecodeError) as e:
+                spend_error = e
+        planned, skipped = estimate_apify_plan(s, month_spent, spend_error)
+        most = sum(limit for _, limit in planned)
     firms = cfg.get("firms") or []
     kinds = {k: sum(1 for f in firms if k in f) for k in ("workday", "greenhouse", "lever", "careers_page")}
     print(f"  LinkedIn: {len(queries)} queries x up to {per} results, window '{s.get('date_posted', 'week')}'"
           f" = at most {most} results, about ${most * price / 1000:.2f} at ${price}/1000")
+    for query, reason in skipped:
+        print(f"    LinkedIn '{query}': skipped ({reason})")
     print(f"  Firm sites (free): {kinds['workday']} Workday, {kinds['greenhouse']} Greenhouse, {kinds['lever']} Lever;"
           f" {kinds['careers_page']} careers pages via Firecrawl (paid per page)")
 

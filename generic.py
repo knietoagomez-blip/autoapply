@@ -28,7 +28,8 @@ GRAD_YEAR_Q = r"\byear\b.{0,40}\bgraduat|\bgraduat\w*.{0,30}\byear\b"
 
 
 def rules_for(profile):
-    """workday.rules_for, a wider graduation-year rule, then the optional profile fields (profile_fields.py)."""
+    """workday.rules_for, a wider graduation-year rule, then the optional profile fields (profile_fields.py),
+    then answers.guard (R1: questions that always pause; a Classic list when profile_answers_first is off)."""
     rules = workday.rules_for(profile)
     if profile.get("grad_year"):
         rule = {"match": GRAD_YEAR_Q, "answer": str(profile["grad_year"])}
@@ -36,7 +37,7 @@ def rules_for(profile):
             rules = answers.ProfileFirst(list(rules) + [{**rule, "source": "builtin"}])
         else:
             rules = list(rules) + [rule]
-    return profile_fields.add_rules(rules, profile)
+    return answers.guard(profile_fields.add_rules(rules, profile), profile)  # R1: always-pause settings, last
 
 LABEL_JS = """el => {
   const t = x => (x || '').trim();
@@ -319,10 +320,18 @@ def fill_react_selects(page, profile, rules):
                     print(f"  not in the list for '{label[:60]}': " + ", ".join(v for v in many if v not in got))
                     warned.add(label)
                 continue
-            asked = guarded_question(el, label) if isinstance(rules, answers.ProfileFirst) else None
+            asked = guarded_question(el, label) if answers.profile_first(rules) else None
+            kind = answers.pause_kind(label, rules)
             key = None
             src = None
-            if asked:
+            if kind:  # R1: only a profile rule about the subject answers it
+                rule = answers.find(label, rules)
+                if rule is None:
+                    answers.hold(label, kind)
+                    continue
+                value = str(rule["answer"])
+                src = (filled.which_rule(label, rules, profile) or filled.Match("default", "")).source
+            elif asked:
                 value = guarded_answer(asked, rules)
                 if not value:
                     answers.hold(asked)
@@ -412,15 +421,41 @@ OWN_WORDS_JS = r"""el => [...[...(el.labels || [])].map(l => {
   el.getAttribute('aria-label'), el.getAttribute('placeholder')].filter(Boolean)"""
 
 
+def question_text(el, label):
+    """Everything this box says: its label plus its own words (aria-label, placeholder, wrapping label)."""
+    parts = [" ".join(x.split()) for x in [label, *el.evaluate(OWN_WORDS_JS)]]
+    return " ".join(dict.fromkeys(x for x in parts if x))
+
+
 def guarded_question(el, label):
     """Everything this box says, if it asks about previous applications or referrals; else None."""
-    parts = [" ".join(x.split()) for x in [label, *el.evaluate(OWN_WORDS_JS)]]
-    text = " ".join(dict.fromkeys(x for x in parts if x))
+    text = question_text(el, label)
     return text if answers.guarded(text) else None
 
 
 def asks_the_person(el, rules):
-    return isinstance(rules, answers.ProfileFirst) and bool(guarded_question(el, el.evaluate(LABEL_JS)))
+    if not isinstance(rules, answers.ProfileFirst):
+        return False
+    label = el.evaluate(LABEL_JS)
+    return bool(answers.pause_kind(question_text(el, label), rules)
+                or (answers.profile_first(rules) and guarded_question(el, label)))
+
+
+def user_rules(profile):
+    """The user's own rules for typed boxes: text_answers, then answers."""
+    return list(profile.get("text_answers") or []) + list(profile.get("answers") or [])
+
+
+def pause_gate(text, profile, rules=None):
+    """R1 for typed boxes. (False, None) = not an always-pause question. (True, answer) = it is: the answer
+    from the user's own rule about the subject, or None after the question was held for the person."""
+    kind = answers.pause_kind(text, rules if rules is not None else answers.settings(profile))
+    if not kind:
+        return False, None
+    ans = answers.own_answer(text, user_rules(profile), kind)
+    if ans is None:
+        answers.hold(text, kind)
+    return True, ans
 
 
 def guarded_answer(label, rules):
@@ -444,7 +479,15 @@ def fill_text(page, profile):
             if re.search(r"honey|trap|\bbot\b", (el.get_attribute("id") or "") + (el.get_attribute("name") or ""), re.I):
                 continue  # anti-bot trap field: real people never fill it
             label = el.evaluate(LABEL_JS)
-            asked = guarded_question(el, label) if isinstance(rules, answers.ProfileFirst) else None
+            text = question_text(el, label)
+            paused, own = pause_gate(text, profile, rules)
+            if paused:
+                if own:
+                    el.click()
+                    el.fill(own)
+                    note_rule(text, own, "text", user_rules(profile), profile, origin="text_answers")
+                continue
+            asked = guarded_question(el, label) if answers.profile_first(rules) else None
             if asked:
                 choose = is_typeahead(el)
                 value = guarded_answer(asked, rules if choose else profile.get("text_answers", []))
@@ -484,14 +527,22 @@ def fill_text(page, profile):
 def fill_textareas(page, profile):
     rules = profile.get("text_answers", [])
     profile_first = answers.enabled(profile)
+    settings = answers.settings(profile)
     for el in page.locator("textarea").all():
         try:
             if not el.is_visible() or el.input_value():
                 continue
             if not (el.get_attribute("id") or el.get_attribute("name")) and not (
-                    profile_first and guarded_question(el, el.evaluate(LABEL_JS))):
+                    (profile_first and guarded_question(el, el.evaluate(LABEL_JS)))
+                    or answers.pause_kind(question_text(el, el.evaluate(LABEL_JS)), settings)):
                 continue
             label = el.evaluate(LABEL_JS)
+            paused, own = pause_gate(question_text(el, label), profile, settings)
+            if paused:
+                if own:
+                    el.fill(own)
+                    note_rule(label, own, "textarea", rules, profile, origin="text_answers")
+                continue
             asked = guarded_question(el, label) if profile_first else None
             if asked:
                 ans = guarded_answer(asked, rules)
@@ -542,6 +593,9 @@ def essay_name(question, profile):
 
 def rich_answer(label, near, profile):
     """What fill_textareas would type into a box with this label, for rich-text editors (T22). None = leave it."""
+    paused, own = pause_gate(label, profile)  # R1: always-pause subjects, never an essay or fallback
+    if paused:
+        return own
     ans = answer_for(label, profile.get("text_answers", []))
     if not ans and re.search(r"(companies|employers).{0,40}(worked|employed)|reason for leaving|employment history", label, re.I):
         ans = profile.get("work_history") or "Please see attached resume."
@@ -676,7 +730,7 @@ def fill_selects(page, rules, profile=None):
             if not PLACEHOLDER.match(current):
                 continue
             label = sel.evaluate(LABEL_JS)
-            if isinstance(rules, answers.ProfileFirst):
+            if answers.profile_first(rules):
                 label = guarded_question(sel, label) or label
             ans = answer_for(label, rules)
             if not ans:
@@ -1276,7 +1330,7 @@ def fill_all(page, profile, rules, done):
     fill_missing_start_dates(page)
     click_agree_popups(page, profile)
     filled.save(paths.ACTIVE.dir, page.url)  # before any pause below, so the sheet shows what is filled so far
-    # nothing is held unless profile_answers_first is on
+    # held: previously applied / referral (only with profile_answers_first) and the R1 always-pause subjects (always)
     answers.ask_held(page, pause, lambda: (page.url, step_heading(page)))
     essays.ask_held(page, pause, lambda: (page.url, step_heading(page)))  # only with essays: in profile.yaml
     file_limits.ask_held(page, pause, lambda: (page.url, step_heading(page)))  # an upload box none of her files fit

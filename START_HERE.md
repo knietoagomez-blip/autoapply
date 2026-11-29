@@ -337,3 +337,11 @@ Keys in profile.yaml (all optional):
 - `linkedin_night: "23:00-07:00"` (`""` = no night window)
 
 To turn it off, set `linkedin_pacing: false`.
+
+## Questions HandsOff always leaves to you (R1)
+HandsOff never makes up an answer to these: criminal history, disability, salary or pay expectations, and relatives or family who work at the firm.
+It fills the rest of the page, then pauses once and lists them with the reason. Answer them in the browser, don't click Next or Submit, and press Continue.
+If you write a rule about the subject in `answers:` (for example `match: "salary"`), HandsOff uses it. A broad rule like "have you ever" does not count.
+To add your own never-answer questions, put regexes under `never_answer:` in profile.yaml. These always pause, even if a rule matches.
+To let a subject be answered by rules again, list it under `allow_auto:` (criminal, disability, salary, relatives).
+A wrong pattern or name is refused with a clear message before the run starts. This works with `profile_answers_first` on or off.

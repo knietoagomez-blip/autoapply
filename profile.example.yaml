@@ -144,3 +144,11 @@ answers:
 # linkedin_daily_cap: 40          # LinkedIn job pages per day, 0 = no cap
 # linkedin_gap_seconds: [20, 60]  # random wait before each LinkedIn page (min, max)
 # linkedin_night: "23:00-07:00"   # batch and retry runs skip LinkedIn then, "" = no night window
+
+# ---- R1: always-pause list (optional) ----
+# HandsOff never answers questions about criminal history, disability, salary or relatives at the firm
+# from a built-in or learned rule: the run pauses so you answer them. A rule of yours written about
+# the subject (for example match "salary") still answers.
+# never_answer:            # regexes (any case). A matching question ALWAYS pauses, even if a rule of yours matches.
+#   - "security clearance"
+# allow_auto: []           # built-in subjects to switch off: criminal, disability, salary, relatives

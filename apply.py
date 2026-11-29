@@ -289,6 +289,7 @@ def main():
     try:
         gated = approval.required(profile)
         answers.enabled(profile)
+        answers.guard_settings(profile)
         firm_limits.limits(profile)
         pacer = pacing.Pacer(pacing.settings(profile), paths.ACTIVE.dir / "pacing.json")
     except ValueError as e:

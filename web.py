@@ -168,6 +168,7 @@ def save_profile(name, raw):
     try:
         approval.required(data)
         answers.enabled(data)
+        answers.guard_settings(data)
     except ValueError as e:
         raise ValueError(f"Not saved. {e}")
     for key in ("answers", "text_answers", "checkbox_answers"):
@@ -292,8 +293,15 @@ def test_question(name, question):
     """Ask the real rules (built-in + profile.yaml) which answer a question gets, in a child process
     so paths.py picks the right person."""
     code = ("import json,re,sys,paths,answers;from workday import rules_for;"
-            "p=paths.ACTIVE.load_profile();rs=rules_for(p);n=len(rs)-len(p.get('answers') or []);"
+            "p=paths.ACTIVE.load_profile();rs=answers.guard(rules_for(p),p);n=len(rs)-len(p.get('answers') or []);"
             "q=sys.stdin.read();out=None\n"
+            "if isinstance(rs,answers.Classic):\n"
+            " r=answers.find(q,rs)\n"
+            " if r is not None:\n"
+            "  i=next(k for k,x in enumerate(rs) if x is r)\n"
+            "  out={'answer':str(r['answer']),'match':r['match'],'builtin':i<n,'index':i-n if i>=n else i}\n"
+            " elif answers.needs_person(q,rs): out={'pauses':True}\n"
+            " print(json.dumps(out));sys.exit()\n"
             "if isinstance(rs,answers.ProfileFirst):\n"
             " r=answers.find(q,rs);own=[x for x in rs if x['source']=='profile']\n"
             " if r: out={'answer':str(r['answer']),'match':r['match'],'builtin':r['source']!='profile',"

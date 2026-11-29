@@ -152,6 +152,16 @@ class NoteChanges(Pages):
         _, new = self.run_note(b, a)
         self.assertEqual(new, [])
 
+    def test_always_pause_subjects_are_never_offered(self):
+        import answers
+        import learn
+        for q in ("Do you have a disability?", "What are your salary expectations?",
+                  "Do you have any relatives currently employed by Example Bank?", "Have you ever been convicted of a felony?"):
+            self.assertTrue(learn._never(q), q)
+        self.assertFalse(learn._never("Do you hold a security clearance?"))
+        self.assertTrue(learn._never("Do you hold a security clearance?", answers.settings({"never_answer": ["clearance"]})))
+        self.assertFalse(learn._never("Are you willing to relocate?"))
+
     def test_plain_text_boxes_are_not_offered_because_fill_text_would_never_use_the_rule(self):
         b = snap(x={"label": "How many internships have you completed?"})
         a = snap(x={"label": "How many internships have you completed?", "value": "3"})

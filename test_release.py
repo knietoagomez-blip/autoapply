@@ -202,6 +202,21 @@ class H(BaseHTTPRequestHandler):
         pass
 
 print("fake web.py up", flush=True)
+if MODE in ("restart", "restart_nofile"):  # R3: first start asks for a restart after it is up
+    import threading
+    support = os.environ["HANDSOFF_SUPPORT_DIR"]
+    with open(os.path.join(support, "starts.log"), "a") as f:
+        f.write("start\\n")
+    def ask():
+        time.sleep(1.5)
+        marker = os.path.join(support, "asked-once")
+        if os.path.exists(marker):
+            return
+        open(marker, "w").write("1")
+        if MODE == "restart":
+            open(os.path.join(support, "restart-request"), "w").write("1\\n")
+        os._exit(75)
+    threading.Thread(target=ask, daemon=True).start()
 class S(HTTPServer):
     def server_bind(self):  # skip HTTPServer's reverse DNS lookup: it can stall 30 s or more on CI Macs
         import socketserver
@@ -423,6 +438,36 @@ class Bootstrap(BootstrapBase):
         state, _, _ = self.launch_ok()
         self.assertEqual(state["state"], "same")
         self.assertNotIn("download handsoff-source.zip\n", self.calls_text())
+
+    def starts(self):
+        try:
+            return (self.support / "starts.log").read_text().count("start")
+        except FileNotFoundError:
+            return 0
+
+    def test_r3_restart_request_with_exit_75_runs_bootstrap_again(self):
+        self.publish(make_zip("restart", build=1))
+        p = self.start()
+        deadline = time.time() + 40
+        while time.time() < deadline and not (self.starts() >= 2 and self.ping()):
+            self.assertIsNone(p.poll(), "bootstrap must keep running across the restart")
+            time.sleep(0.2)
+        self.assertEqual(self.starts(), 2)
+        self.assertFalse((self.support / "restart-request").exists())
+        self.assertIsNotNone(self.ping())
+        p.send_signal(signal.SIGTERM)
+        out, _ = p.communicate(timeout=20)
+        self.assertEqual(p.returncode, 0, out.decode())
+        self.assertIn("Restarting HandsOff to update.", out.decode())
+        log = (self.support / "logs" / "launcher.log").read_text()
+        self.assertEqual(log.count("Restarting HandsOff to update."), 1, "no doubled log lines")
+
+    def test_r3_exit_75_without_the_file_is_an_ordinary_exit(self):
+        self.publish(make_zip("restart_nofile", build=1))
+        code, out = self.launch_fail()
+        self.assertEqual(code, 75, out)
+        self.assertEqual(self.starts(), 1)
+        self.assertNotIn("Restarting HandsOff", out)
 
     def test_b_unverified_update_keeps_installed(self):
         v1 = self.publish(make_zip(build=1))

@@ -67,6 +67,10 @@ It writes the public key to `release_keys/handsoff-ed25519.pub` (commit it) and 
 
 Key rotation: run `make_signing_key.py --force`, commit the new `.pub`, replace the secret. A new key needs a new DMG: apps built with the old key refuse new-key archives and stay on their installed version until the tester downloads the new app. If the private key may have leaked, rotate at once.
 
+## Updates while the app is open
+
+Every 30 minutes the open app reads `handsoff-source.sha256` (from `HANDSOFF_RELEASE_URL`, which bootstrap.sh exports) and compares it with its own `HANDSOFF_VERSION`. A newer sha that is not in `skip-version` shows the banner "Restart to update". The button writes `restart-request` in the support folder and exits web.py with code 75. bootstrap.sh sees the file plus code 75, deletes the file and runs itself again in the same process (the app keeps tracking it), so the normal path runs: download, SHA-256 and signature check, env, health check, rollback. web.py never downloads or installs anything. Code 75 without the file is treated like any other exit.
+
 ## Unsigned app and later notarization
 
 The app itself uses an ad-hoc local signature, which does not identify a developer and does not pass Gatekeeper. After macOS blocks the app, users can open **System Settings > Privacy & Security**, scroll to **Security**, click **Open Anyway** next to HandsOff, and confirm. If that button is not shown, Control-click HandsOff in Applications, choose **Open**, and confirm. Browser-downloaded DMGs carry quarantine metadata; do not strip it or recommend `xattr` commands as the normal install path. The DMG download itself is not signed by a developer identity; the source updates after it are.

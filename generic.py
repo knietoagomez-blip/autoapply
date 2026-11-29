@@ -16,6 +16,7 @@ import file_limits
 import greenhouse_upload
 import filled
 import icims_auth
+import progress
 from workday import ask_human, answer_for, fill_radios, best_option, signature as step_heading
 from workday import SOURCE_QUESTION, best_sources, word_re
 import workday
@@ -1496,6 +1497,35 @@ OUTCOME_STATUS = {"confirmed": "submitted", "already": "skipped:already applied"
 
 
 def apply_generic(page, profile, auto_submit=False):
+    progress.emit("opening")
+    try:
+        return _apply_generic(page, profile, auto_submit)
+    finally:
+        progress.emit("done")
+
+
+STEP_JS = """() => {
+  const out = [], sel = '[class*="step" i],[class*="progress" i],[class*="wizard" i],[aria-label*="step" i],[aria-label*="progress" i],[role="progressbar"]';
+  for (const e of document.querySelectorAll(sel)) {
+    if (!e.offsetParent && e.tagName !== 'BODY') continue;
+    const t = (e.innerText || '').trim();
+    if (t && t.length < 120) out.push(t);
+    const n = e.getAttribute('aria-valuenow'), m = e.getAttribute('aria-valuemax');
+    if (n && m) out.push(n + ' of ' + m);
+    if (out.length > 40) break;
+  }
+  return out;
+}"""
+
+
+def page_step(page):
+    try:
+        return progress.step_of(page.evaluate(STEP_JS))
+    except Exception:
+        return None, None
+
+
+def _apply_generic(page, profile, auto_submit=False):
     answers.reset()
     essays.reset()
     file_limits.reset()
@@ -1514,6 +1544,8 @@ def apply_generic(page, profile, auto_submit=False):
     for _ in range(15):
         page = real
         wait_until_stable(page)
+        _pg, _tot = page_step(page)
+        progress.emit("filling", _pg or len(visited) + 1, _tot)
         fr = embedded_form(real)
         if fr is not None:
             if not told:
@@ -1525,6 +1557,7 @@ def apply_generic(page, profile, auto_submit=False):
             ask_human("CAPTCHA on screen. Solve it in the browser (don't click anything else).")
             page.wait_for_timeout(2000)
         if icims_auth.handle(page, profile, pause):
+            progress.emit("signing_in")
             continue
         out = page_outcome(page)
         if out:
@@ -1556,10 +1589,12 @@ def apply_generic(page, profile, auto_submit=False):
             print("  asked the site to email a code:", send.inner_text().strip())
             page.wait_for_timeout(3000)
         if is_code_page(page):
+            progress.emit("signing_in")
             handle_code_page(page, profile)
             continue
         if "email_link" not in done and is_link_page(page):
             done.add("email_link")  # once per application, so a page that keeps saying it can't loop
+            progress.emit("signing_in")
             handle_link_page(real, profile)
             continue
         fill_all(page, profile, rules, done)
@@ -1575,6 +1610,7 @@ def apply_generic(page, profile, auto_submit=False):
             submit = find_button(page, APPLY_BTN)  # e.g. SuccessFactors: the final button just says "Apply"
         if submit and not nxt:
             if not auto_submit:
+                progress.emit("review")
                 pause(page, greenhouse_upload.warning(page, uploads_sent(done))
                       + "Review page. Check everything, then click Submit in the browser yourself.")
                 return assessments.submitted_note(page_text(page)) if page_outcome(page) == "confirmed" else "reviewed"

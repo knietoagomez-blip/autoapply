@@ -430,8 +430,10 @@ class Run:
             if skip:
                 self.send("s")
             return
-        self.send("")
+        # clear first: the script can answer the Enter and print its next prompt before send() returns,
+        # and clearing afterwards would wipe that new pause (the page would never see it)
         self._clear_pause()
+        self.send("")
 
     def submitted(self):
         """The pause card's "I submitted it": the script marks the job submitted and goes on."""

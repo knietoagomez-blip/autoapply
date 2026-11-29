@@ -67,7 +67,9 @@ def _fill(page, email, password, profile):
     mail = _field(page, ['input[type="email"]', 'input[autocomplete="email"]',
                          'input[name*="email" i]', 'input[id*="email" i]',
                          'input[name*="username" i]'])
-    pw = _field(page, ['input[type="password"]'])
+    pw = page.locator('input[type="password"]:visible:not([name*="confirm" i]):not([id*="confirm" i]):not([name*="verify" i])').first
+    if not pw.count():
+        pw = _field(page, ['input[type="password"]'])
     if not mail or not pw:
         return False
     mail.fill(email)
@@ -122,7 +124,7 @@ def _attempt(page, profile, pause):
     if not email:
         pause(page, "Add an email address to this profile, or sign in to iCIMS in the browser, then press Continue.")
         return True
-    if not known:
+    if not known and page.locator('input[type="password"]:visible').count() < 2:
         create = _button(page, re.compile(r"^\s*(create account|register|sign up)\s*$", re.I))
         if create:
             create.click(timeout=5000)

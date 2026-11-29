@@ -43,6 +43,26 @@ class Records(unittest.TestCase):
 
 
 class MockPage(unittest.TestCase):
+    def test_open_registration_form_submits_once_after_fields_are_filled(self):
+        html = """<html><body><h1>Create Account</h1>
+          <input type='email'><input type='password' name='password'>
+          <input type='password' name='confirmPassword'>
+          <button onclick='window.attempts=(window.attempts||0)+1;
+            if(document.querySelector("[name=password]").value && document.querySelector("[name=confirmPassword]").value)
+              document.querySelector("h1").textContent="Account created"'>Create Account</button></body></html>"""
+        with tempfile.TemporaryDirectory() as d, sync_playwright() as p:
+            person = SimpleNamespace(dir=Path(d), accounts=Path(d) / "accounts.json", secrets=Path(d) / "secrets.env")
+            browser = p.chromium.launch()
+            page = browser.new_page()
+            page.route("**/*", lambda route: route.fulfill(body=html, content_type="text/html"))
+            page.goto("https://careers-sample.icims.com/jobs/1/create")
+            icims_auth.TRIED.clear()
+            with patch.object(paths, "ACTIVE", person), patch.dict(os.environ, {"ICIMS_PASSWORD": "made-up-password"}):
+                self.assertTrue(icims_auth.handle(page, {"email": "person@example.test", "_firm": "Sample"},
+                                                  lambda *_: None))
+            self.assertEqual(page.evaluate("window.attempts"), 1)
+            browser.close()
+
     def test_failed_signin_pauses_and_is_not_retried(self):
         html = """<html><body><h1>Sign in</h1><input type='email'><input type='password'>
           <button onclick='window.attempts=(window.attempts||0)+1'>Sign in</button></body></html>"""

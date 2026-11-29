@@ -1552,10 +1552,50 @@ OUTCOME_STATUS = {"confirmed": "submitted", "already": "skipped:already applied"
                   "closed": "skipped:posting closed"}
 
 
-def apply_generic(page, profile, auto_submit=False):
+REVIEW_WORDS = "Review page. Check everything, then click Submit in the browser yourself."
+LAST_REVIEW = {"message": ""}  # R20: the message of the review page a queued job stopped at
+
+
+def review_message(page, done):
+    """The words of the review pause. The normal path and the queue's review pass print the same ones."""
+    return greenhouse_upload.warning(page, uploads_sent(done)) + REVIEW_WORDS
+
+
+def review_result(page):
+    """Status of a job whose review pause just ended: 'reviewed', or the confirmed note."""
+    return assessments.submitted_note(page_text(page)) if page_outcome(page) == "confirmed" else "reviewed"
+
+
+_ALIVE_JS = r"""() => {
+  const fields = [...document.querySelectorAll('input,select,textarea')].filter(e => e.offsetParent !== null
+    && !/^(hidden|search|submit|button|image|reset)$/.test(e.type)
+    && !/search|keyword|^q$|query|newsletter/i.test((e.name || '') + ' ' + (e.id || '') + ' ' + (e.placeholder || ''))).length;
+  const btn = [...document.querySelectorAll('button,input[type=submit],input[type=button],[role=button],a')].some(b =>
+    b.offsetParent !== null && /^\s*(submit|send( my)? application|complete( my)? application|finish( my)?( application)?)/i.test(b.innerText || b.value || ''));
+  return fields > 0 || btn;
+}"""
+
+
+def review_alive(page):
+    """R20: is a queued tab still on its form (a field or a Submit button, in the page or an application frame)?"""
+    try:
+        if page.is_closed():
+            return False
+        for fr in page.frames:
+            try:
+                if fr.evaluate(_ALIVE_JS):
+                    return True
+            except Exception:
+                pass
+    except Exception:
+        pass
+    return False
+
+
+def apply_generic(page, profile, auto_submit=False, queue=False):
     progress.emit("opening")
     try:
-        return _apply_generic(page, profile, auto_submit)
+        return _apply_generic(page, profile, auto_submit, queue)
     finally:
         progress.emit("done")
 
@@ -1581,7 +1621,7 @@ def page_step(page):
         return None, None
 
 
-def _apply_generic(page, profile, auto_submit=False):
+def _apply_generic(page, profile, auto_submit=False, queue=False):
     answers.reset()
     essays.reset()
     file_limits.reset()
@@ -1667,10 +1707,15 @@ def _apply_generic(page, profile, auto_submit=False):
             submit = find_button(page, APPLY_BTN)  # e.g. SuccessFactors: the final button just says "Apply"
         if submit and not nxt:
             if not auto_submit:
+                msg = review_message(page, done)
+                if queue:  # R20: apply.py walks the queued tabs later; the queue emits its own progress
+                    LAST_REVIEW["message"] = msg
+                    filled.save(paths.ACTIVE.dir, page.url)
+                    live_thumb.snap(page, paths.ACTIVE.dir, force=True)
+                    return "queued"
                 progress.emit("review")
-                pause(page, greenhouse_upload.warning(page, uploads_sent(done))
-                      + "Review page. Check everything, then click Submit in the browser yourself.")
-                return assessments.submitted_note(page_text(page)) if page_outcome(page) == "confirmed" else "reviewed"
+                pause(page, msg)
+                return review_result(page)
             safe_click(page, submit)
             page.wait_for_timeout(5000)
             return "submitted"

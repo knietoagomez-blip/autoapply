@@ -48,6 +48,7 @@ import assessments
 import ats
 import live_thumb
 import manual_submit
+import filled
 import progress
 import program_guard
 import dedupe
@@ -57,6 +58,7 @@ import stdin_peek
 import csvstore
 from csvstore import TrackerError
 from tracker import load_rows, save_rows
+import generic
 from generic import apply_generic, handle_cookie_banner
 from workday import apply_workday, ask_human
 
@@ -265,6 +267,28 @@ def refuse_linkedin(job, why):
         job["notes"] = (job.get("notes", "") + " | " + why).strip(" |")
 
 
+QUEUE_MAX = 10
+
+
+def uses_home_tab(job):
+    """R20: rows that never join the review queue run in the home tab, the old way (Workday, Easy Apply)."""
+    return is_workday(job["url"]) or "Easy Apply" in job.get("notes", "")
+
+
+class ReviewQueue:
+    """R20: jobs filled up to their review page, waiting for the review pass. Always true, even while empty,
+    so `queue=bool(queued)` means "queue mode is on"."""
+
+    def __init__(self, size):
+        self.size, self.pending, self.n = size, [], 0
+
+    def __bool__(self):
+        return True
+
+    def full(self):
+        return len(self.pending) >= self.size
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("url", nargs="*")
@@ -273,7 +297,18 @@ def main():
     ap.add_argument("--limit", type=int, default=25)
     ap.add_argument("--retry", action="store_true", help="work through rows marked retry_later instead of new")
     ap.add_argument("--profile", help="which person in profiles/ (read by paths.py)")
+    ap.add_argument("--queue", type=int, default=None, metavar="N",
+                    help="fill up to N applications to their review page first, then review them one by one (1 to 10)")
     a = ap.parse_args()
+    if a.queue is not None:
+        if not 1 <= a.queue <= QUEUE_MAX:
+            raise SystemExit(f"--queue takes a number from 1 to {QUEUE_MAX}.")
+        if a.auto_submit:
+            raise SystemExit("--queue can't be used with --auto-submit: a queue only collects review pages.")
+        if a.url:
+            raise SystemExit("--queue works for batch and --retry runs, not for links passed by hand.")
+        if not a.yes:
+            raise SystemExit("--queue needs --yes.")
 
     bad = [u for u in a.url if not re.match(r"https?://", u)]
     if bad:
@@ -291,6 +326,8 @@ def main():
     profile = paths.ACTIVE.load_profile()
     live_thumb.configure(profile.get("live_thumbnail", True))  # R24
     live_thumb.clear(paths.ACTIVE.dir)
+    if a.queue:
+        filled.clear_tabs(paths.ACTIVE.dir)  # R20
     try:
         gated = approval.required(profile)
         answers.enabled(profile)
@@ -370,6 +407,86 @@ def main():
             str(paths.ACTIVE.browser), headless=False,
             args=["--deny-permission-prompts", "--hide-crash-restore-bubble"])  # no location prompts / restore popups
         page = ctx.pages[0] if ctx.pages else ctx.new_page()
+        home = page
+        queued = ReviewQueue(a.queue) if a.queue else None  # R20: None = the old way, no queue anywhere
+
+        def tidy():
+            """Close the tabs a job left behind. The home tab and the queue's tabs stay (R20)."""
+            if not queued:
+                for extra in ctx.pages[1:]:
+                    extra.close()
+                return
+            keep = [home] + [e["tab"] for e in queued.pending]
+            for extra in list(ctx.pages):
+                if not any(extra is k for k in keep):
+                    try:
+                        extra.close()
+                    except Exception:
+                        pass
+
+        def tab_ready(tab):
+            """The queued tab still shows its form? Reload once if not (R20)."""
+            if generic.review_alive(tab):
+                return True
+            try:
+                if tab.is_closed():
+                    return False
+                tab.reload(wait_until="domcontentloaded")
+                tab.wait_for_timeout(2500)
+            except Exception:
+                return False
+            return generic.review_alive(tab)
+
+        def review_pass():
+            """R20: walk the filled tabs in order. The same review pause as always; Submit is never clicked."""
+            total = len(queued.pending)
+            for k, e in enumerate(list(queued.pending), 1):
+                job, tab = e["job"], e["tab"]
+                print(f"\n== review {k} of {total}: {job['firm']} | {job['title']}\n   {job['url']}")
+                progress.emit("review", k, total)
+                meta = {"url": job["url"], "firm": job["firm"], "title": job["title"]}
+                try:
+                    if not tab.is_closed() and generic.page_outcome(tab) == "confirmed":
+                        set_result(job, generic.review_result(tab))  # it was already sent from this tab
+                        print("  this tab already shows a confirmation")
+                    elif not tab_ready(tab):
+                        job["status"] = "retry_later"
+                        job["notes"] = (job["notes"] + " | review page expired while queued").strip(" |")
+                        print("  review page expired while queued")
+                    else:
+                        tab.bring_to_front()
+                        filled.restore(paths.ACTIVE.dir, e["sheet"])
+                        filled.save_tab(paths.ACTIVE.dir, e["n"], e["sheet"], {**meta, "state": "reviewing"})
+                        manual_submit.start_job(ctx, tab)  # a confirmation in another queued tab doesn't count here
+                        try:
+                            generic.pause(tab, e["message"])
+                            set_result(job, generic.review_result(tab))
+                        except manual_submit.SubmittedByHand as ex:
+                            record_submitted_by_hand(job, ex)
+                        filled.save_tab(paths.ACTIVE.dir, e["n"], e["sheet"], {**meta, "state": "done"})
+                except Exception as ex:
+                    print("  error:", ex)
+                    job["status"], job["notes"] = "error", str(ex)[:200]
+                manual_submit.stop()
+                print("  ->", job["status"])
+                save(job)
+                queued.pending.remove(e)
+                try:
+                    tab.close()
+                except Exception:
+                    pass
+
+        def note_unreviewed():
+            """HandsOff is closing: rows still waiting keep their status and say why (once)."""
+            note = "queued, not reviewed when HandsOff closed " + time.strftime("%Y-%m-%d")
+            for e in list(queued.pending):
+                job = e["job"]
+                if "queued, not reviewed" not in job["notes"]:
+                    job["notes"] = (job["notes"] + " | " + note).strip(" |")
+                try:
+                    save(job)
+                except Exception:
+                    pass
 
         def _on_dialog(d):
             # alert()/confirm()/"leave site?" popups freeze every page action until answered
@@ -383,6 +500,8 @@ def main():
             pg.on("dialog", _on_dialog)
         try:
             for job in jobs:
+                if queued:
+                    tidy()  # a job that ended early (skipped, closed) may have left its tab
                 if gated:  # check again right before each job, against the file as it is now
                     why = approval.refusal(load_rows(), job["url"], mode)
                     if why:
@@ -448,6 +567,13 @@ def main():
                         save(job)
                         print(f"  -> {job['status']} ({why})")
                         continue
+                parked = False  # R20: filled to the review page, waiting in the queue
+                if queued:
+                    if uses_home_tab(job):
+                        page = home
+                    else:
+                        page = ctx.new_page()
+                        progress.emit("queue", len(queued.pending) + 1, queued.size)
                 try:
                     manual_submit.start_job(ctx)  # confirmations already open don't count for this job
                     url, work = job["url"], page
@@ -490,7 +616,17 @@ def main():
                     if is_workday(url):
                         set_result(job, apply_workday(work, url, profile, a.auto_submit))
                     else:
-                        set_result(job, apply_generic(work, profile, a.auto_submit))
+                        res = apply_generic(work, profile, a.auto_submit, queue=bool(queued))
+                        if res == "queued":
+                            queued.n += 1
+                            sheet = filled.sheet(work.url)
+                            queued.pending.append({"job": job, "tab": work, "sheet": sheet, "n": queued.n,
+                                                   "message": generic.LAST_REVIEW["message"]})
+                            filled.save_tab(paths.ACTIVE.dir, queued.n, sheet,
+                                            {"url": job["url"], "firm": job["firm"], "title": job["title"], "state": "queued"})
+                            parked = True
+                        else:
+                            set_result(job, res)
                 except manual_submit.SubmittedByHand as e:
                     record_submitted_by_hand(job, e)
                 except SystemExit:  # HandsOff closed mid-job: keep its status, say why, let the exit go on
@@ -506,11 +642,21 @@ def main():
                     print("  error:", e)
                     job["status"], job["notes"] = "error", str(e)[:200]
                 manual_submit.stop()
-                print("  ->", job["status"])
-                save(job)
-                for extra in ctx.pages[1:]:
-                    extra.close()
-                page = ctx.pages[0]
+                if parked:
+                    print("  -> filled, waiting for review")
+                else:
+                    print("  ->", job["status"])
+                    save(job)
+                tidy()
+                page = home if queued else ctx.pages[0]
+                if parked and queued.full():
+                    review_pass()
+            if queued:
+                review_pass()  # rows ran out, or pacing / quit stopped the filling: review what is filled
+        except SystemExit:
+            if queued:
+                note_unreviewed()
+            raise
         finally:
             live_thumb.clear(paths.ACTIVE.dir)  # R24
             try:

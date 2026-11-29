@@ -209,6 +209,15 @@ class SupportTests(Base):
         with zipfile.ZipFile(j["path"]) as z:
             self.assertFalse(any("/" in n or "\\" in n for n in z.namelist()))  # flat: no folders at all
 
+    def test_review_queue_sheets_never_reach_a_report(self):  # R20
+        d = self.box_.person / "filled_fields"
+        d.mkdir()
+        (d / "1.json").write_text('{"fields": [{"value": "secret-sheet"}]}', encoding="utf-8")
+        (d / "index.json").write_text("[]", encoding="utf-8")
+        files = self.zipped(self.build())
+        self.assertFalse(any("filled_fields/" in n or n in ("1.json", "index.json") for n in files))
+        self.assertNotIn("secret-sheet", "\n".join(files.values()))
+
     def test_counts_file_has_counts_only(self):
         counts = self.zipped(self.build())["tracker-counts.json"]
         self.assertNotIn("http", counts)

@@ -362,3 +362,13 @@ In Live run, a small card shows a recent picture of the browser page, for when C
 - `daily_application_cap: 20`: batch and retry runs stop after that many applications started in a local day (`0` = no cap).
 - When either one applies, the run ends with a line like `Stopped: Daily application cap reached (20) 2026-11-29`. Jobs not reached keep their status.
 - Links you pass by hand only get a warning. These keys are separate from `linkedin_pacing`: turning that off does not turn them off.
+
+## Fill first, review after (R20)
+`python apply.py --yes --queue 5` fills up to 5 applications to their review page first, each in its own browser tab, without stopping between them. Then it brings each tab to the front, one by one, for you to check. HandsOff never clicks Submit.
+
+- N is 1 to 10. Only for batch and `--retry` runs, and not with `--auto-submit`.
+- Pauses that need you right away (CAPTCHA, emailed code, fields it can't answer) still happen at once.
+- Workday and LinkedIn Easy Apply rows run the normal way, in place.
+- A review page that expired while waiting is reloaded once; if the form is gone the row becomes `retry_later`.
+- If HandsOff closes mid-queue, rows not yet reviewed keep their status and get a note.
+- The web app switch comes later; for now this is command line only.

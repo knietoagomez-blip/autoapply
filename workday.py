@@ -114,12 +114,30 @@ DUMP_JS = r"""() => {
   const aidOf = e => e.getAttribute('data-automation-id') || '';
   const label = e => { const f = e.closest('[data-automation-id^="formField"]') || e.closest('fieldset');
                        return ((f && f.innerText) || e.getAttribute('aria-label') || '').trim().slice(0, 120); };
-  const secret = e => e.type === 'password' || /password/i.test(aidOf(e) + ' ' + e.id + ' ' + (e.name || ''));
+  // password, passcode and PIN boxes, judged by the box's OWN names and labels (a sign-in form's heading
+  // mentions a password too, and its email box should stay readable)
+  const SECRET = /pass ?word|pass ?code|pass ?phrase|passwd|\bpwd\b|\bpin\b|\bpin ?code\b/i;
+  const ownWords = e => {
+    const f = e.closest('[data-automation-id^="formField"]') || e.closest('fieldset');
+    const heading = f && f.querySelectorAll('input:not([type=hidden]), textarea').length === 1
+      ? ((f.querySelector('legend, label') || {}).innerText || '') : '';
+    const by = (e.getAttribute('aria-labelledby') || '').split(/\s+/)
+      .map(id => (document.getElementById(id) || {}).innerText || '');
+    return [heading, ...by, ...[...(e.labels || [])].map(l => l.innerText), aidOf(e), e.id, e.getAttribute('name'),
+            ...['autocomplete', 'placeholder', 'aria-label'].map(a => e.getAttribute(a))]
+      .join(' | ').replace(/([a-z0-9])([A-Z])/g, '$1 $2').replace(/[_\-\[\].]+/g, ' ');
+  };
+  const secret = e => e.type === 'password' || SECRET.test(ownWords(e));
   // real markup, without scripts/styles/icons and without anything typed into password boxes
   const html = (e, max) => {
     const c = e.cloneNode(true);
+    // judged on the page's own boxes (a copy has lost its labels), then removed from the matching copy
+    const boxes = n => [n, ...n.querySelectorAll('input')];
+    const copies = boxes(c);
+    boxes(e).forEach((x, i) => {
+      if (x.tagName === 'INPUT' && secret(x)) ['value', 'aria-valuenow', 'aria-valuetext', 'data-value'].forEach(a => copies[i].removeAttribute(a));
+    });
     c.querySelectorAll('script,style,svg,noscript').forEach(x => x.remove());
-    [c, ...c.querySelectorAll('input')].forEach(x => { if (x.tagName === 'INPUT' && secret(x)) x.removeAttribute('value'); });
     return c.outerHTML.slice(0, max);
   };
   const buttons = [...document.querySelectorAll('button,a,[role=button],input[type=submit],input[type=button]')]
@@ -128,7 +146,7 @@ DUMP_JS = r"""() => {
   const fields = [...document.querySelectorAll('input,select,textarea,button[aria-haspopup],[role=combobox],[role=listbox]')]
     .filter(e => e.type !== 'hidden' && (shown(e) || e.type === 'file'))
     .map(e => ({tag: e.tagName, type: e.type || e.getAttribute('role'), id: e.id, name: e.getAttribute('name') || '',
-                aid: aidOf(e), label: label(e), value: secret(e) ? '(hidden)' : (e.value || '').slice(0, 60),
+                aid: aidOf(e), label: label(e), value: secret(e) ? (e.value ? '(hidden)' : '') : (e.value || '').slice(0, 60),
                 required: e.required || e.getAttribute('aria-required') === 'true',
                 invalid: e.getAttribute('aria-invalid') === 'true'}));
   const aids = [...new Set([...document.querySelectorAll('[data-automation-id]')].filter(shown).map(aidOf))];

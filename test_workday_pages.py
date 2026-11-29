@@ -1,6 +1,7 @@
 """Workday pages and boxes that needed a person: "already applied" and closed postings, upload limits, date
 questions, plus two past fixes that had no test. Mock pages only, nothing goes online, made-up data.
 Run: python test_workday_pages.py"""
+import json
 import tempfile
 import unittest
 from pathlib import Path
@@ -186,6 +187,58 @@ class PastFixes(Pages):
                               '<input id="z" type="text"></div>')
         workday.fill_text(self.page, {"zip": "00000", "postal_code": "00000"})
         self.assertEqual(self.page.locator("#z").input_value(), "00000")
+
+
+class DebugSecrets(unittest.TestCase):
+    """The Workday debug file must never hold what is in a password, passcode or PIN box."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.pw = sync_playwright().start()
+        cls.browser = cls.pw.chromium.launch()
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.browser.close()
+        cls.pw.stop()
+
+    def dump(self, html):
+        page = self.browser.new_page()
+        self.addCleanup(page.close)
+        page.route("**/*", lambda route: route.abort())
+        page.set_content(html)
+        out = Path(tempfile.mkdtemp()) / "debug_fields.json"
+        workday.NOTES.clear()
+        workday.DUMPS.clear()
+        with patch.object(workday.paths.ACTIVE, "debug", out):
+            workday.dump_page(page, "test")
+        text = out.read_text()
+        return text, json.loads(text)
+
+    def test_secret_values_are_nowhere_in_the_file(self):
+        secret = "made-up-4821937"
+        boxes = ('<label for="a">Password</label><input id="a" type="text" value="{v}">',
+                 '<label for="b">Enter your passcode</label><input id="b" type="text" value="{v}">',
+                 '<label for="c">PIN</label><input id="c" type="tel" value="{v}" data-value="{v}">',
+                 '<input data-automation-id="userPin" type="text" value="{v}" aria-valuenow="{v}">',
+                 '<div data-automation-id="formField-x"><label>4-digit PIN code</label><input type="text" value="{v}"></div>',
+                 '<span id="lbl">Pass code</span><input aria-labelledby="lbl" type="text" value="{v}">',
+                 '<input type="password" value="{v}">')
+        for box in boxes:
+            text, data = self.dump(f'<div role="alert"><form>{box.format(v=secret)}</form></div>')
+            self.assertNotIn(secret, text, box)  # fields, page_html, form_fields and error markup
+            self.assertEqual([f["value"] for f in data["fields"]], ["(hidden)"], box)
+
+    def test_ordinary_boxes_stay_readable(self):
+        text, data = self.dump(
+            '<fieldset><legend>Sign in with your email and password</legend>'
+            '<label for="e">Email Address</label><input id="e" type="text" value="reader@example.com">'
+            '<label for="p">Password</label><input id="p" type="password" value="made-up-secret"></fieldset>'
+            '<label for="s">Shipping address</label><input id="s" type="text" value="1 Example Road">'
+            '<label for="o">Your opinion</label><input id="o" type="text">')
+        self.assertEqual([f["value"] for f in data["fields"]],
+                         ["reader@example.com", "(hidden)", "1 Example Road", ""])
+        self.assertNotIn("made-up-secret", text)
 
 
 if __name__ == "__main__":

@@ -103,6 +103,8 @@ class BrowserAccessibilityTests(A11yBase):
         for screen in screens:
             page.locator(f'#nav button[data-s="{screen}"]').click()
             page.wait_for_timeout(20)
+            if screen == "doctor":  # it redraws when its checks arrive, which would remove the buttons mid-test
+                page.locator("#drSum").wait_for()
             page.keyboard.press("Tab")  # navigation by click resets keyboard modality
             controls = page.locator("button:visible:not(:disabled), a[href]:visible, summary:visible")
             for i in range(controls.count()):

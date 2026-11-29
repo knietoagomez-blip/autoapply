@@ -52,6 +52,7 @@ const HO = {
 <script src="/app/migrate.js"></script>
 <script src="/app/runsummary.js"></script>
 <script src="/app/followup.js"></script>
+<script src="/app/location.js"></script>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Newsreader:opsz,wght@6..72,400;6..72,500&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@300;400;500&display=swap">
 <style>
 /* HandsOff wordmark: Montserrat ExtraBold, bundled in webapp/fonts so it works offline (SIL OFL, see OFL.txt). */
@@ -390,6 +391,7 @@ dialog.note::backdrop{-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px
 <link rel="stylesheet" href="/app/migrate.css">
 <link rel="stylesheet" href="/app/runsummary.css">
 <link rel="stylesheet" href="/app/followup.css">
+<link rel="stylesheet" href="/app/location.css">
 </head>
 <body>
 <div class="shell">
@@ -857,7 +859,7 @@ function fits(){
 /* ---------- Applications ---------- */
 function filtered(){
   const q=S.q.toLowerCase().trim();
-  return sortRows(S.rows.filter(r=>inTab(r,S.filter)&&(!HO.ats||HO.ats.match(r))&&(!q||(r.firm+" "+r.title+" "+r.location+" "+r.desk+" "+r.notes+" "+(r.my_notes||"")).toLowerCase().includes(q))));
+  return sortRows(S.rows.filter(r=>inTab(r,S.filter)&&(!HO.ats||HO.ats.match(r))&&(!HO.loc||HO.loc.match(r))&&(!q||(r.firm+" "+r.title+" "+r.location+" "+r.desk+" "+r.notes+" "+(r.my_notes||"")).toLowerCase().includes(q))));
 }
 function selBar(){const sel=(S.approval?picked().filter(r=>!applyBlocked(r)):[...S.selected].filter(u=>S.rows.some(r=>r.url===u))),busy=running();
   return `<button class="btn primary" id="go" ${sel.length&&!busy?"":"disabled"}>${ic("arrow")}Apply to ${sel.length||""} selected</button>`}

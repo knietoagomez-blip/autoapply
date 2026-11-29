@@ -22,6 +22,9 @@ search:
   # Optional cost and size limits (python find_jobs.py --estimate shows the plan and the most it can cost):
   # max_linkedin_results: 500       # paid LinkedIn results for the whole run, across all queries
   # apify_price_per_1000: 0.40      # for the estimate; check apify.com/valig/linkedin-jobs-scraper
+  # apify_build: "1.2.3"            # pin an Apify actor build; omit to use the actor's default
+  # apify_max_usd_per_run: 1.00     # skip queries whose maximum estimated cost would exceed this run cap
+  # apify_max_usd_per_month: 5.00   # cumulative UTC-month cap; spend is tracked in DATA_ROOT/apify_spend.json
   # workday_max_results: 200        # per firm and query; a NOTE is printed when a firm has more
   # max_detail_fetches: 100         # Workday descriptions fetched per run (only with eligibility settings)
 

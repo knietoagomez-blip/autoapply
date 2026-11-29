@@ -16,7 +16,7 @@ MOCK = (Path(__file__).parent / "mocks" / "greenhouse_react_select.html").resolv
 EXAMPLE = yaml.safe_load((Path(__file__).parent / "profile.example.yaml").read_text())  # its answer rules
 PROFILE = dict(EXAMPLE, first_name="Test", last_name="Person", email="t@example.com", phone="5555550100",
                address1="1 Main St", city="New Brunswick", state="NJ", postal_code="08901",
-               country="United States of America", school="Rutgers New Brunswick", major="Finance",
+               country="United States of America", school="Hudson New Brunswick", major="Finance",
                degree="Bachelor", grad_year=2028, linkedin_url="")
 
 
@@ -47,7 +47,7 @@ class Greenhouse(unittest.TestCase):
     def test_dropdowns_are_picked_not_typed(self):
         chosen, _ = self.run_form()
         self.assertEqual(chosen, {
-            "country": "United States", "school--0": "Rutgers, the State University of New Jersey - New Brunswick",
+            "country": "United States", "school--0": "Hudson, the State University of New Jersey - New Brunswick",
             "degree--0": "Bachelor's Degree", "discipline--0": "Finance",
             "question_4": "No", "question_5": "Job Board", "question_6": "Yes", "question_7": "No",
             "question_8": "No", "gender": "Decline To Self Identify",
@@ -65,16 +65,16 @@ class Greenhouse(unittest.TestCase):
         self.assertNotIn("discipline--0", chosen)
 
     def test_ambiguous_school_is_left_for_the_person(self):
-        chosen, _ = self.run_form(school="Rutgers")  # Camden, Newark and New Brunswick all match
+        chosen, _ = self.run_form(school="Hudson")  # Camden, Newark and New Brunswick all match
         self.assertNotIn("school--0", chosen)
 
     def test_school_fallback_when_campus_not_listed(self):
-        chosen, _ = self.run_form(school="Rutgers Piscataway", school_fallback="Rutgers")  # no such option
-        self.assertTrue(chosen.get("school--0", "").startswith("Rutgers, the State University of New Jersey"))
+        chosen, _ = self.run_form(school="Hudson Piscataway", school_fallback="Hudson")  # no such option
+        self.assertTrue(chosen.get("school--0", "").startswith("Hudson, the State University of New Jersey"))
 
     def test_school_fallback_not_used_when_campus_listed(self):
-        chosen, _ = self.run_form(school_fallback="Rutgers")
-        self.assertEqual(chosen["school--0"], "Rutgers, the State University of New Jersey - New Brunswick")
+        chosen, _ = self.run_form(school_fallback="Hudson")
+        self.assertEqual(chosen["school--0"], "Hudson, the State University of New Jersey - New Brunswick")
 
     def test_short_labels_only_for_school(self):
         p = dict(PROFILE)

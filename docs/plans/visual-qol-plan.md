@@ -3,7 +3,7 @@
 Written Nov 27, 2026 against main at `dd110bb` (after PR 53). Plan only: no feature code is in this PR.
 Each chunk below is meant to be built by its own Sonnet thread, from the prompt at the end of its section.
 
-Approved scope (Kenny, Nov 27):
+Approved scope (The owner, Nov 27):
 
 - **Visual:** full-app dark/light toggle; fill the sidebar's empty space (next-run / streak card); firm logos in job rows; charts (applications over time, status breakdown); a celebration the first time an application is sent.
 - **QOL:** bulk actions in the tracker (skip, mark sent, retry); saved filters; desktop notifications when a run finishes or needs a hand; one-click retry of "needs a hand" items; CSV export; reminders for postings that are closing; keyboard shortcuts.
@@ -74,7 +74,7 @@ Rule for everyone: if a chunk needs a hook F0 didn't provide, it does **not** ed
 ## 3. Shared rules for every chunk (paste-in context for each Sonnet thread)
 
 - App name is **HandsOff** in every user-facing string. Keep `autoapply`, module names, `AUTOAPPLY_*` env vars and `aa_` localStorage keys as they are.
-- Say "the user" or "each profile" in docs, never "her". Kenny's style: short, direct, no filler, **no em dashes** in UI text, docs or PR text.
+- Say "the user" or "each profile" in docs, never "her". The owner's style: short, direct, no filler, **no em dashes** in UI text, docs or PR text.
 - Never submit applications, never use `--auto-submit`, never touch `workday.py`.
 - Never commit secrets or personal files; run `git status` before each commit. New per-person files go in `profiles/<name>/` (already ignored); anything at the repo root that holds personal data goes in `.gitignore`.
 - **Offline first:** no CDN scripts, no chart libraries, no external images in the page. Icons go in the existing `P` icon map pattern (inline SVG). Anything that reaches the network is opt-in and done by `web.py`, never by the page.

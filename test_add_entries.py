@@ -151,8 +151,8 @@ class AddBase(ExperienceBase):
         setup = {"NEW_WORK": work_panel(), "NEW_STUDY": study or study_panel(), "FILE_ITEM": item,
                  "OPTIONS": OPTIONS, "NEW_LANGUAGE": language("NUM"),
                  "SEARCH": {"study": ["Accounting", "Finance", "Finance and Banking"],
-                            "school": ["Rutgers University - Camden", "Rutgers Business School",
-                                       "Rutgers, The State University of New Jersey"]}, **flags}
+                            "school": ["Hudson University - Camden", "Hudson Business School",
+                                       "Hudson, The State University of New Jersey"]}, **flags}
         script = "".join(f"<script>window.{k} = {json.dumps(v)};</script>" for k, v in setup.items())
         self.page.set_content(html + script + KEYS_JS + ADD_JS + PANEL_JS)
 
@@ -232,11 +232,11 @@ class AddEntryTests(AddBase):
         self.assertEqual(len(self.jobs_on_page()), 3)
         self.assertTrue(any("Location didn't stick" in u for u in workday.UNSURE))
 
-    def test_rutgers_search_picks_the_main_university_and_says_so(self):
-        self.profile["school"] = "Rutgers University"
+    def test_hudson_search_picks_the_main_university_and_says_so(self):
+        self.profile["school"] = "Hudson University"
         self.load(study=study_panel(school="search", gpa=True, dates=True))
         self.run_fill()
-        self.assertEqual(self.pill("school"), ["Rutgers, The State University of New Jersey"])
+        self.assertEqual(self.pill("school"), ["Hudson, The State University of New Jersey"])
         self.assertEqual(self.page.input_value("[id$='--gradeAverage']"), "3.5")
         self.assertEqual(self.page.evaluate("[...document.querySelectorAll('[data-automation-id*=YearAttended] input')].map(i=>i.state)"),
                          ["2024", "2028"])
@@ -244,9 +244,9 @@ class AddEntryTests(AddBase):
         self.pause.assert_not_called()
 
     def test_only_other_campuses_is_not_guessed_and_pauses_because_required(self):
-        self.profile["school"] = "Rutgers University"
+        self.profile["school"] = "Hudson University"
         self.load(study=study_panel(school="search"),
-                  SEARCH={"school": ["Rutgers University - Camden", "Rutgers University - Newark"], "study": ["Finance"]})
+                  SEARCH={"school": ["Hudson University - Camden", "Hudson University - Newark"], "study": ["Finance"]})
         self.run_fill()
         self.assertEqual(self.pill("school"), [])
         self.assertIn("School or University", self.pause.call_args.args[1])
@@ -258,11 +258,11 @@ class AddEntryTests(AddBase):
         self.assertTrue(any("Field of Study" in u for u in workday.UNSURE))
 
     def test_school_choice(self):
-        pick = lambda *o: workday.best_school(list(o), "Rutgers University")
-        self.assertEqual(pick("Rutgers University - Camden", "Rutgers University"), "Rutgers University")
-        self.assertEqual(pick("Rutgers University - Newark", "Rutgers University - New Brunswick"),
-                         "Rutgers University - New Brunswick")
-        self.assertIsNone(pick("Rutgers University - Camden", "Rutgers University - Newark"))
+        pick = lambda *o: workday.best_school(list(o), "Hudson University")
+        self.assertEqual(pick("Hudson University - Camden", "Hudson University"), "Hudson University")
+        self.assertEqual(pick("Hudson University - Newark", "Hudson University - New Brunswick"),
+                         "Hudson University - New Brunswick")
+        self.assertIsNone(pick("Hudson University - Camden", "Hudson University - Newark"))
         self.assertIsNone(pick("Princeton University"))
 
 

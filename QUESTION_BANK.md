@@ -140,7 +140,7 @@ HireVue, Pymetrics games, SHL / Wonderlic tests, Codility, case studies. The scr
 23. Fields inside shadow DOM (some new ATS widgets)
 24. Phone number formats that reject dashes or require +1
 25. ZIP+4, state abbreviations vs full names ("NJ" vs "New Jersey")
-26. School name typeaheads where "Rutgers" has 5 campus variants
+26. School name typeaheads where "Hudson" has 5 campus variants
 27. Yes/No as toggle switches
 28. Questions whose "Yes" means the bad thing (wording flips), e.g. "Do you NOT require sponsorship?"
 

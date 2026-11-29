@@ -245,7 +245,7 @@ class DetailFetchTests(unittest.TestCase):
     def test_fetched_only_with_eligibility_and_within_budget(self):
         base = {"year": "2027", "title_any_of": "summer|intern"}
         calls, rows = self.run_add(base, [wd_job(i) for i in range(3)])
-        self.assertEqual(calls, 0)  # Kenny's settings: no extra requests
+        self.assertEqual(calls, 0)  # default settings: no extra requests
         self.assertNotIn("_detail", rows[0] if rows else {})
         csvstore.save_rows([], self.person.tracker)
         mine = {**base, "eligibility": {"graduation": "2028-05", "internship_years": [2027],

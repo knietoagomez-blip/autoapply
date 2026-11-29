@@ -1,6 +1,7 @@
 # Copy to profile.yaml and fill in. Never commit/share profile.yaml.
 first_name: ""
 last_name: ""
+# greeting: "You got this."   # optional: extra Overview headline only this person sees (a line or a list)
 email: ""            # the email every Workday account gets created with
 phone: ""
 address1: ""
@@ -9,8 +10,8 @@ county: ""                 # some forms ask for county
 state: "New Jersey"
 postal_code: ""
 country: "United States of America"
-school: ""                 # full name with campus, e.g. "Rutgers New Brunswick" (plain "Rutgers" matches 3 campuses)
-school_fallback: ""        # optional, dropdowns only: e.g. "Rutgers" picks any Rutgers option when the campus above isn't listed
+school: ""                 # full name with campus, e.g. "Hudson New Brunswick" (plain "Hudson" matches 3 campuses)
+school_fallback: ""        # optional, dropdowns only: e.g. "Hudson" picks any Hudson option when the campus above isn't listed
 school_start: ""           # year you started college, e.g. 2024
 major: ""
 degree: "Bachelor"

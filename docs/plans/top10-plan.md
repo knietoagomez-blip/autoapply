@@ -2,7 +2,7 @@
 
 Written Nov 28, 2026 against main at `648ee42` (after PR 78, the Mac beta launcher). Plan only: no feature code is in this PR.
 Source: the brainstorm doc "HandsOff brainstorm: upgrades and risks" (https://claude.ai/artifact/RYBV5wBfzytLdvxLTFKEJz), Top 10 table.
-Kenny picked **#1, #2, #3, #5, #6, #7, #8, #9, #10** for Claude. #4 (import from the old folder) goes to Codex with nine other tasks: `/mnt/project-files/handoff/codex-handoff-2026-11-28.md`.
+The owner picked **#1, #2, #3, #5, #6, #7, #8, #9, #10** for Claude. #4 (import from the old folder) goes to Codex with nine other tasks: `/mnt/project-files/handoff/codex-handoff-2026-11-28.md`.
 
 Seven chunks, each its own thread, branch and PR. Opus wrote this plan and reviews each PR; Sonnet executes unless the chunk says Opus.
 
@@ -16,7 +16,7 @@ Seven chunks, each its own thread, branch and PR. Opus wrote this plan and revie
 | R | Report a problem | #9 (bundle half) | Sonnet, Opus reviews redaction | S | now |
 | H | Doctor screen | #10 | Sonnet | S to M | now |
 
-Why L is on Opus: it is security code (signature checks, signal forwarding) in bash and Swift, and none of it can run in the Linux cloud container. It has to be right on paper and then proven on Kenny's Mac runner.
+Why L is on Opus: it is security code (signature checks, signal forwarding) in bash and Swift, and none of it can run in the Linux cloud container. It has to be right on paper and then proven on the owner's Mac runner.
 
 ---
 
@@ -78,7 +78,7 @@ Each side codes to these, and each side works when the other has not merged yet.
 
 - Repo `knietoagomez-blip/autoapply`, app name **HandsOff** in every user-facing string. Keep `autoapply`, module names, `AUTOAPPLY_*` env vars and `aa_` localStorage keys.
 - Read CLAUDE.md first. Hard rules: never submit applications, never use `--auto-submit`, never commit secrets or `profiles/` (run `git status` before every commit), CAPTCHAs are for humans, never type passwords for the user.
-- Kenny's style: short, direct, no filler, **no em dashes** in UI text, docs or PR text. Say "the user" or "each profile", never "her".
+- The owner's style: short, direct, no filler, **no em dashes** in UI text, docs or PR text. Say "the user" or "each profile", never "her".
 - Never edit `workday.py`. Never edit a file another chunk or Codex owns (section 2). If you need a hook that isn't there, say so in the PR instead of editing around it.
 - User data goes under `paths.DATA_ROOT` (web.py: `DATA_ROOT`), never `ROOT`. In release mode ROOT is `versions/<sha>/` and is replaced on update.
 - Offline first: no CDN scripts, no external images. New web code goes in `webapp/app/<name>.js` (+ `.css`) using `HO` slots, events and `HO.screen()`; new API routes go in `webext.py` ROUTES with a handler `fn(web, name, args)` in your module. Never `import paths` from code that web.py loads at import time (web.py already imports it; new webext modules take paths from the `web` object: `web.folder(name)`, `web.DATA_ROOT`).
@@ -101,12 +101,12 @@ Steps:
 4. `tests.yml`: run on the self-hosted Mac for `push` to main, `workflow_dispatch`, and `pull_request` only when `github.event.pull_request.head.repo.full_name == github.repository` (no forks). `concurrency: group: tests-${{ github.ref }}, cancel-in-progress: true`. Same venv steps as above. Keep an `ubuntu-latest` fast-tier job (`tests/fast.txt`) that is allowed to fail to queue (billing) and isn't required.
 5. `tests/fast.txt`: the test modules that need no browser and finish in under 3 minutes (measure). Run with `python -m unittest $(cat tests/fast.txt)`.
 6. Make `test_updater.WebBanner.test_api_and_busy_refusal` hermetic (handoff `codex-ci-failure-handoff-2026-11-27.md` has the exact fix: mock `web.m.updater.update`). Check for any other test that runs git against the real checkout or writes outside a temp dir; fix those in tests only.
-7. `docs/mac-beta-distribution.md` runner section: run the runner as a separate macOS user with no HandsOff profiles; release token scoped to `handsoff-releases` only; no `pull_request` from forks; the signing key secret; where browsers are cached; how to start a build-only run from a branch. List what only Kenny can do, with exact clicks: add `HANDSOFF_SIGNING_KEY` (after chunk L's key script), check the runner is online, turn on branch protection for main (require PR, no force push).
+7. `docs/mac-beta-distribution.md` runner section: run the runner as a separate macOS user with no HandsOff profiles; release token scoped to `handsoff-releases` only; no `pull_request` from forks; the signing key secret; where browsers are cached; how to start a build-only run from a branch. List what only the owner can do, with exact clicks: add `HANDSOFF_SIGNING_KEY` (after chunk L's key script), check the runner is online, turn on branch protection for main (require PR, no force push).
 
 Done when: on a branch, a manual run of mac-beta.yml runs tests and builds without publishing; a deliberately failing test (in a throwaway commit, not merged) stops the build job; the YAML passes `actionlint` if available.
 
 **Prompt:**
-> You are the executor for chunk CI of the HandsOff Top 10 plan. Read `/mnt/project-files/plans/top10-claude-threads.md` sections 1 to 4 and "CI" (the same file is `docs/plans/top10-plan.md` once its PR merges), then CLAUDE.md. Repo knietoagomez-blip/autoapply, branch off latest main. You own only `.github/workflows/mac-beta.yml`, `.github/workflows/tests.yml`, new `tests/fast.txt`, `test_updater.py` (hermetic fix) and the runner/CI sections of `docs/mac-beta-distribution.md`. Do the 7 steps in the CI section, keeping contracts 4 and 5 exact (chunk L codes against them). Never let the self-hosted runner run fork PRs. Do not edit mac/release/* (chunk L) or workday.py. You can't run the Mac runner from the cloud: validate YAML syntax locally, run `test_updater.py` and the fast tier in the container, and say in the PR exactly what Kenny must click to try a build-only run. Open one PR with the repo's attribution lines, short and direct, no em dashes.
+> You are the executor for chunk CI of the HandsOff Top 10 plan. Read `/mnt/project-files/plans/top10-claude-threads.md` sections 1 to 4 and "CI" (the same file is `docs/plans/top10-plan.md` once its PR merges), then CLAUDE.md. Repo knietoagomez-blip/autoapply, branch off latest main. You own only `.github/workflows/mac-beta.yml`, `.github/workflows/tests.yml`, new `tests/fast.txt`, `test_updater.py` (hermetic fix) and the runner/CI sections of `docs/mac-beta-distribution.md`. Do the 7 steps in the CI section, keeping contracts 4 and 5 exact (chunk L codes against them). Never let the self-hosted runner run fork PRs. Do not edit mac/release/* (chunk L) or workday.py. You can't run the Mac runner from the cloud: validate YAML syntax locally, run `test_updater.py` and the fast tier in the container, and say in the PR exactly what the owner must click to try a build-only run. Open one PR with the repo's attribution lines, short and direct, no em dashes.
 
 ---
 
@@ -131,7 +131,7 @@ Done when: the three tests pass, the byte tests pass, and `python web.py` then C
 
 ### L: Launcher safety (#2, #3, #5, #6 Swift half, #9 launcher log). Opus.
 
-**Goal:** testers only ever run code that was tested (CI), signed by Kenny's key, and actually starts. A bad release rolls back by itself, and Quit is clean.
+**Goal:** testers only ever run code that was tested (CI), signed by the owner's key, and actually starts. A bad release rolls back by itself, and Quit is clean.
 
 Order inside the chunk (one PR, or a stack of two: 5+3 then 2+6): #5, #3, log, #2, #6.
 
@@ -153,7 +153,7 @@ Order inside the chunk (one PR, or a stack of two: 5+3 then 2+6): #5, #3, log, #
 **#2 Signed source archive**
 - Decision (made in this plan): **Ed25519 with Apple CryptoKit** for verifying, so nothing third-party ships in the app and no Python is needed before the env exists. `verify_source.swift` is a ~40-line CLI: `verify-source <pubkey-b64> <file> <sig-b64-file>`, exit 0 only on a valid signature (`Curve25519.Signing.PublicKey(rawRepresentation:).isValidSignature`). build.sh compiles it for both arches into `Resources/verify-source`.
 - Signing: `sign_source.py` (runs on the runner with `cryptography` in a throwaway uv env that build.sh creates) reads `HANDSOFF_SIGNING_KEY`, writes `handsoff-source.zip.sig` (base64 signature of the zip bytes). Contract 4 for when the key is missing. build.sh then runs the freshly built `verify-source` on the signed zip and fails the build if it doesn't verify: that is the Mac-side test of the Swift code.
-- `make_signing_key.py`: run once by Kenny on his Mac. Prints the private seed (base64) once for him to paste into the `HANDSOFF_SIGNING_KEY` repo secret, writes the public key to `release_keys/handsoff-ed25519.pub`. Never writes the private key to disk inside the repo. build.sh copies the public key to `Resources/release.pub`.
+- `make_signing_key.py`: run once by the owner on his Mac. Prints the private seed (base64) once for him to paste into the `HANDSOFF_SIGNING_KEY` repo secret, writes the public key to `release_keys/handsoff-ed25519.pub`. Never writes the private key to disk inside the repo. build.sh copies the public key to `Resources/release.pub`.
 - `publish_release.py`: add `handsoff-source.zip.sig` to ASSETS. Upload order: sig first, then zip, then sha256 (a tester opening mid-upload gets a mismatch and keeps the installed version, which is fine).
 - bootstrap: a downloaded zip is installed only if the signature verifies **and** the SHA-256 matches. Missing or bad signature: keep the installed version; no installed version: use the bundled zip (trusted because it shipped inside the app). Print a plain reason. Never install unverified source.
 - Document key rotation in `docs/mac-beta-distribution.md`: a new key needs a new DMG; old DMGs keep refusing new-key archives and stay on their installed version until the tester downloads again.
@@ -166,12 +166,12 @@ Order inside the chunk (one PR, or a stack of two: 5+3 then 2+6): #5, #3, log, #
 
 **Tests (Linux container):** `test_release.py`: sign a temp file with `sign_source.py` and verify with `cryptography`; tampered file and missing sig fail; `package_source.py` output unchanged except intended. For bootstrap, make the binaries overridable for tests (`CURL=${HANDSOFF_TEST_CURL:-/usr/bin/curl}` and the same for `shasum`, `unzip`, `ditto`, `open`, `uv`, `verify-source`) and run bootstrap with fakes in a temp SUPPORT dir: (a) good update becomes current, (b) bad signature keeps the installed version, (c) a web.py that exits at once rolls back to previous, (d) same requirements hash reuses the env, (e) `use-previous` flag swaps once, (f) a non-HandsOff server on the port gives the plain message. `test_mac_app.py` must keep passing.
 
-**On the Mac (Kenny or the runner):** a build-only run of mac-beta.yml (contract 5) proves the Swift compiles and that `verify-source` accepts the signed zip.
+**On the Mac (The owner or the runner):** a build-only run of mac-beta.yml (contract 5) proves the Swift compiles and that `verify-source` accepts the signed zip.
 
-Done when: the bootstrap tests pass in the container, a build-only run passes on the runner, and on Kenny's Mac: a tampered zip is refused, a web.py that crashes on import rolls back, Cmd+Q during a run leaves no Chromium (`pgrep -f "Chromium|chrome-headless"` empty).
+Done when: the bootstrap tests pass in the container, a build-only run passes on the runner, and on the owner's Mac: a tampered zip is refused, a web.py that crashes on import rolls back, Cmd+Q during a run leaves no Chromium (`pgrep -f "Chromium|chrome-headless"` empty).
 
 **Prompt:**
-> You are chunk L of the HandsOff Top 10 plan, and you write this one yourself on Opus (security code that can't run in the cloud). Read `/mnt/project-files/plans/top10-claude-threads.md` sections 1 to 4 and "L", then CLAUDE.md and `docs/mac-beta-distribution.md`. Branch off latest main. You own `mac/release/*`, the new signing files, `release_keys/`, `requirements.txt`, `test_release.py` and the signing/launcher sections of the distribution doc. Do #5, #3, the launcher log, #2, then the Swift half of #6, exactly to contracts 1 to 5 (chunk Q builds /api/ping, chunk CI wires the signing secret and build-only runs). The signature design is decided: Ed25519, verified by a small CryptoKit CLI bundled in the app, signed by `sign_source.py` on the runner; never install source that fails the signature or the SHA-256. Do not edit web.py, apply.py, the workflows or workday.py. Make bootstrap's binaries overridable so its fallbacks are tested in the container with fakes. In the PR, list exactly what Kenny must do (run `make_signing_key.py`, add the secret, start a build-only run, re-download the DMG). One PR (or a two-PR stack) with the repo's attribution lines.
+> You are chunk L of the HandsOff Top 10 plan, and you write this one yourself on Opus (security code that can't run in the cloud). Read `/mnt/project-files/plans/top10-claude-threads.md` sections 1 to 4 and "L", then CLAUDE.md and `docs/mac-beta-distribution.md`. Branch off latest main. You own `mac/release/*`, the new signing files, `release_keys/`, `requirements.txt`, `test_release.py` and the signing/launcher sections of the distribution doc. Do #5, #3, the launcher log, #2, then the Swift half of #6, exactly to contracts 1 to 5 (chunk Q builds /api/ping, chunk CI wires the signing secret and build-only runs). The signature design is decided: Ed25519, verified by a small CryptoKit CLI bundled in the app, signed by `sign_source.py` on the runner; never install source that fails the signature or the SHA-256. Do not edit web.py, apply.py, the workflows or workday.py. Make bootstrap's binaries overridable so its fallbacks are tested in the container with fakes. In the PR, list exactly what the owner must do (run `make_signing_key.py`, add the secret, start a build-only run, re-download the DMG). One PR (or a two-PR stack) with the repo's attribution lines.
 
 ---
 
@@ -265,7 +265,7 @@ Done when: on a fresh profile the screen lists exactly what's missing with a fix
 ```
 CI ─────────────► (merge first: turns the test gate on)
 Q  ─────────────► (any time; L falls back until it lands)
-L  ─────────────► (after CI, so its build-only run exists; needs Kenny's key + secret before publishing)
+L  ─────────────► (after CI, so its build-only run exists; needs the owner's key + secret before publishing)
 F  ─┐
 N  ─┴─ generic.py, different functions: rebase on whichever merges first
 R  ─────────────►
@@ -274,4 +274,4 @@ H  ─────────────►
 
 All seven can start now. Suggested merge order: CI, Q, L, F, N, R, H. After L merges, testers must download the new DMG once (the old app doesn't check signatures).
 
-Kenny's own steps, in order: (1) after L's PR is up, run `python3 mac/release/make_signing_key.py` on his Mac and add the `HANDSOFF_SIGNING_KEY` secret; (2) start a build-only run of "Build HandsOff Mac beta" on L's branch; (3) turn on branch protection for main; (4) after L merges, re-download the DMG and tell testers to.
+The owner's own steps, in order: (1) after L's PR is up, run `python3 mac/release/make_signing_key.py` on his Mac and add the `HANDSOFF_SIGNING_KEY` secret; (2) start a build-only run of "Build HandsOff Mac beta" on L's branch; (3) turn on branch protection for main; (4) after L merges, re-download the DMG and tell testers to.

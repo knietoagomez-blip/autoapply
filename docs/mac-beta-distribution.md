@@ -87,7 +87,7 @@ The script cross-builds the universal native launcher, downloads checksummed `uv
 
 Both workflows run on the self-hosted Mac (`[self-hosted, macOS, ARM64]`).
 
-- **Tests.** `mac-beta.yml` (job `test-build-publish`, test steps) and `tests.yml` build a throwaway venv under `$RUNNER_TEMP`, run `pip install -r requirements.txt` and `python -m playwright install chromium`, then `python -m unittest discover -p "test_*.py"` with `HANDSOFF_NO_UPDATE=1` and `CI=1`. Checkout uses `fetch-depth: 0` because some tests compare against older commits.
+- **Tests.** `mac-beta.yml` (job `test-build-publish`, test steps) and `tests.yml` build a throwaway venv under `$RUNNER_TEMP`, run `pip install -r requirements.txt` and `python -m playwright install chromium`, then `python tests/run_parallel.py -j 4` (every `test_*.py` in its own process, 4 at a time, longest first by `tests/timings.json`; same files `unittest discover` would find) with `HANDSOFF_NO_UPDATE=1` and `CI=1`. Checkout uses `fetch-depth: 0` because some tests compare against older commits.
 - **Browser cache.** Chromium is cached in `~/Library/Caches/handsoff-ci-browsers` (set with `PLAYWRIGHT_BROWSERS_PATH`) and reused between runs. Delete that folder to force a fresh download.
 - **Fork PRs.** `tests.yml` runs a pull request only when its head repository is this repository, so code from a fork never runs on the Mac. Do not add a `pull_request_target` trigger or approve fork runs.
 - **Fast tier.** The `fast` job in `tests.yml` runs the modules listed in `tests/fast.txt` (no browser) on `ubuntu-latest`. It is optional and may not start when billing is blocked. Locally: `python -m unittest $(cat tests/fast.txt)`.

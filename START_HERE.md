@@ -55,7 +55,7 @@ Each person has their own folder in `profiles/` (their profile.yaml, secrets.env
 | What you want | Command |
 |---|---|
 | Add a new person | `python new_profile.py maria` |
-| Move the old single-person files into a profile (once) | `python new_profile.py kenny --from-root` |
+| Move the old single-person files into a profile (once) | `python new_profile.py NAME --from-root` |
 | Find jobs for one person | `python find_jobs.py --profile maria` |
 | Find jobs for everyone (one search, each tracker gets the new rows) | `python find_jobs.py --profile all` |
 | Apply for one person | `python apply.py --profile maria --yes` |
@@ -95,8 +95,8 @@ open -e profile.yaml
 |---|---|
 | first_name, last_name, email, phone | The applicant's information. The email is used for new accounts |
 | address1, city, county, state, postal_code, country | The applicant's home address |
-| school, major, degree | e.g. "Rutgers New Brunswick", "Finance", "Bachelor". Include the campus: dropdowns list Rutgers Camden, Newark and New Brunswick separately, and plain "Rutgers" is left for you to pick |
-| school_fallback | Optional. Used only in school dropdowns when `school` isn't listed, e.g. "Rutgers" takes the first Rutgers option |
+| school, major, degree | e.g. "Hudson New Brunswick", "Finance", "Bachelor". Include the campus: dropdowns list Hudson Camden, Newark and New Brunswick separately, and plain "Hudson" is left for you to pick |
+| school_fallback | Optional. Used only in school dropdowns when `school` isn't listed, e.g. "Hudson" takes the first Hudson option |
 | grad_year, grad_month | Graduation date, e.g. 2028 and "May" |
 | gpa, major_gpa | e.g. "3.6". Leave major_gpa blank to reuse gpa |
 | relocate | "Yes" or "No" |
@@ -107,6 +107,7 @@ open -e profile.yaml
 | accept_terms | true = ticks "I agree / I certify" boxes. The applicant is the one certifying |
 | linkedin_share_profile | true = shares the applicant's LinkedIn profile when applying, false = doesn't |
 | linkedin_url | The applicant's LinkedIn profile link, for "LinkedIn profile" boxes |
+| greeting | Optional. An extra Overview headline only this person sees, e.g. `greeting: "You got this."` (one line or a list of up to 5) |
 | phone_country | Country for phone code dropdowns. Default "United States" |
 | work_history (optional) | For "list your past employers" boxes. Blank = "Please see attached resume." |
 | middle_name, pronouns, minor | Optional. Blank = those boxes are left alone |
@@ -267,7 +268,7 @@ These are all in the web app (`python web.py`). Everything here is optional, run
 ---
 
 ## 5. Setting up another profile (one-time cleanup)
-For an existing source checkout, run `python new_profile.py kenny --from-root` to keep Kenny's test setup in its own folder, then `python new_profile.py NAME` and follow the checklist in section 2. The new profile starts with no logins, no Workday accounts and an empty tracker, so run `python find_jobs.py --profile NAME` for a fresh list.
+For an existing source checkout, run `python new_profile.py NAME --from-root` to keep the old setup in its own folder, then `python new_profile.py NAME` and follow the checklist in section 2. The new profile starts with no logins, no Workday accounts and an empty tracker, so run `python find_jobs.py --profile NAME` for a fresh list.
 
 ## If it stops on something new
 Look at `debug_fields.json`. It's a snapshot of the page where it stopped, so send that file along with a screenshot when asking for a fix.

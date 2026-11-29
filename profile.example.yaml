@@ -152,3 +152,7 @@ answers:
 # never_answer:            # regexes (any case). A matching question ALWAYS pauses, even if a rule of yours matches.
 #   - "security clearance"
 # allow_auto: []           # built-in subjects to switch off: criminal, disability, salary, relatives
+
+# ---- R24: live browser picture (optional) ----
+# Live run shows a small picture of the browser page, taken just before each pause. Never in a report.
+# live_thumbnail: true            # false = the run takes no pictures

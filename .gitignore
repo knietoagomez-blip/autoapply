@@ -60,3 +60,8 @@ filled_fields.json
 
 # R6: LinkedIn pacing counter (per person)
 pacing.json
+
+# R24: live browser picture (per person)
+live.jpg
+live.jpg.tmp
+live.json

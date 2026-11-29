@@ -332,6 +332,9 @@ def _matching_rule(label, profile, kind):
     else:
         pool = generic.rules_for(profile)
         profile_part = profile.get("answers") or []
+    if isinstance(pool, answers.Classic):
+        rule = answers.find(label, pool)
+        return (str(rule["answer"]), "profile" if id(rule) in pool.own else "builtin") if rule else (None, None)
     if isinstance(pool, answers.ProfileFirst):
         rule = answers.find(label, pool)
         return (str(rule["answer"]), "profile" if rule["source"] == "profile" else "builtin") if rule else (None, None)
@@ -353,9 +356,19 @@ def _profile_covers(label, profile):
         return False
 
 
-def _never(label):
+def _settings(profile):
+    """The profile's never_answer / allow_auto (R1), or None when they are invalid (the run refuses those anyway)."""
     import answers
-    return bool(NEVER_LABEL.search(label) or answers.guarded(label) or answers.CONVICTION.search(label))
+    try:
+        return answers.settings(profile)
+    except ValueError:
+        return None
+
+
+def _never(label, never=None):
+    import answers
+    return bool(NEVER_LABEL.search(label) or answers.guarded(label) or answers.CONVICTION.search(label)
+                or answers.pause_kind(label, None) or (never is not None and answers.pause_kind(label, never)))
 
 
 def _item(field, label, value, profile, labels):
@@ -426,7 +439,7 @@ def note_changes(directory, before, after, url=None, profile=None):
             prev = old_by_key.get(key)
             if prev is not None and str(prev.get("value") or "").strip() == str(f.get("value") or "").strip():
                 continue  # untouched, or filled before the pause
-            if _never(label) or (f["kind"] in ("text", "textarea") and _profile_covers(label, profile)):
+            if _never(label, _settings(profile)) or (f["kind"] in ("text", "textarea") and _profile_covers(label, profile)):
                 continue
             item = _item(f, label, value, profile, data["labels"])
             if item:

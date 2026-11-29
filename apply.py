@@ -281,6 +281,7 @@ def main():
     try:
         gated = approval.required(profile)
         answers.enabled(profile)
+        answers.guard_settings(profile)
         firm_limits.limits(profile)
     except ValueError as e:
         raise SystemExit(str(e))

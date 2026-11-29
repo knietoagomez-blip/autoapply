@@ -185,18 +185,60 @@ def _undergrads_welcome(text):
     return bool(re.search(r"bachelor|undergraduate|\bB\.?[AS]\.?\b(?=.{0,20}(degree|candidate|student))", text, re.I))
 
 
+# A word for an undergraduate degree or student, and for a higher one it can be listed beside
+_UG = r"(?:bachelor(?:['’]s|s['’]?)?|under-?graduates?(?: degree)?|\bB\.?[AS](?:c)?\b\.?)"
+_HIGHER = r"(?:master(?:['’]s|s['’]?)?|M\.?[AS](?:c)?\b|MBA|Ph\.?\s?D|graduate|doctora\w+|JD\b)"
+_JOIN = r"(?:\s+degree)?\s*(?:,|/|\bor\b|\band/or\b|\band\b)\s*(?:an?\s+)?(?:[\w-]+\s+)?"
+_UG_OFFERED = [re.compile(rx, re.I) for rx in (
+    rf"{_UG}{_JOIN}{_HIGHER}",                                   # Bachelor's, Master's or PhD
+    rf"{_HIGHER}(?:\s+(?:degree|students?|candidates?))?{_JOIN}{_UG}",
+    rf"\b(?:pursuing|enrolled in|working towards?|completing|studying for|candidates? for)\s+"
+    rf"(?:(?:an?|the|your|accredited|full[- ]time|four[- ]year|4[- ]year)\s+){{0,3}}{_UG}",
+    rf"(?:under-?graduates\b|{_UG}\s+(?:students?|candidates?|juniors|seniors))[^.]{{0,60}}"
+    rf"\b(?:eligible|welcome|may apply|can apply|encouraged to apply|invited to apply)",
+    rf"{_UG}\s+(?:students?|candidates?)\s+(?:who are\s+)?(?:pursuing|studying|majoring|enrolled|graduating)",
+    r"\b(?:open to|we welcome|accepting|seeking|looking for|hiring|designed for|intended for)\s+"
+    rf"(?:[\w-]+\s+){{0,3}}{_UG}",
+    r"\b(?:rising|current) (?:juniors?|seniors?)\b")]
+_UG_REFUSED = re.compile(r"\bnot (?:be )?(?:eligible|open|accept\w*|considered)|\bno under-?grad", re.I)
+
+
+def _undergrads_offered(desc):
+    """Does a sentence offer the job to undergraduates? A bachelor's that is only mentioned (a colleague's,
+    or one you must already hold) isn't an offer."""
+    return any(rx.search(s) for s in _sentences(desc) if not _UG_REFUSED.search(s) for rx in _UG_OFFERED)
+
+
+# Wording that makes a PhD a requirement of the applicant, not just a word near "students" or "required"
+_PHD = r"Ph\.?\s?D\b\.?"
+_PHD_REQUIRED = re.compile(
+    rf"\b(?:enrolled in|pursuing|working towards?|completing|candidate for)\s+(?:[\w'’-]+\s+){{0,4}}{_PHD}|"
+    rf"\bmust (?:be|have|hold)\s+(?:an?\s+)?(?:[\w'’-]+\s+){{0,2}}{_PHD}|"
+    rf"{_PHD}(?:\s+degree)?\s+(?:is\s+)?required|{_PHD}\s+(?:students?|candidates?)\s+only|"
+    rf"\b(?:only|open(?: only)? to)\s+(?:current\s+)?{_PHD}", re.I)
+_ABOUT_OTHERS = re.compile(r"\b(?:support\w*|sponsor\w*|reimburs\w*|tuition|our team|colleagues?|mentor\w*|alumni)\b",
+                           re.I)
+
+
 def _degree_bar(title, desc):
     if re.search(r"\bMBA\b", title) and not re.search(r"under ?grad|bachelor|non-?MBA", title, re.I):
         return "the title says MBA"
     if re.search(r"\bPh\.?D\b", title, re.I):
         return "the title says PhD"
-    if _undergrads_welcome(desc):
-        return None
+    mentioned = _undergrads_welcome(desc)
     need = r"(currently )?(enrolled|pursuing|candidates?|students?|required|must (have|hold|be))"
     for degree, name in ((r"\bMBA\b", "an MBA"), (r"\bPh\.?D\b", "a PhD"), (r"\bmaster'?s\b", "a master's degree")):
+        phd = name == "a PhD"
+        # For MBA and master's, any undergraduate mention cancels the bar. For a PhD only an offer to
+        # undergraduates does, however it's worded ("BS, MS or PhD").
+        if _undergrads_offered(desc) if phd else mentioned:
+            continue
         for s in _sentences(desc):
-            if re.search(rf"{need}.{{0,60}}{degree}|{degree}.{{0,40}}{need}", s, re.I) and \
-                    not re.search(r"preferred|a plus|not (open|eligible|required)|or equivalent experience", s, re.I):
+            if mentioned:
+                asks = _PHD_REQUIRED.search(s) and not _ABOUT_OTHERS.search(s)
+            else:
+                asks = re.search(rf"{need}.{{0,60}}{degree}|{degree}.{{0,40}}{need}", s, re.I)
+            if asks and not re.search(r"preferred|a plus|not (open|eligible|required)|or equivalent experience", s, re.I):
                 return f"requires {name}: \"{s[:140]}\""
     return None
 

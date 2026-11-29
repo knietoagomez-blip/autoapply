@@ -45,19 +45,21 @@ class SubmittedByHand(BaseException):
         self.how, self.text = how, text
 
 
-_context, _before = None, set()
+_context, _before, _page, _ignore = None, set(), None, ()
 
 
-def start_job(context):
-    """Watch this browser for the next job. Confirmations already open now belong to something else."""
-    global _context, _before
-    _context = context
-    _before = {url for url, _ in confirmations(context)}
+def start_job(context, page=None, ignore=()):
+    """Watch this browser for the next job. Confirmations already open now belong to something else.
+    R20: with `page`, only that tab (and its frames) is watched, so a confirmation in another queued tab
+    doesn't count for this one. `ignore`: tabs that belong to other jobs (the queue's tabs while a new job fills)."""
+    global _context, _before, _page, _ignore
+    _context, _page, _ignore = context, page, tuple(ignore)
+    _before = {url for url, _ in confirmations(context, page, _ignore)}
 
 
 def stop():
-    global _context, _before
-    _context, _before = None, set()
+    global _context, _before, _page, _ignore
+    _context, _before, _page, _ignore = None, set(), None, ()
 
 
 def _is_confirmation(frame):
@@ -75,11 +77,11 @@ def _is_confirmation(frame):
     return text
 
 
-def confirmations(context):
-    """[(url, text)] for every open tab, and application frame in it, that shows a confirmation."""
+def confirmations(context, page=None, ignore=()):
+    """[(url, text)] for every open tab (or just `page`), and application frame in it, that shows a confirmation."""
     found = []
     try:
-        pages = list(context.pages)
+        pages = [page] if page is not None else [p for p in context.pages if not any(p is i for i in ignore)]
     except Exception:
         return found
     for page in pages:
@@ -114,7 +116,7 @@ def after_pause(reply):
     if _context is not None:
         try:
             _catch_up(_context)
-            found = [(u, t) for u, t in confirmations(_context) if u not in _before]
+            found = [(u, t) for u, t in confirmations(_context, _page, _ignore) if u not in _before]
         except Exception:
             pass
     if pressed:

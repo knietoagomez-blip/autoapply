@@ -8,7 +8,7 @@ import json
 import os
 import re
 
-STAGES = ("opening", "signing_in", "filling", "review", "done")
+STAGES = ("opening", "signing_in", "filling", "review", "done", "queue")  # R20: "queue" = Filling k of N
 MAX_TOTAL = 30
 
 _STEP = re.compile(r"(?<![\d/.])(\d{1,2})\s*(?:of|/)\s*(\d{1,2})(?![\d/.])", re.I)

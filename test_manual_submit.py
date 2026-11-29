@@ -114,6 +114,16 @@ class Detect(unittest.TestCase):
         self.start()
         self.pause()  # no exception
 
+    def test_a_queued_tab_that_gets_submitted_does_not_count_for_this_job(self):
+        """R20: while a new job fills, the person submits a queued tab: that is the queued job's, not this one's."""
+        queued = self.ctx.new_page()
+        queued.goto(SITE + "/co/jobs/2/apply")
+        ms.start_job(self.ctx, ignore=[queued])
+        queued.evaluate(f"() => {{ setTimeout(() => {{ location.href = '{SITE}/co/jobs/2/confirmation' }}, 150) }}")
+        self.pause()  # no exception
+        ms.start_job(self.ctx)
+        self.assertTrue(ms.confirmations(self.ctx), "without ignore the queued tab's confirmation is seen")
+
     def test_button_counts_even_without_a_confirmation_page(self):
         self.start()
         self.assertEqual(self.found(reply="submitted").how, "button")

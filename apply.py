@@ -53,6 +53,7 @@ import program_guard
 import dedupe
 import firm_limits
 import pacing
+import resume_pick
 import stdin_peek
 import csvstore
 from csvstore import TrackerError
@@ -296,6 +297,7 @@ def main():
         answers.enabled(profile)
         answers.guard_settings(profile)
         firm_limits.limits(profile)
+        resume_pick.settings(profile)
         pacer = pacing.Pacer(pacing.settings(profile), paths.ACTIVE.dir / "pacing.json")
     except ValueError as e:
         raise SystemExit(str(e))

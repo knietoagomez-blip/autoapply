@@ -1,0 +1,4 @@
+.season-settings .season-year{display:flex;align-items:center;gap:10px;margin:8px 0 12px;color:var(--muted)}
+.season-settings input{width:90px;padding:6px 8px;border:1px solid var(--line);border-radius:8px;background:var(--panel2);color:var(--ink);font:inherit}
+.season-settings p{margin:10px 0;color:var(--muted)}
+.season-settings [hidden]{display:none}

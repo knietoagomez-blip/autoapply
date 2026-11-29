@@ -337,3 +337,12 @@ Keys in profile.yaml (all optional):
 - `linkedin_night: "23:00-07:00"` (`""` = no night window)
 
 To turn it off, set `linkedin_pacing: false`.
+
+## Live picture of the browser (R24)
+
+In Live run, a small card shows a recent picture of the browser page, for when Chrome is behind other windows. The run takes the picture right before every pause, so while it waits for you the card shows the page that needs you. Click it to see it larger. While a password box is on the page, the card says so and shows no picture.
+
+- The picture is a file in your own folder (`live.jpg`, `live.json`), removed when the run ends. It is never in a problem report and never uploaded.
+- Settings > "Show a live picture of the browser" hides the card in this browser.
+- `live_thumbnail: false` in profile.yaml stops the run from taking pictures at all.
+- Workday applications don't take pictures yet.

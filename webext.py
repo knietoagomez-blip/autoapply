@@ -39,6 +39,7 @@ ROUTES = {  # (method, path) -> "module.function"
     ("GET", "/api/accounts"): "logins.handle_get",
     ("POST", "/api/accounts"): "logins.handle_post",
     ("POST", "/api/accounts/delete"): "logins.handle_delete",
+    ("GET", "/api/live-thumb"): "live_thumb.handle_get",  # R24
 }
 
 

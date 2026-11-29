@@ -144,3 +144,7 @@ answers:
 # linkedin_daily_cap: 40          # LinkedIn job pages per day, 0 = no cap
 # linkedin_gap_seconds: [20, 60]  # random wait before each LinkedIn page (min, max)
 # linkedin_night: "23:00-07:00"   # batch and retry runs skip LinkedIn then, "" = no night window
+
+# ---- R24: live browser picture (optional) ----
+# Live run shows a small picture of the browser page, taken just before each pause. Never in a report.
+# live_thumbnail: true            # false = the run takes no pictures

@@ -363,5 +363,11 @@ In Live run, a small card shows a recent picture of the browser page, for when C
 - When either one applies, the run ends with a line like `Stopped: Daily application cap reached (20) 2026-11-29`. Jobs not reached keep their status.
 - Links you pass by hand only get a warning. These keys are separate from `linkedin_pacing`: turning that off does not turn them off.
 
+## Placeholders in saved answers (R10)
+In `essays:` and `text_answers:` you can write `{firm}`, `{desk}`, `{location}` and `{title}`. Each application fills them from that job, for example `I want to join {firm}'s {desk} team in {location}.`
+The text is filled first and cut to the box's length afterwards, so a long firm name can make HandsOff use the `short` version.
+To type a real brace, write `{{` or `}}`. This only applies to an answer that has a placeholder; any other answer is typed exactly as written.
+If the job has no value (say no desk) or the name is unknown (like `{salary}`), the box stays empty and the run pauses once and lists it. Dropdown and radio `answers:` never use placeholders. Workday applications do not fill them yet.
+
 ## What's new card (R18)
 After HandsOff updates, the Overview shows "What's new since you last opened HandsOff": up to 10 titles of the changes merged since the version this browser last saw, and "and N more" when there are more. Click Dismiss to hide it. The first time you open HandsOff nothing is shown. The list holds titles only, no descriptions or names. Which version you last saw is kept in this browser.

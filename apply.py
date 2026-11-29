@@ -490,7 +490,7 @@ def main():
                     if is_workday(url):
                         set_result(job, apply_workday(work, url, profile, a.auto_submit))
                     else:
-                        set_result(job, apply_generic(work, profile, a.auto_submit))
+                        set_result(job, apply_generic(work, profile, a.auto_submit, job=job))
                 except manual_submit.SubmittedByHand as e:
                     record_submitted_by_hand(job, e)
                 except SystemExit:  # HandsOff closed mid-job: keep its status, say why, let the exit go on

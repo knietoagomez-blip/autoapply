@@ -346,6 +346,15 @@ To add your own never-answer questions, put regexes under `never_answer:` in pro
 To let a subject be answered by rules again, list it under `allow_auto:` (criminal, disability, salary, relatives).
 A wrong pattern or name is refused with a clear message before the run starts. This works with `profile_answers_first` on or off.
 
+## Live picture of the browser (R24)
+
+In Live run, a small card shows a recent picture of the browser page, for when Chrome is behind other windows. The run takes the picture right before every pause, so while it waits for you the card shows the page that needs you. Click it to see it larger. While a password box is on the page, the card says so and shows no picture.
+
+- The picture is a file in your own folder (`live.jpg`, `live.json`), removed when the run ends. It is never in a problem report and never uploaded.
+- Settings > "Show a live picture of the browser" hides the card in this browser.
+- `live_thumbnail: false` in profile.yaml stops the run from taking pictures at all.
+- Workday applications don't take pictures yet.
+
 ## Pause timer, quiet hours and a daily cap (R7)
 
 - The Live run screen shows how long the run has been waiting for you at a pause ("Waiting 12 min"). It updates every 30 seconds and survives a page reload.

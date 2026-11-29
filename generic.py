@@ -8,6 +8,7 @@ import answers
 import profile_fields
 import essays
 import learn
+import live_thumb
 import richtext
 import assessments
 import dates
@@ -1041,6 +1042,7 @@ def dump_fields(page):
 def pause(page, msg):
     before = learn.capture(page)
     dump_fields(page)
+    live_thumb.snap(page, paths.ACTIVE.dir, force=True)  # R24: the picture shows the page that needs the person
     ask_human(msg)  # a SubmittedByHand raised here goes straight up: nothing below runs
     try:  # learning from the person's own answers must never break a run
         learn.note_changes(paths.ACTIVE.dir, before, learn.capture(page), page.url)
@@ -1654,6 +1656,7 @@ def _apply_generic(page, profile, auto_submit=False):
         fill_all(page, profile, rules, done)
         page.wait_for_timeout(1500)
         fill_all(page, profile, rules, done)  # second pass catches fields revealed by the first
+        live_thumb.snap(page, paths.ACTIVE.dir)  # R24: throttled
 
         if real_fields(page):
             seen_form = True

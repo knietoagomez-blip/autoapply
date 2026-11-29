@@ -46,6 +46,7 @@ import answers
 import approval
 import assessments
 import ats
+import live_thumb
 import manual_submit
 import progress
 import program_guard
@@ -245,6 +246,8 @@ def resolve_linkedin(ctx, page, url, share=True):
         except Exception:
             pass
         page.wait_for_timeout(1500)
+        if i % 3 == 0:
+            live_thumb.snap(page, paths.ACTIVE.dir)  # R24: throttled to once per 3 s
         if stdin_peek.skip_typed():
             return None, None
     if target is None:
@@ -286,6 +289,8 @@ def main():
     paths.ACTIVE.lock()
     start_log()
     profile = paths.ACTIVE.load_profile()
+    live_thumb.configure(profile.get("live_thumbnail", True))  # R24
+    live_thumb.clear(paths.ACTIVE.dir)
     try:
         gated = approval.required(profile)
         answers.enabled(profile)
@@ -448,6 +453,7 @@ def main():
                     url, work = job["url"], page
                     if "Easy Apply" in job["notes"]:
                         page.goto(url)
+                        live_thumb.snap(page, paths.ACTIVE.dir, force=True)  # R24
                         reply = input("LinkedIn Easy Apply. Do it in the browser if she wants it, then press Enter... ")
                         manual_submit.after_pause(reply)
                         job["status"] = "manual"
@@ -477,6 +483,7 @@ def main():
                             pass
                         work, url = follow_apply(ctx, work)
                         print("  landed on:", url[:90])
+                        live_thumb.snap(work, paths.ACTIVE.dir, force=True)  # R24
                         ats.landed(job, url)
                         if program_landing(job, url):
                             continue
@@ -505,6 +512,7 @@ def main():
                     extra.close()
                 page = ctx.pages[0]
         finally:
+            live_thumb.clear(paths.ACTIVE.dir)  # R24
             try:
                 ctx.close()
             except Exception:

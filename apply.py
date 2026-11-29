@@ -54,6 +54,7 @@ import program_guard
 import dedupe
 import firm_limits
 import pacing
+import resume_pick
 import stdin_peek
 import csvstore
 from csvstore import TrackerError
@@ -333,6 +334,7 @@ def main():
         answers.enabled(profile)
         answers.guard_settings(profile)
         firm_limits.limits(profile)
+        resume_pick.settings(profile)
         pacer = pacing.Pacer(pacing.settings(profile), paths.ACTIVE.dir / "pacing.json")
     except ValueError as e:
         raise SystemExit(str(e))
@@ -616,7 +618,7 @@ def main():
                     if is_workday(url):
                         set_result(job, apply_workday(work, url, profile, a.auto_submit))
                     else:
-                        res = apply_generic(work, profile, a.auto_submit, queue=bool(queued))
+                        res = apply_generic(work, profile, a.auto_submit, job=job, queue=bool(queued))
                         if res == "queued":
                             queued.n += 1
                             sheet = filled.sheet(work.url)

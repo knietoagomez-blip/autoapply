@@ -15,6 +15,8 @@ matches an essay box, the run pauses so the person writes it. No essays in the p
 """
 import re
 
+import placeholders
+
 
 def configured(profile):
     return [e for e in ((profile or {}).get("essays") or []) if isinstance(e, dict) and e.get("answer")]
@@ -92,13 +94,30 @@ def fits(text, chars=None, words=None):
     return (not chars or len(text) <= chars) and (not words or len(text.split()) <= words)
 
 
+PROBLEMS = {}  # question -> why a matching essay couldn't be filled (R10 placeholders)
+
+
+def problem(question):
+    return PROBLEMS.get(" ".join(str(question or "").split()))
+
+
 def answer_for(question, profile, maxlength=None):
-    """The text to type, or None when no saved essay matches."""
+    """The text to type, or None when no saved essay matches or its {placeholders} can't be filled
+    (problem(question) then says why). Placeholders are filled BEFORE the length cut."""
     e = find(question, profile)
+    key = " ".join(str(question or "").split())
+    PROBLEMS.pop(key, None)
     if e is None:
         return None
     chars, words = limits(question, maxlength)
     full, short = str(e["answer"]).strip(), str(e.get("short") or "").strip()
+    if placeholders.has(full) or placeholders.has(short):
+        full, why = placeholders.fill(full)
+        if why is None and short:
+            short, why = placeholders.fill(short)
+        if why is not None or full is None:
+            PROBLEMS[key] = why or "placeholder"
+            return None
     if short and not fits(full, chars, words):
         return trim(short, chars, words)
     return trim(full, chars, words)
@@ -121,12 +140,19 @@ HELD, ASKED = [], set()
 def reset():
     HELD.clear()
     ASKED.clear()
+    PROBLEMS.clear()
+    _WHY.clear()
 
 
-def hold(question):
+_WHY = {}  # held question -> reason shown in the pause (placeholder problems only)
+
+
+def hold(question, reason=None):
     q = " ".join(str(question).split())
     if q not in HELD:
         HELD.append(q)
+    if reason:
+        _WHY[q] = reason
 
 
 def ask_held(page, pause, step):
@@ -140,7 +166,7 @@ def ask_held(page, pause, step):
         return []
     ASKED.update((here, q) for q in new)
     pause(page, "No saved essay matches these questions:\n"
-          + "".join(f"      - {q[:160]}\n" for q in new)
+          + "".join(f"      - {q[:160]}" + (f" ({_WHY[q]})" if q in _WHY else "") + "\n" for q in new)
           + "    Write them in the browser (or add them under essays: in profile.yaml), "
             "DON'T click Next or Submit, the script will go on.")
     return new

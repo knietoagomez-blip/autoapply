@@ -363,6 +363,21 @@ In Live run, a small card shows a recent picture of the browser page, for when C
 - When either one applies, the run ends with a line like `Stopped: Daily application cap reached (20) 2026-11-29`. Jobs not reached keep their status.
 - Links you pass by hand only get a warning. These keys are separate from `linkedin_pacing`: turning that off does not turn them off.
 
+## Placeholders in saved answers (R10)
+In `essays:` and `text_answers:` you can write `{firm}`, `{desk}`, `{location}` and `{title}`. Each application fills them from that job, for example `I want to join {firm}'s {desk} team in {location}.`
+The text is filled first and cut to the box's length afterwards, so a long firm name can make HandsOff use the `short` version.
+To type a real brace, write `{{` or `}}`. This only applies to an answer that has a placeholder; any other answer is typed exactly as written.
+If the job has no value (say no desk) or the name is unknown (like `{salary}`), the box stays empty and the run pauses once and lists it. Dropdown and radio `answers:` never use placeholders. Workday applications do not fill them yet.
+
+## A resume per desk (R16)
+If you keep one resume per kind of job, list them in profile.yaml:
+```yaml
+resumes_by_desk:
+  "IB|investment banking": resume-ib.pdf
+  "S&T|sales|trading": resume-st.pdf
+```
+Each pattern is a regex, any case. For each application the first pattern that matches the job's desk wins, else the first that matches its title; no match uses `resume_path`. Put the files in your profile folder (or give a full path). If the site's box doesn't take that file (PDF only, size limit), the next file in `resume_path` and `resume_alt_paths` is tried. A missing file is noted in the log and `resume_path` is used. The Health check lists each file. Workday applications do not use this yet.
+
 ## Fill first, review after (R20)
 `python apply.py --yes --queue 5` fills up to 5 applications to their review page first, each in its own browser tab, without stopping between them. Then it brings each tab to the front, one by one, for you to check. HandsOff never clicks Submit.
 

@@ -161,3 +161,18 @@ answers:
 # Both apply to every job site, in batch and retry runs. Links you pass by hand only get a warning.
 # quiet_hours: ""               # e.g. "23:00-07:00": no new application starts in this window (the current one finishes)
 # daily_application_cap: 0      # applications started per local day, 0 = no cap
+
+# ---- R10: placeholders in saved answers (optional) ----
+# {firm} {desk} {location} {title} work inside essays: and text_answers: and are filled from the job being applied to.
+# Example (put it in an answer, not here):
+#   essays:
+#     - keywords: ["why", "team"]
+#       answer: "I want to join {firm}'s {desk} team in {location}."
+# {{firm}} types the literal text {firm}. A job with no desk (or an unknown name like {salary}) leaves the
+# box empty and the run pauses once to ask you. Dropdown and radio answers are not changed.
+
+# ---- R16: a resume per desk (optional) ----
+# resumes_by_desk:            # first regex (any case) that matches the job's desk, then its title, picks the file; else resume_path
+#   "IB|investment banking": resume-ib.pdf
+#   "S&T|sales|trading": resume-st.pdf
+# Relative paths are read from your profile folder. A missing file is noted in the log and resume_path is used.

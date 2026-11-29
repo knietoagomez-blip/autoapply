@@ -23,7 +23,7 @@ class FollowupTests(Base):
         cls.browser.close()
         cls.pw.stop()
 
-    def open(self, rows, sent=None, init=None):
+    def open(self, rows, sent=None, init=None, hold=None):
         box = self.box(rows, setting="")
         web = self.web(box)
         # The web test helper imports paths.py from the checkout; point this sandbox server at its fixture data.
@@ -43,8 +43,11 @@ class FollowupTests(Base):
         page.on("pageerror", lambda e: self.errors.append(str(e)))
         if init:
             page.add_init_script(init)
+        if hold is not None:  # keep /api/history waiting until the test lets it go
+            page.route("**/api/history*", lambda route: hold.append(route))
         page.goto(web.base)
-        page.locator(".stats").wait_for()
+        if hold is None:
+            page.locator(".stats").wait_for()
         self.web_, self.box_ = web, box
         return page
 
@@ -109,6 +112,24 @@ class FollowupTests(Base):
         page.evaluate("Object.defineProperty(window,'localStorage',{configurable:true,get(){throw new Error('blocked')}})")
         page.locator('[data-fu-url$="old"][data-fu-dismiss="done"]').click()
         self.assertEqual(page.locator(".fucard .furow").count(), 1)  # storage failure leaves the nudge visible
+        self.assertEqual(self.errors, [])
+
+    def test_history_arriving_keeps_an_open_row_menu(self):
+        # CI race: the history answer came in right after a row menu opened and its render closed the menu
+        held = []
+        page = self.open([row("old", "submitted"), row("other", "new")], {"old": (20, False)}, hold=held)
+        page.locator('#nav [data-s="apps"]').click()
+        tr = page.locator("tbody tr", has_text="Role old")
+        tr.wait_for()
+        self.assertTrue(held, "history was not requested")
+        tr.locator("summary").click()
+        self.assertEqual(page.locator("details.more[open]").count(), 1)
+        for r in held:
+            r.continue_()
+        page.wait_for_timeout(1200)
+        self.assertEqual(page.locator("details.more[open]").count(), 1)  # still open
+        tr.locator("summary").click()  # closing it lets the waiting render through
+        page.locator("tbody tr", has_text="Role old").locator(".fu-badge").wait_for(timeout=5000)
         self.assertEqual(self.errors, [])
 
 

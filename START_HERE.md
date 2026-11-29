@@ -369,5 +369,14 @@ The text is filled first and cut to the box's length afterwards, so a long firm 
 To type a real brace, write `{{` or `}}`. This only applies to an answer that has a placeholder; any other answer is typed exactly as written.
 If the job has no value (say no desk) or the name is unknown (like `{salary}`), the box stays empty and the run pauses once and lists it. Dropdown and radio `answers:` never use placeholders. Workday applications do not fill them yet.
 
+## A resume per desk (R16)
+If you keep one resume per kind of job, list them in profile.yaml:
+```yaml
+resumes_by_desk:
+  "IB|investment banking": resume-ib.pdf
+  "S&T|sales|trading": resume-st.pdf
+```
+Each pattern is a regex, any case. For each application the first pattern that matches the job's desk wins, else the first that matches its title; no match uses `resume_path`. Put the files in your profile folder (or give a full path). If the site's box doesn't take that file (PDF only, size limit), the next file in `resume_path` and `resume_alt_paths` is tried. A missing file is noted in the log and `resume_path` is used. The Health check lists each file. Workday applications do not use this yet.
+
 ## What's new card (R18)
 After HandsOff updates, the Overview shows "What's new since you last opened HandsOff": up to 10 titles of the changes merged since the version this browser last saw, and "and N more" when there are more. Click Dismiss to hide it. The first time you open HandsOff nothing is shown. The list holds titles only, no descriptions or names. Which version you last saw is kept in this browser.

@@ -383,10 +383,18 @@ def add_to_tracker(person, batches, s):
     save_rows(rows, person.tracker)
     if tally:
         print("  " + ", ".join(f"{k}: {v}" for k, v in sorted(tally.items())))
-    print(f"{new} new postings added to {person.tracker.relative_to(paths.ROOT)}")
+    print(f"{new} new postings added to {_display_path(person.tracker)}")
 
 
 PRICE_PER_1000 = 0.40  # valig/linkedin-jobs-scraper list price, Nov 2026 ("$0.4/1K jobs"; from $0.28 on paid plans)
+
+
+def _display_path(path):
+    """Show paths relative to the writable data directory in release builds."""
+    try:
+        return path.relative_to(paths.DATA_ROOT)
+    except ValueError:
+        return path
 
 
 class ApifyShapeChanged(Exception):
@@ -539,7 +547,7 @@ def main():
     plan_only = "--estimate" in sys.argv
     for firms_file, people in groups.items():
         cfg = yaml.safe_load(open(firms_file, encoding="utf-8"))
-        print(f"Searching with {firms_file.relative_to(paths.ROOT)} for: {', '.join(p.label() for p in people)}")
+        print(f"Searching with {_display_path(firms_file)} for: {', '.join(p.label() for p in people)}")
         if plan_only:
             estimate(cfg)
             continue

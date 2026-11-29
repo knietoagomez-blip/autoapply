@@ -3,6 +3,8 @@ import tempfile
 import unittest
 import importlib
 import os
+import subprocess
+import sys
 from pathlib import Path
 from unittest import mock
 
@@ -79,6 +81,19 @@ class SharedFirmsTests(unittest.TestCase):
             groups.setdefault(person.firms, []).append(person)
         self.assertEqual({path: [p.name for p in people] for path, people in groups.items()},
                          {own: ["alex"], self.data / "firms.yaml": ["sam", "taylor"]})
+
+    def test_packaged_search_can_read_settings_outside_source_root(self):
+        person = self.data / "profiles" / "kenny"
+        person.mkdir(parents=True)
+        (person / "profile.yaml").write_text("first_name: Kenny\n")
+        (self.data / "firms.yaml").write_text("search:\n  search_queries: []\n  max_per_query: 10\n")
+        result = subprocess.run(
+            [sys.executable, "-B", str(Path(__file__).parent / "find_jobs.py"), "--profile", "kenny", "--estimate"],
+            env={**os.environ, "HANDSOFF_DATA_DIR": str(self.data)},
+            capture_output=True, text=True, timeout=30,
+        )
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("Searching with firms.yaml for: kenny", result.stdout)
 
 
 if __name__ == "__main__":

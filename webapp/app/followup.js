@@ -21,7 +21,13 @@ function load(){
   if(inflight||refreshPending||!S.person)return;
   const who=S.person,seq=++request;
   inflight=HO.history().then(h=>{if(request===seq&&S.person===who)cache={who,history:h}},()=>{if(request===seq&&S.person===who)cache={who,history:null}})
-    .then(()=>{if(request===seq){inflight=null;if(S.person===who){stale=false;render()}}});
+    .then(()=>{if(request===seq){inflight=null;if(S.person===who){stale=false;paint(who)}}});
+}
+// A row menu open when the history arrives would be closed by a full render: wait for it to close first.
+function paint(who){
+  if(S.person!==who)return;
+  if(menuOpen())return setTimeout(()=>paint(who),400);
+  render();
 }
 function ageText(r){const a=r._approx?"about ":"";return `${a}${r._age} days ago`}
 function card(){

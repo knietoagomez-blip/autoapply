@@ -427,7 +427,7 @@ class Run:
         self.emit("end", {"code": self.code})
 
     def _set_pause(self, kind, msg):
-        self.pause = {"kind": kind, "msg": msg, "job": self.job}
+        self.pause = {"kind": kind, "msg": msg, "job": self.job, "since": time.time()}
         self.emit("pause", dict(self.pause))
 
     def _clear_pause(self):
@@ -497,7 +497,7 @@ class Run:
     def state(self):
         return {"person": self.person, "kind": self.kind, "pause": self.pause, "job": self.job,
                 "done": self.done, "code": self.code, "results": self.results, "started": self.started,
-                "events": len(self.events), "progress": self.progress}
+                "events": len(self.events), "progress": self.progress, "now": time.time()}
 
 
 RUNS = {}

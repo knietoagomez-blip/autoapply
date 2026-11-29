@@ -152,3 +152,12 @@ answers:
 # never_answer:            # regexes (any case). A matching question ALWAYS pauses, even if a rule of yours matches.
 #   - "security clearance"
 # allow_auto: []           # built-in subjects to switch off: criminal, disability, salary, relatives
+
+# ---- R24: live browser picture (optional) ----
+# Live run shows a small picture of the browser page, taken just before each pause. Never in a report.
+# live_thumbnail: true            # false = the run takes no pictures
+
+# ---- R7: quiet hours and daily application cap (optional) ----
+# Both apply to every job site, in batch and retry runs. Links you pass by hand only get a warning.
+# quiet_hours: ""               # e.g. "23:00-07:00": no new application starts in this window (the current one finishes)
+# daily_application_cap: 0      # applications started per local day, 0 = no cap

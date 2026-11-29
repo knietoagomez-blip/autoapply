@@ -180,6 +180,90 @@ class OffAndValidation(Base):
                 pacing.settings(bad)
 
 
+class ApplicationLimitTests(Base):
+    """R7: quiet_hours and daily_application_cap, separate from the LinkedIn settings."""
+
+    def apps(self):
+        return json.loads(self.path.read_text())["applications"]
+
+    def test_keys_absent_means_no_refusals_and_no_file(self):
+        p = self.pacer()
+        self.clock.t = at(2026, 11, 29, 3, 0)
+        for _ in range(60):
+            self.assertIsNone(p.before_application("batch"))
+        self.assertFalse(self.path.exists())
+
+    def test_quiet_hours_crossing_midnight(self):
+        p = self.pacer(quiet_hours="23:00-07:00")
+        for h, m, refused in ((22, 59, False), (23, 0, True), (2, 30, True), (6, 59, True), (7, 0, False), (12, 0, False)):
+            self.clock.t = at(2026, 11, 29, h, m)
+            why = p.before_application("batch")
+            self.assertEqual(bool(why), refused, (h, m))
+        self.clock.t = at(2026, 11, 29, 1, 0)
+        self.assertEqual(p.before_application("retry"),
+                         "Not starting new applications between 23:00 and 07:00 (quiet_hours in profile.yaml)")
+
+    def test_quiet_hours_inside_one_day(self):
+        p = self.pacer(quiet_hours="12:00-13:30")
+        self.clock.t = at(2026, 11, 29, 12, 45)
+        self.assertIn("12:00 and 13:30", p.before_application("batch"))
+        self.clock.t = at(2026, 11, 29, 13, 30)
+        self.assertIsNone(p.before_application("batch"))
+
+    def test_quiet_hours_independent_of_linkedin_pacing_false(self):
+        p = self.pacer(linkedin_pacing=False, quiet_hours="23:00-07:00")
+        self.clock.t = at(2026, 11, 29, 23, 30)
+        self.assertTrue(p.before_application("batch"))
+
+    def test_cap_counted_across_two_pacers_same_day(self):
+        a = self.pacer(daily_application_cap=3)
+        self.assertIsNone(a.before_application("batch"))
+        self.assertIsNone(a.before_application("batch"))
+        b = self.pacer(daily_application_cap=3)
+        self.assertIsNone(b.before_application("retry"))
+        self.assertEqual(self.apps(), 3)
+        self.assertEqual(b.before_application("batch"), "Daily application cap reached (3) 2026-11-29")
+        self.assertEqual(self.apps(), 3)  # a refusal is not counted
+
+    def test_next_day_resets(self):
+        p = self.pacer(daily_application_cap=1)
+        self.assertIsNone(p.before_application("batch"))
+        self.assertTrue(p.before_application("batch"))
+        self.clock.t = at(2026, 11, 30, 9, 0)
+        self.assertIsNone(p.before_application("batch"))
+        self.assertEqual(self.apps(), 1)
+
+    def test_url_mode_warns_only_and_counts(self):
+        p = self.pacer(daily_application_cap=1, quiet_hours="00:00-23:59")
+        self.assertIsNone(p.before_application("url"))
+        self.assertIsNone(p.before_application("url"))
+        self.assertEqual(self.apps(), 2)
+
+    def test_old_file_without_applications_key(self):
+        self.path.write_text(json.dumps({"day": "2026-11-29", "linkedin_opens": 5}))
+        p = self.pacer(daily_application_cap=2)
+        self.assertIsNone(p.before_application("batch"))
+        self.assertEqual(json.loads(self.path.read_text()), {"day": "2026-11-29", "linkedin_opens": 5, "applications": 1})
+
+    def test_linkedin_and_application_counts_do_not_mix(self):
+        p = self.pacer(daily_application_cap=5)
+        os.environ["HANDSOFF_TEST_NO_PACING"] = "1"
+        self.assertIsNone(p.before_application("batch"))
+        self.assertIsNone(p.before_linkedin("batch"))
+        self.assertEqual(json.loads(self.path.read_text()), {"day": "2026-11-29", "linkedin_opens": 1, "applications": 1})
+
+    def test_validation(self):
+        for bad in ({"quiet_hours": "late"}, {"quiet_hours": "25:00-07:00"}, {"quiet_hours": 5},
+                    {"daily_application_cap": -1}, {"daily_application_cap": 1.5}, {"daily_application_cap": True},
+                    {"daily_application_cap": "3"}):
+            with self.assertRaises(ValueError, msg=bad):
+                pacing.settings(bad)
+        s = pacing.settings({})
+        self.assertEqual((s.quiet, s.app_cap), (None, 0))
+        s = pacing.settings({"quiet_hours": "22:30-06:15", "daily_application_cap": 12})
+        self.assertEqual((s.quiet, s.app_cap), ((1350, 375, "22:30 and 06:15"), 12))
+
+
 class ApplyWiring(unittest.TestCase):
     def test_refuse_note_added_once_and_status_kept(self):
         code = ("import apply\n"
@@ -197,6 +281,13 @@ class ApplyWiring(unittest.TestCase):
         self.assertIn("pacing.settings(profile)", src)
         self.assertLess(src.index("pacer.before_linkedin(mode)"), src.index("manual_submit.start_job(ctx)"))
         self.assertLess(src.index("pacer.before_linkedin(mode)"), src.index("work, url = resolve_linkedin(ctx, page, url"))
+
+    def test_apply_stops_the_batch_on_a_refusal_after_the_skip_checks(self):
+        src = (HERE / "apply.py").read_text()
+        i = src.index("pacer.before_application(mode)")
+        self.assertGreater(i, src.index("Apply? [y]es / [s]kip / [q]uit"))
+        self.assertLess(i, src.index("pacer.before_linkedin(mode)"))
+        self.assertIn('print(f"Stopped: {why}")\n                    break', src)
 
 
 if __name__ == "__main__":

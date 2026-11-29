@@ -9,10 +9,10 @@ from playwright.sync_api import sync_playwright
 import csvstore
 from test_approval import Base, REPO, row, echo_page_problems
 
-JS_NAMES = "theme sidebar charts celebrate logos bulk views export notify retry deadlines keys pipeline settings accounts details runconsole activity density focus palette ats programs email learn report doctor filled migrate runsummary followup location version whatsnew".split()
-CSS_NAMES = "theme sidebar charts celebrate logos bulk views notify retry deadlines keys pipeline settings accounts details runconsole activity density focus palette visual ats programs email learn report doctor filled migrate runsummary followup location version whatsnew".split()
+JS_NAMES = "theme sidebar charts celebrate logos bulk views export notify retry deadlines keys pipeline settings accounts details runconsole activity density focus palette ats programs email learn report doctor filled migrate runsummary followup location version season thumb firstrun whatsnew".split()
+CSS_NAMES = "theme sidebar charts celebrate logos bulk views notify retry deadlines keys pipeline settings accounts details runconsole activity density focus palette visual ats programs email learn report doctor filled migrate runsummary followup location version season thumb firstrun whatsnew".split()
 SLOTS = ["side-card", "overview-actions", "overview-after-stats", "overview-side", "apps-actions", "apps-above-table",
-         "row-lead", "row-badges", "row-menu", "help", "settings"]
+         "row-lead", "row-badges", "row-menu", "help", "settings", "discover-empty", "run-empty"]
 
 
 def get(web, path):
@@ -153,6 +153,11 @@ class HookTests(Base):
         self.assertEqual(page.locator("details.more[open] .menu [data-n='row-menu']").count(), 1)
         self.assertEqual(page.locator("details.more[open] .menu [data-n='row-menu']").get_attribute("data-ctx"), '["row","busy"]')
         page.keyboard.press("Escape")
+        # Discover and idle Live run
+        page.locator('#nav [data-s="discover"]').click()
+        self.assertEqual(at("discover-empty").count(), 1)
+        page.locator('#nav [data-s="run"]').click()
+        self.assertEqual(at("run-empty").count(), 1)
         # Help and Settings
         page.locator('[data-s="help"]').click()
         self.assertEqual(at("help").count(), 1)

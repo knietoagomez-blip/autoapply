@@ -20,7 +20,7 @@ function load(){
   api("/api/whatsnew").then(j=>{
     data=clean(j);
     if(data&&data.version&&!localGet(KEY))localSet(KEY,data.version);  // first open: nothing to show
-    if(typeof render==="function")render();
+    if(S.screen==="overview"&&items().length&&!menuOpen())render();  // only where the card shows; never closes an open row menu
   }).catch(()=>{});
 }
 function items(){

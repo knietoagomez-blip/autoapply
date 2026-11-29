@@ -39,6 +39,12 @@ ROUTES = {  # (method, path) -> "module.function"
     ("GET", "/api/accounts"): "logins.handle_get",
     ("POST", "/api/accounts"): "logins.handle_post",
     ("POST", "/api/accounts/delete"): "logins.handle_delete",
+    # R9: preview or start a new recruiting season.
+    ("GET", "/api/season"): "new_season.handle_get",  # R9
+    ("POST", "/api/season"): "new_season.handle_post",  # R9
+
+    ("GET", "/api/live-thumb"): "live_thumb.handle_get",  # R24
+
     ("GET", "/api/whatsnew"): "release_notes.handle_get",  # R18
 }
 

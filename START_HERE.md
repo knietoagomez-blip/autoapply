@@ -346,5 +346,22 @@ To add your own never-answer questions, put regexes under `never_answer:` in pro
 To let a subject be answered by rules again, list it under `allow_auto:` (criminal, disability, salary, relatives).
 A wrong pattern or name is refused with a clear message before the run starts. This works with `profile_answers_first` on or off.
 
+## Live picture of the browser (R24)
+
+In Live run, a small card shows a recent picture of the browser page, for when Chrome is behind other windows. The run takes the picture right before every pause, so while it waits for you the card shows the page that needs you. Click it to see it larger. While a password box is on the page, the card says so and shows no picture.
+
+- The picture is a file in your own folder (`live.jpg`, `live.json`), removed when the run ends. It is never in a problem report and never uploaded.
+- Settings > "Show a live picture of the browser" hides the card in this browser.
+- `live_thumbnail: false` in profile.yaml stops the run from taking pictures at all.
+- Workday applications don't take pictures yet.
+
+## Pause timer, quiet hours and a daily cap (R7)
+
+- The Live run screen shows how long the run has been waiting for you at a pause ("Waiting 12 min"). It updates every 30 seconds and survives a page reload.
+- `quiet_hours: "23:00-07:00"` in profile.yaml: batch and retry runs start no new application in that window. The one in progress finishes.
+- `daily_application_cap: 20`: batch and retry runs stop after that many applications started in a local day (`0` = no cap).
+- When either one applies, the run ends with a line like `Stopped: Daily application cap reached (20) 2026-11-29`. Jobs not reached keep their status.
+- Links you pass by hand only get a warning. These keys are separate from `linkedin_pacing`: turning that off does not turn them off.
+
 ## What's new card (R18)
 After HandsOff updates, the Overview shows "What's new since you last opened HandsOff": up to 10 titles of the changes merged since the version this browser last saw, and "and N more" when there are more. Click Dismiss to hide it. The first time you open HandsOff nothing is shown. The list holds titles only, no descriptions or names. Which version you last saw is kept in this browser.

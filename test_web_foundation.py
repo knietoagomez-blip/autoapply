@@ -153,6 +153,11 @@ class HookTests(Base):
         self.assertEqual(page.locator("details.more[open] .menu [data-n='row-menu']").count(), 1)
         self.assertEqual(page.locator("details.more[open] .menu [data-n='row-menu']").get_attribute("data-ctx"), '["row","busy"]')
         page.keyboard.press("Escape")
+        # Discover and idle Live run
+        page.locator('#nav [data-s="discover"]').click()
+        self.assertEqual(at("discover-empty").count(), 1)
+        page.locator('#nav [data-s="run"]').click()
+        self.assertEqual(at("run-empty").count(), 1)
         # Help and Settings
         page.locator('[data-s="help"]').click()
         self.assertEqual(at("help").count(), 1)

@@ -903,7 +903,7 @@ function vDiscover(){
   </div>
   <div class="panel apps"><div class="head"><div><h2>New jobs</h2><p class="sub">Tick the ones you want, or apply to the next five.</p></div>
    <div class="row"><button class="btn" id="next5" ${busy||!ready()?"disabled":""}>Apply to next ${Math.min(5,ready()||5)}</button>${selBar()}</div></div>
-   <div style="height:18px"></div>${table(list,{full:true,select:true})}</div>`;
+   ${HO.fill("discover-empty")||'<div style="height:18px"></div>'}${table(list,{full:true,select:true})}</div>`;
 }
 
 /* ---------- Run ---------- */
@@ -917,7 +917,7 @@ const KIND={
 };
 function vRun(){
   const R=S.run;
-  if(!R)return `<div><h1>Live run.</h1><p class="sub">Nothing has run for ${esc(label(me()))} since the app started. Start one from Overview, Applications or Discover jobs.</p></div><div class="row">${actionBtns()}</div>`;
+  if(!R)return `<div><h1>Live run.</h1><p class="sub">Nothing has run for ${esc(label(me()))} since the app started. Start one from Overview, Applications or Discover jobs.</p></div>${HO.fill("run-empty")}<div class="row">${actionBtns()}</div>`;
   const k=R.pause&&(KIND[R.pause.kind]||KIND.other);
   let card="";
   if(R.done)card=`<div class="needs done"><div class="what"><h2>${R.kind==="find"?"Search finished.":"Run finished."}</h2><p>${R.kind==="find"?"New jobs are on Discover jobs.":`${R.results.length} job(s) handled. Nothing was submitted by the app.`}${R.code?` The script exited with code ${R.code}; see the log.`:""}</p></div><button class="btn" data-s="${R.kind==="find"?"discover":"apps"}">${R.kind==="find"?"See new jobs":"Back to applications"}</button></div>${HO.fill("run-done",{run:R,person:S.person})}`;

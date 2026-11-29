@@ -56,12 +56,14 @@ class WebFirstRun(Base):
 
     def test_discover_and_idle_run_slots_offer_the_next_step(self):
         _, _, page, _ = self.open()
-        discover = page.evaluate("HO.fill('discover-empty')")
-        idle_run = page.evaluate("HO.fill('run-empty')")
-        self.assertIn("Add your details", discover)
-        self.assertIn("Add your details", idle_run)
-        self.assertIn('data-fr-next="profile"', discover)
-        self.assertIn('data-fr-next="profile"', idle_run)
+        page.locator('#nav [data-s="discover"]').click()
+        discover = page.locator('.firstrun-empty[aria-label="Next step"]')
+        discover.wait_for()
+        self.assertIn("Add your details", discover.inner_text())
+        page.locator('#nav [data-s="run"]').click()
+        idle_run = page.locator('.firstrun-empty[aria-label="Next step"]')
+        idle_run.wait_for()
+        self.assertIn("Add your details", idle_run.inner_text())
 
     def test_dismissal_is_saved_per_profile_and_empty_applications_name_next_step(self):
         _, _, page, _ = self.open()

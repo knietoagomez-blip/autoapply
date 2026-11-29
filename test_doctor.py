@@ -153,7 +153,11 @@ class Checks(unittest.TestCase):
                 self.assertEqual(self.run_(f)["machine.disk"]["status"], want, free)
 
     def test_unknown_until_other_parts_exist(self):
-        res = self.run_(Fake(self.dir))
+        # No Gmail token saved. Patched so the check doesn't depend on this machine's keyring
+        # (Linux runners have no credential store, so a real read fails and the check says "unknown").
+        import email_integration
+        with mock.patch.object(email_integration, "_load_token", return_value=None):
+            res = self.run_(Fake(self.dir))
         for k in ("app.version", "app.update", "app.log"):
             self.assertEqual(res[k]["status"], "unknown", k)
         self.assertEqual(res["profile.gmail"]["status"], "ok")

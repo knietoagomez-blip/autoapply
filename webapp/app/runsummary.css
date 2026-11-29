@@ -1,0 +1,13 @@
+.rs-card{padding:16px;display:grid;gap:12px}
+.rs-head{display:flex;align-items:flex-start;justify-content:space-between;gap:12px}
+.rs-time,.rs-label{font-weight:600;color:var(--ink)}
+.rs-time{font-size:13px;margin-top:3px}
+.rs-dismiss{border:0;background:transparent;color:var(--muted);font:inherit;font-size:12px;cursor:pointer;padding:4px}
+.rs-dismiss:hover{color:var(--ink);text-decoration:underline}
+.rs-group{display:grid;gap:7px}
+.rs-counts{display:flex;flex-wrap:wrap;gap:8px 14px}
+.rs-count{border:0;padding:0;background:none;color:var(--accent);font:inherit;font-size:13px;text-decoration:underline;text-underline-offset:3px;cursor:pointer}
+.rs-count:hover{color:var(--ink)}
+.rs-count:focus-visible,.rs-dismiss:focus-visible{outline:2px solid var(--accent);outline-offset:3px;border-radius:4px}
+.rs-count:not(button){color:var(--muted);text-decoration:none}
+.rs-attn{color:var(--warn,var(--accent))}

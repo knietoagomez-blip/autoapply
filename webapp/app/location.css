@@ -2,6 +2,7 @@
 .locbar{display:inline-flex;align-items:center;gap:8px;flex-wrap:wrap;padding:0 0 12px;font-size:13px;color:var(--muted)}
 .locbar .sel{max-width:100%}
 .atsbar:has(+ .locbar){display:inline-flex;margin-right:18px}
+.locbar,.atsbar:has(+ .locbar){vertical-align:top}
 @media (max-width:640px){
   .locbar,.atsbar:has(+ .locbar){display:flex;margin-right:0}
 }

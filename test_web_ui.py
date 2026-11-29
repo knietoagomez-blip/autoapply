@@ -85,10 +85,11 @@ class WebUiTests(Base):
         self.assertEqual(seen[10], seen[0])  # then it starts over
         self.assertTrue(all(t.endswith(".") for t in seen))
 
-    def headlines_for(self, folder, n):
+    def headlines_for(self, greeting, n):
         self.sandbox = self.box([row("A", "new")])
-        if folder != "tester":
-            self.sandbox.person.rename(self.sandbox.person.with_name(folder))
+        if greeting:
+            with open(self.sandbox.person / "profile.yaml", "a") as f:
+                f.write(f"greeting: {greeting}\n")
         web = self.web(self.sandbox)
         page = self.browser.new_page()
         self.addCleanup(page.close)
@@ -102,13 +103,13 @@ class WebUiTests(Base):
             page.clock.run_for(10500)
         return seen
 
-    def test_headline_easter_egg_only_for_melanie(self):
-        seen = self.headlines_for("Melanie", 11)
+    def test_headline_greeting_only_for_that_profile(self):
+        seen = self.headlines_for('"You got this."', 11)
         self.assertEqual(len(set(seen)), 11)  # 10 usual lines + one extra
-        self.assertEqual(seen[10], "Hey babe, you got this.")
-        self.assertEqual(sum(t == "Hey babe, you got this." for t in seen), 1)
-        others = self.headlines_for("tester", 13)
-        self.assertFalse(any("babe" in t.lower() for t in others))
+        self.assertEqual(seen[10], "You got this.")
+        self.assertEqual(sum(t == "You got this." for t in seen), 1)
+        others = self.headlines_for("", 13)
+        self.assertFalse(any(t == "You got this." for t in others))
         self.assertEqual(len(set(others)), 10)
 
     def test_single_approve_asks_first(self):

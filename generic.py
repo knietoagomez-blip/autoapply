@@ -234,7 +234,7 @@ def choose(texts, value, label):
     if k is not None:
         return k
     words = [w.lower() for w in re.findall(r"[A-Za-z]{4,}", value)]
-    if len(words) >= 2:  # "Rutgers University-New Brunswick" vs "Rutgers University - New Brunswick"
+    if len(words) >= 2:  # "Hudson University-New Brunswick" vs "Hudson University - New Brunswick"
         scores = [sum(w in t.lower() for w in words) for t in texts]
         best = max(scores)
         if best >= 2 and scores.count(best) == 1:
@@ -257,7 +257,7 @@ def shown(page):
 
 
 def loose_pick(texts, value):
-    """First option that contains value (for school_fallback: plain "Rutgers" takes any Rutgers campus)."""
+    """First option that contains value (for school_fallback: plain "Hudson" takes any Hudson campus)."""
     v = clean(value).lower()
     return next((i for i, t in enumerate(texts) if v and v in t.lower()), None)
 
@@ -739,7 +739,7 @@ CHECK_GROUPS = [
 
 
 # Which employment-type boxes to tick, by the job_kind column (eligibility settings fill it in).
-# No job_kind (Kenny's settings) = the internship answer, as before.
+# No job_kind (default settings) = the internship answer, as before.
 KIND_OPTIONS = {"full_time": r"full[- ]?time|permanent|regular", "rotational": r"full[- ]?time|permanent|regular",
                 "part_time": r"part[- ]?time", "off_cycle": r"intern|co-?op|temporary"}
 

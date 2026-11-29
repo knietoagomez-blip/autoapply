@@ -22,7 +22,7 @@ HERE = Path(__file__).parent
 EXAMPLE = yaml.safe_load((HERE / "profile.example.yaml").read_text())
 PROFILE = dict(EXAMPLE, first_name="Test", last_name="Person", email="t@example.com", phone="5555550100",
                address1="1 Main St", city="New Brunswick", state="NJ", postal_code="08901",
-               country="United States of America", school="Rutgers New Brunswick", major="Finance",
+               country="United States of America", school="Hudson New Brunswick", major="Finance",
                degree="Bachelor", grad_year=2028, gpa="3.7", linkedin_url="")
 
 GREENHOUSE = (HERE / "mocks" / "greenhouse_react_select.html").resolve().as_uri()
@@ -143,7 +143,7 @@ class Record(unittest.TestCase):
     def test_exact(self):
         self.assertTrue(filled.exact("Bachelor's Degree", "bachelors degree"))
         self.assertTrue(filled.exact("3.7", "3.5 - 4.0"))
-        self.assertFalse(filled.exact("Rutgers", "Rutgers, the State University of New Jersey"))
+        self.assertFalse(filled.exact("Hudson", "Hudson, the State University of New Jersey"))
 
 
 class Fillers(unittest.TestCase):
@@ -192,8 +192,8 @@ class Fillers(unittest.TestCase):
 
     def test_greenhouse_closest_option_pick_is_low(self):
         by, _ = self.fill(lambda p: p.goto(GREENHOUSE), ready="#question_8")
-        # profile says "Rutgers New Brunswick", the list has "Rutgers, the State University ... - New Brunswick"
-        self.assertEqual(by["School"]["value"], "Rutgers, the State University of New Jersey - New Brunswick")
+        # profile says "Hudson New Brunswick", the list has "Hudson, the State University ... - New Brunswick"
+        self.assertEqual(by["School"]["value"], "Hudson, the State University of New Jersey - New Brunswick")
         self.assertEqual(by["School"]["confidence"], "low")
         self.assertEqual(by["Degree"]["confidence"], "low")  # "Bachelor" -> "Bachelor's Degree"
         self.assertEqual(by["Gender"]["confidence"], "high")  # the exact option, from a rule you wrote
@@ -251,7 +251,7 @@ class Panel(Base):
     FIELDS = [
         {"label": "First name", "value": "Test", "kind": "text", "source": "profile:first_name", "confidence": "high"},
         {"label": "Phone device type", "value": "Mobile", "kind": "select", "source": "builtin:12", "confidence": "medium"},
-        {"label": "School", "value": "Rutgers, the State University of New Jersey - New Brunswick and a very long tail that is cut off",
+        {"label": "School", "value": "Hudson, the State University of New Jersey - New Brunswick and a very long tail that is cut off",
          "kind": "react", "source": "profile:school", "confidence": "low"},
         {"label": "Shoe size", "value": "9", "kind": "text", "source": "default", "confidence": "low"},
     ]

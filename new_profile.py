@@ -1,7 +1,7 @@
 """Set up a new applicant folder in profiles/<name>/.
 
   python new_profile.py maria              # blank profile from the templates
-  python new_profile.py kenny --from-root  # move the old root-folder files (profile.yaml, tracker.csv...) in
+  python new_profile.py NAME --from-root  # move the old root-folder files (profile.yaml, tracker.csv...) in
 
 Then fill in profiles/<name>/profile.yaml and secrets.env, and drop the resume/transcript in that folder.
 """

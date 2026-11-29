@@ -53,3 +53,6 @@ learn_pending.json.tmp
 # Report a problem (support.py): redacted zips for the person to send
 /reports/
 filled_fields.json
+
+# R6: LinkedIn pacing counter (per person)
+pacing.json

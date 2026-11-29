@@ -2,6 +2,7 @@
 import json
 import os
 import re
+import tempfile
 from pathlib import Path
 
 
@@ -28,36 +29,32 @@ def icims_accounts(path):
             if key.startswith("icims:") and isinstance(value, str)}
 
 
+def _write_private(path, text):
+    """Replace a person-owned file atomically, with 0600 permissions from creation."""
+    path = Path(path)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    fd, temporary = tempfile.mkstemp(prefix=path.name + ".", dir=path.parent)
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as out:
+            out.write(text)
+        os.replace(temporary, path)
+    finally:
+        Path(temporary).unlink(missing_ok=True)
+
+
 def remember_icims(path, company, email):
     """Preserve existing Workday records in the same accounts.json file."""
     path = Path(path)
     data = read(path)
     data[icims_key(company)] = str(email)
-    path.parent.mkdir(parents=True, exist_ok=True)
-    temporary = path.with_name(path.name + ".tmp")
-    try:
-        with temporary.open("w", encoding="utf-8") as out:
-            json.dump(data, out, indent=2, sort_keys=True)
-            out.write("\n")
-        os.chmod(temporary, 0o600)
-        temporary.replace(path)
-    finally:
-        temporary.unlink(missing_ok=True)
+    _write_private(path, json.dumps(data, indent=2, sort_keys=True) + "\n")
 
 
 def forget_icims(path, company):
     path = Path(path)
     data = read(path)
     data.pop(icims_key(company), None)
-    temporary = path.with_name(path.name + ".tmp")
-    try:
-        with temporary.open("w", encoding="utf-8") as out:
-            json.dump(data, out, indent=2, sort_keys=True)
-            out.write("\n")
-        os.chmod(temporary, 0o600)
-        temporary.replace(path)
-    finally:
-        temporary.unlink(missing_ok=True)
+    _write_private(path, json.dumps(data, indent=2, sort_keys=True) + "\n")
 
 
 def override_key(company):
@@ -83,14 +80,7 @@ def save_override(path, company, value):
     lines = [line for line in lines if line.partition("=")[0].strip() != key]
     if value:
         lines.append(key + "=" + value)
-    path.parent.mkdir(parents=True, exist_ok=True)
-    temporary = path.with_name(path.name + ".tmp")
-    try:
-        temporary.write_text("\n".join(lines) + ("\n" if lines else ""), encoding="utf-8")
-        os.chmod(temporary, 0o600)
-        temporary.replace(path)
-    finally:
-        temporary.unlink(missing_ok=True)
+    _write_private(path, "\n".join(lines) + ("\n" if lines else ""))
 
 
 def handle_get(web, name, args):

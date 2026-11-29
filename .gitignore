@@ -39,6 +39,10 @@ profiles/
 # run lock (one apply run per person)
 .run.lock
 
+# R9: archived trackers from previous recruiting seasons
+tracker.season-*.csv
+status_history.season-*.json
+
 # developers: keep this copy on its test branch (updater.py)
 .stay-on-branch
 logo-cache/

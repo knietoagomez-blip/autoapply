@@ -9,6 +9,8 @@ What it proposes (written to tracker_review.csv in the person's folder, and prin
      Confirmed applications with no row in the tracker are listed as "already applied, not in tracker".
   2. Duplicates inside the tracker: same job (cleaned URL or requisition ID) is a sure duplicate;
      same employer + title is only listed for a person to check. Rows are never merged or deleted.
+     Also only listed: the same posting under another company's name (a job board such as BioSpace, or
+     a specific title in the same place), and job-board rows with no employer row to go with them.
   3. With require_approval on: 'new' rows that were never approved move to 'review'.
   4. Unknown statuses are listed.
 
@@ -77,6 +79,24 @@ def match_confirmed(c, rows):
     return ("possible", close) if close else (None, [])
 
 
+def flag_reposts(rows, add):
+    """Listed for a person only (sure = no), so --apply never touches them."""
+    line = {id(r): i + 2 for i, r in enumerate(rows)}
+    named = lambda r: f"line {line[id(r)]}, {r.get('firm', '')} ({r.get('status', '')})"
+    for i, r in enumerate(rows):
+        others = dedupe.repost(r, rows)
+        employers = [x for x in others if not dedupe.is_board(x.get("firm"))]
+        if dedupe.is_board(r.get("firm")):
+            if employers:
+                add(i, "", f"job board: likely a repost of {named(employers[0])}: apply to only one", sure=False)
+            else:
+                add(i, "", "job-board listing: find the employer's own posting", sure=False)
+        else:  # each pair of real companies once, on the later row. A board's pair is on the board's row.
+            for x in employers:
+                if line[id(x)] < i + 2:
+                    add(i, "", f"possible repost: same title and place as {named(x)}", sure=False)
+
+
 def review(rows, confirmed, gated):
     """List of proposals: dicts with line, proposed status, note, why, sure."""
     out = []
@@ -118,6 +138,8 @@ def review(rows, confirmed, gated):
             j = next(k for k, x in enumerate(earlier) if x is other)
             add(i, "", f"same employer and title as line {j + 2} ({other.get('status')}); different location "
                        "or no requisition ID: check if it is one posting", sure=False)
+
+    flag_reposts(rows, add)
 
     if gated:
         changed = {p["line"] for p in out if p["sure"] == "yes" and p["proposed"]}

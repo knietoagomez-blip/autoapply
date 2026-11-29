@@ -131,7 +131,8 @@ _ABOUT_ALWAYS = {
 }
 
 REASONS = {"applied": "previously applied / referral", "criminal": "criminal history", "disability": "disability",
-           "salary": "salary", "relatives": "relatives at the firm", "never_answer": "on your never-answer list"}
+           "salary": "salary", "relatives": "relatives at the firm", "never_answer": "on your never-answer list",
+           "placeholder": "saved answer needs a job detail this job lacks"}
 
 
 def guard_settings(profile):

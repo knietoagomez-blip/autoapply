@@ -7,6 +7,7 @@ import paths
 import answers
 import profile_fields
 import essays
+import placeholders
 import learn
 import live_thumb
 import richtext
@@ -459,6 +460,19 @@ def pause_gate(text, profile, rules=None):
     return True, ans
 
 
+def typed_answer(value, question):
+    """R10: a saved text answer with its {firm} / {desk} / {location} / {title} filled from the current job.
+    Text with no placeholder comes back unchanged. None (after holding the question for the person) when
+    a placeholder can't be filled, so nothing with a brace in it is ever typed."""
+    if value is None or not placeholders.has(value):
+        return value
+    text, why = placeholders.fill(value)
+    if text is None:
+        answers.hold(question, "placeholder")
+        return None
+    return text
+
+
 def guarded_answer(label, rules):
     """For a previously-applied / referral box: the answer from a profile rule about it, else None."""
     if not isinstance(rules, answers.ProfileFirst):
@@ -483,6 +497,7 @@ def fill_text(page, profile):
             text = question_text(el, label)
             paused, own = pause_gate(text, profile, rules)
             if paused:
+                own = typed_answer(own, text)
                 if own:
                     el.click()
                     el.fill(own)
@@ -491,7 +506,7 @@ def fill_text(page, profile):
             asked = guarded_question(el, label) if answers.profile_first(rules) else None
             if asked:
                 choose = is_typeahead(el)
-                value = guarded_answer(asked, rules if choose else profile.get("text_answers", []))
+                value = typed_answer(guarded_answer(asked, rules if choose else profile.get("text_answers", [])), asked)
                 if value:
                     el.click()
                     el.fill(value)
@@ -505,7 +520,7 @@ def fill_text(page, profile):
                 continue
             value, field = profile_field(label, profile)
             if value is None and is_typeahead(el):      # e.g. State / County type-and-pick boxes
-                value, field = answer_for(label, rules), "rule"
+                value, field = typed_answer(answer_for(label, rules), label), "rule"
             if not value:
                 continue
             el.click()
@@ -540,20 +555,24 @@ def fill_textareas(page, profile):
             label = el.evaluate(LABEL_JS)
             paused, own = pause_gate(question_text(el, label), profile, settings)
             if paused:
+                own = typed_answer(own, label)
                 if own:
                     el.fill(own)
                     note_rule(label, own, "textarea", rules, profile, origin="text_answers")
                 continue
             asked = guarded_question(el, label) if profile_first else None
             if asked:
-                ans = guarded_answer(asked, rules)
+                ans = typed_answer(guarded_answer(asked, rules), asked)
                 if ans:
                     el.fill(ans)
                     note_rule(asked, ans, "textarea", rules, profile, origin="text_answers")
                 else:
                     answers.hold(asked)
                 continue
-            ans = answer_for(label, rules)
+            raw = answer_for(label, rules)
+            ans = typed_answer(raw, label)
+            if raw and ans is None:  # held: a placeholder this job can't fill, so no fallback types into it
+                continue
             src = ("text_answers", None) if ans else None
             if not ans and re.search(r"hours (you are |you're )?available|indicate (the )?hours|available hours|hours of availability|hours.{0,30}available to work", label, re.I):
                 ans = job_hours(profile.get("_job_text", ""))
@@ -570,8 +589,8 @@ def fill_textareas(page, profile):
                 near = el.evaluate(NEAR_TEXT_JS)  # "0/500 characters" counters sit next to the box
                 ans = essays.answer_for(f"{label} {near}", profile, el.get_attribute("maxlength"))
                 src = (f"essay:{essay_name(f'{label} {near}', profile)}", None)
-                if ans is None and essays.looks_like_essay(label):
-                    essays.hold(label)
+                if ans is None and (essays.problem(f"{label} {near}") or essays.looks_like_essay(label)):
+                    essays.hold(label, essays.problem(f"{label} {near}"))
             if ans:
                 el.fill(ans)
                 if src and src[0] == "text_answers":
@@ -596,14 +615,17 @@ def rich_answer(label, near, profile):
     """What fill_textareas would type into a box with this label, for rich-text editors (T22). None = leave it."""
     paused, own = pause_gate(label, profile)  # R1: always-pause subjects, never an essay or fallback
     if paused:
-        return own
-    ans = answer_for(label, profile.get("text_answers", []))
+        return typed_answer(own, label)
+    raw = answer_for(label, profile.get("text_answers", []))
+    ans = typed_answer(raw, label)
+    if raw and ans is None:  # held (placeholder this job can't fill): no fallback
+        return None
     if not ans and re.search(r"(companies|employers).{0,40}(worked|employed)|reason for leaving|employment history", label, re.I):
         ans = profile.get("work_history") or "Please see attached resume."
     if not ans and essays.configured(profile):
         ans = essays.answer_for(f"{label} {near}", profile)
-        if ans is None and essays.looks_like_essay(label):
-            essays.hold(label)
+        if ans is None and (essays.problem(f"{label} {near}") or essays.looks_like_essay(label)):
+            essays.hold(label, essays.problem(f"{label} {near}"))
     return ans or None
 
 
@@ -1552,11 +1574,13 @@ OUTCOME_STATUS = {"confirmed": "submitted", "already": "skipped:already applied"
                   "closed": "skipped:posting closed"}
 
 
-def apply_generic(page, profile, auto_submit=False):
+def apply_generic(page, profile, auto_submit=False, job=None):
     progress.emit("opening")
+    placeholders.set_job(job)  # R10: {firm} {desk} {location} {title} in saved answers
     try:
         return _apply_generic(page, profile, auto_submit)
     finally:
+        placeholders.clear()
         progress.emit("done")
 
 

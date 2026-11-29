@@ -362,3 +362,9 @@ In Live run, a small card shows a recent picture of the browser page, for when C
 - `daily_application_cap: 20`: batch and retry runs stop after that many applications started in a local day (`0` = no cap).
 - When either one applies, the run ends with a line like `Stopped: Daily application cap reached (20) 2026-11-29`. Jobs not reached keep their status.
 - Links you pass by hand only get a warning. These keys are separate from `linkedin_pacing`: turning that off does not turn them off.
+
+## Placeholders in saved answers (R10)
+In `essays:` and `text_answers:` you can write `{firm}`, `{desk}`, `{location}` and `{title}`. Each application fills them from that job, for example `I want to join {firm}'s {desk} team in {location}.`
+The text is filled first and cut to the box's length afterwards, so a long firm name can make HandsOff use the `short` version.
+To type a real brace, write `{{` or `}}`. This only applies to an answer that has a placeholder; any other answer is typed exactly as written.
+If the job has no value (say no desk) or the name is unknown (like `{salary}`), the box stays empty and the run pauses once and lists it. Dropdown and radio `answers:` never use placeholders. Workday applications do not fill them yet.

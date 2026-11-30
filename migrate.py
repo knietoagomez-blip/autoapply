@@ -6,10 +6,12 @@ import re
 import shutil
 import sqlite3
 import stat
+import sys
 from pathlib import Path
 from urllib.parse import quote
 
 import yaml
+import profile_layout
 
 
 STATE_FILE = ".migration-state.json"
@@ -209,7 +211,8 @@ def _find_people(root, web):
                 item = _profile_info(d, d.name, source_root=root)
                 if item:
                     found.append(item)
-    if not found and ((root / "profile.yaml").is_file() or (root / "tracker.csv").is_file()):
+    include_root = bool(getattr(web, "INCLUDE_ROOT_SOURCE", False))
+    if (not found or include_root) and ((root / "profile.yaml").is_file() or (root / "tracker.csv").is_file()):
         item = _profile_info(root, "_root", True, source_root=root)
         if item:
             found.append(item)
@@ -469,7 +472,8 @@ def handle_get(web, name, args):
 
 
 def handle_post(web, name, body):
-    if not _release():
+    cli = bool(getattr(web, "CLI", False))
+    if not _release() and not cli:
         raise ValueError("Import is available in the HandsOff beta app only.")
     if not isinstance(body, dict):
         raise ValueError("Choose a source folder and at least one profile to copy.")
@@ -478,7 +482,8 @@ def handle_post(web, name, body):
     source = _safe_source(body.get("source"))
     # Only known candidate roots or the explicit path in this request may be used.
     roots = _roots(web, str(source))
-    if source not in roots:
+    current_source = cli and source == Path(web.DATA_ROOT).resolve()
+    if source not in roots and not current_source:
         raise ValueError("Choose a source folder shown by HandsOff.")
     selected = body.get("people")
     if not isinstance(selected, list) or not selected:
@@ -562,3 +567,46 @@ def handle_post(web, name, body):
     return {"copied": [new for _, new, *_ in todo], "program_rows": copied["programs"],
             "scholarship_rows": copied["scholarships"], "scholarship_cycle_rows": copied["scholarship_cycles"],
             "source_untouched": True, "message": "The old folder is untouched. You can delete it by hand later."}
+
+
+def main(argv=None):
+    """Copy the old root-layout profile into profiles/NAME without importing web.py or paths.py."""
+    import argparse
+    import threading
+    from types import SimpleNamespace
+
+    ap = argparse.ArgumentParser(description="Copy old root profile files into a named HandsOff profile.")
+    ap.add_argument("--name", required=True, help="new profile folder name")
+    args = ap.parse_args(argv)
+    try:
+        name = _validate_name(args.name)
+    except ValueError as exc:
+        print(str(exc), file=sys.stderr)
+        return 2
+
+    data_root = Path(os.environ.get("HANDSOFF_DATA_DIR", Path(__file__).resolve().parent)).expanduser().resolve()
+    if not profile_layout.root_layout_present(data_root):
+        print("No old root profile or tracker was found in this HandsOff data folder.", file=sys.stderr)
+        return 2
+    if not (data_root / "profile.yaml").is_file():
+        print("The root tracker has no profile.yaml to migrate. Restore it or create a new profile.", file=sys.stderr)
+        return 2
+
+    web = SimpleNamespace(
+        CLI=True, INCLUDE_ROOT_SOURCE=True, DATA_ROOT=data_root, ROOT=Path(__file__).resolve().parent,
+        ROOT_NAME="_root", LOCK=threading.Lock(), RUNS={},
+        people=lambda: profile_layout.profiles(data_root),
+        check_idle=lambda person_name: None,
+    )
+    try:
+        result = handle_post(web, "", {"source": str(data_root),
+                                        "people": [{"name": "_root", "new_name": name}]})
+    except (OSError, ValueError, sqlite3.Error) as exc:
+        print(str(exc), file=sys.stderr)
+        return 2
+    print(f"Copied the old root data into profiles/{name}/. The original root files are unchanged.")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

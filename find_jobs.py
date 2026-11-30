@@ -9,13 +9,14 @@ import sys
 import re
 from datetime import date, datetime, timezone
 from urllib.parse import urlparse
-
-import requests
 import os
 
+import paths
+paths.require_profiles()
+
+import requests
 import yaml
 
-import paths
 if paths.ACTIVE:
     paths.ACTIVE.load_secrets()
 else:  # --profile all: only the shared keys (Apify, Firecrawl) are needed

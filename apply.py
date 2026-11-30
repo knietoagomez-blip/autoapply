@@ -22,6 +22,7 @@ class _Tee:
 
 import io
 import paths
+paths.require_profiles()
 sys.stdout = _Tee(sys.stdout, io.StringIO())
 
 

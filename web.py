@@ -777,7 +777,10 @@ class Handler(BaseHTTPRequestHandler):
 
     def _ext(self, method, path, name, args):
         """A route from webext.ROUTES: a dict goes out as JSON, a webext.Raw as it is."""
-        out = webext.dispatch(_Web(), method, path, name, args)
+        try:
+            out = webext.dispatch(_Web(), method, path, name, args)
+        except webext.Conflict as e:  # R2
+            return self._send(409, {"error": str(e)})
         if isinstance(out, webext.Raw):
             return self._send(200, out.data, out.ctype, out.headers)
         return self._send(200, out)

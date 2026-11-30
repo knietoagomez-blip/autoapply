@@ -31,6 +31,30 @@ CREATE TABLE IF NOT EXISTS programs (
   my_status TEXT NOT NULL DEFAULT 'not_started', my_notes TEXT NOT NULL DEFAULT '', submitted_at TEXT NOT NULL DEFAULT '',
   UNIQUE (profile, kind, key_org, key_name))
 """
+# The two Scholarships tables, kept here so migration doesn't import that feature.
+# They must match scholarships.SCHEMA (test_migrate.py compares them).
+SCHOLARSHIPS_SCHEMA = ("""
+CREATE TABLE IF NOT EXISTS scholarships (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  profile TEXT NOT NULL, key_org TEXT NOT NULL, key_name TEXT NOT NULL,
+  organization TEXT NOT NULL DEFAULT '', name TEXT NOT NULL DEFAULT '', url TEXT NOT NULL DEFAULT '',
+  source_url TEXT NOT NULL DEFAULT '', award_min TEXT NOT NULL DEFAULT '', award_max TEXT NOT NULL DEFAULT '',
+  award_type TEXT NOT NULL DEFAULT '', renewable TEXT NOT NULL DEFAULT '', need_based TEXT NOT NULL DEFAULT '',
+  recommendations TEXT NOT NULL DEFAULT '', eligibility TEXT NOT NULL DEFAULT '', notes TEXT NOT NULL DEFAULT '',
+  file_order INTEGER NOT NULL DEFAULT 0, imported_at TEXT NOT NULL DEFAULT '', source_file TEXT NOT NULL DEFAULT '',
+  missing_from_latest_import INTEGER NOT NULL DEFAULT 0,
+  UNIQUE (profile, key_org, key_name))
+""", """
+CREATE TABLE IF NOT EXISTS scholarship_cycles (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  scholarship_id INTEGER NOT NULL REFERENCES scholarships(id),
+  year INTEGER NOT NULL,
+  deadline TEXT NOT NULL DEFAULT '', status TEXT NOT NULL DEFAULT '', priority TEXT NOT NULL DEFAULT '',
+  last_verified TEXT NOT NULL DEFAULT '', missing_from_latest_import INTEGER NOT NULL DEFAULT 0,
+  my_status TEXT NOT NULL DEFAULT 'not_started', my_notes TEXT NOT NULL DEFAULT '', submitted_at TEXT NOT NULL DEFAULT '',
+  UNIQUE (scholarship_id, year))
+""")
+DB_TABLES = ("programs", "scholarships")  # the tables of data/programs.db that name a person
 
 
 def _release():
@@ -114,7 +138,12 @@ def _inventory(person_dir, prof, source_root=None):
     return len(safe), sum(p.stat().st_size for p in safe)
 
 
-def _program_people(path, person_name, is_root=False):
+def _columns(con, table):
+    return [r[1] for r in con.execute(f"PRAGMA table_info({table})")]
+
+
+def _db_people(path, person_name, is_root=False):
+    """The names under which this person has rows in the old data/programs.db."""
     db = path / "data" / "programs.db"
     if not db.is_file() or db.is_symlink():
         return []
@@ -124,15 +153,15 @@ def _program_people(path, person_name, is_root=False):
     try:
         con = sqlite3.connect(f"file:{quote(str(db), safe='/')}?mode=ro", uri=True, timeout=2)
         try:
-            cols = {r[1] for r in con.execute("PRAGMA table_info(programs)")}
-            if "profile" not in cols:
-                return []
-            have = {r[0] for r in con.execute("SELECT DISTINCT profile FROM programs")}
+            have = set()
+            for table in DB_TABLES:
+                if "profile" in _columns(con, table):  # an older database may hold only one of them, or neither
+                    have |= {r[0] for r in con.execute(f"SELECT DISTINCT profile FROM {table}")}
             return [x for x in dict.fromkeys(candidates) if x in have]
         finally:
             con.close()
     except sqlite3.Error:
-        raise ValueError("The old HandsOff programs data could not be read. Close it and try again.")
+        raise ValueError("The old HandsOff programs or scholarships data could not be read. Close it and try again.")
 
 
 def _load_state(web):
@@ -197,7 +226,7 @@ def _find_people(root, web):
         item["copied"] = bool(prior)
         item["newer"] = bool(prior and item["tracker_mtime_ns"] is not None and
                               item["tracker_mtime_ns"] > prior.get("tracker_mtime_ns", 0))
-        item["program_profiles"] = _program_people(root, item["name"], item["root_layout"])
+        item["program_profiles"] = _db_people(root, item["name"], item["root_layout"])
     return found
 
 
@@ -343,47 +372,95 @@ def _copy_one(source_person, target, prof, source_root=None):
     return target
 
 
-def _copy_programs(source_root, web, mappings):
+def _insert(con, table, values):
+    names = ",".join('"' + c.replace('"', '""') + '"' for c in values)
+    return con.execute(f"INSERT INTO {table} ({names}) VALUES ({','.join('?' for _ in values)})",
+                       list(values.values())).lastrowid
+
+
+def _rows(con, table, where, value):
+    return [dict(r) for r in con.execute(f"SELECT * FROM {table} WHERE {where}=? ORDER BY id", (value,))]
+
+
+def _copy_programs(src, dst, mappings):
+    n = 0
+    for old_name, new_name in mappings:
+        for row in _rows(src, "programs", "profile", old_name):
+            del row["id"]
+            row["profile"] = new_name
+            # Existing target records are never overwritten.
+            keys = (new_name, row["kind"], row["key_org"], row["key_name"])
+            if dst.execute("SELECT 1 FROM programs WHERE profile=? AND kind=? AND key_org=? AND key_name=?", keys).fetchone():
+                raise ValueError(f"Programs data already exists for {new_name}. Choose a different profile name.")
+            _insert(dst, "programs", row)
+            n += 1
+    return n
+
+
+def _copy_scholarships(src, dst, mappings, with_cycles):
+    """Each scholarship gets a new id here, and its years are re-pointed at it. The person's own
+    my_status / my_notes / submitted_at come across as they are."""
+    n = years = 0
+    for old_name, new_name in mappings:
+        for row in _rows(src, "scholarships", "profile", old_name):
+            old_id = row.pop("id")
+            row["profile"] = new_name
+            keys = (new_name, row["key_org"], row["key_name"])
+            if dst.execute("SELECT 1 FROM scholarships WHERE profile=? AND key_org=? AND key_name=?", keys).fetchone():
+                raise ValueError(f"Scholarships data already exists for {new_name}. Choose a different profile name.")
+            new_id = _insert(dst, "scholarships", row)
+            n += 1
+            for cycle in _rows(src, "scholarship_cycles", "scholarship_id", old_id) if with_cycles else []:
+                del cycle["id"]
+                cycle["scholarship_id"] = new_id
+                _insert(dst, "scholarship_cycles", cycle)
+                years += 1
+    return n, years
+
+
+def _copy_db(source_root, web, mappings):
+    """Copy the chosen people's programs and scholarships, all in one transaction. Returns the row counts."""
+    counts = {"programs": 0, "scholarships": 0, "scholarship_cycles": 0}
     src_db = source_root / "data" / "programs.db"
     if not src_db.is_file() or src_db.is_symlink() or not mappings:
-        return 0
-    target_db = Path(web.DATA_ROOT) / "data" / "programs.db"
-    target_db.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
-    src = sqlite3.connect(f"file:{quote(str(src_db), safe='/')}?mode=ro", uri=True, timeout=5)
-    dst = sqlite3.connect(str(target_db), timeout=10)
-    n = 0
+        return counts
+    src = dst = None
     try:
+        src = sqlite3.connect(f"file:{quote(str(src_db), safe='/')}?mode=ro", uri=True, timeout=5)
         src.row_factory = sqlite3.Row
+        programs_there = "profile" in _columns(src, "programs")
+        scholarships_there = "profile" in _columns(src, "scholarships")
+        if not (programs_there or scholarships_there):
+            return counts
+        target_db = Path(web.DATA_ROOT) / "data" / "programs.db"
+        target_db.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
+        dst = sqlite3.connect(str(target_db), timeout=10)
         dst.execute("PRAGMA busy_timeout=10000")
-        cols = [r[1] for r in src.execute("PRAGMA table_info(programs)")]
-        if not cols or "profile" not in cols:
-            return 0
-        # Keep migration independent of the Programs feature and retain newer target rows.
-        dst.executescript(PROGRAMS_SCHEMA)
-        dst.execute("BEGIN IMMEDIATE")
-        insert_cols = [c for c in cols if c != "id"]
-        colsql = ",".join('"' + c.replace('"', '""') + '"' for c in insert_cols)
-        marks = ",".join("?" for _ in insert_cols)
-        for old_name, new_name in mappings:
-            select_cols = ",".join('"' + c.replace('"', '""') + '"' for c in cols)
-            for row in src.execute(f"SELECT {select_cols} FROM programs WHERE profile=?", (old_name,)):
-                vals = [new_name if c == "profile" else row[c] for c in insert_cols]
-                # Existing target records are never overwritten.
-                keys = (new_name, row["kind"], row["key_org"], row["key_name"])
-                have = dst.execute("SELECT 1 FROM programs WHERE profile=? AND kind=? AND key_org=? AND key_name=?", keys).fetchone()
-                if have:
-                    raise ValueError(f"Programs data already exists for {new_name}. Choose a different profile name.")
-                dst.execute(f"INSERT INTO programs ({colsql}) VALUES ({marks})", vals)
-                n += 1
+        dst.execute("BEGIN IMMEDIATE")  # first, so a rollback also takes back any table made here
+        if programs_there:
+            dst.execute(PROGRAMS_SCHEMA)
+            counts["programs"] = _copy_programs(src, dst, mappings)
+        if scholarships_there:
+            for table in SCHOLARSHIPS_SCHEMA:
+                dst.execute(table)
+            with_cycles = "scholarship_id" in _columns(src, "scholarship_cycles")
+            counts["scholarships"], counts["scholarship_cycles"] = _copy_scholarships(src, dst, mappings, with_cycles)
         os.chmod(target_db, 0o600)
         dst.commit()
+    except sqlite3.Error:
+        if dst is not None:
+            dst.rollback()
+        raise ValueError("The programs and scholarships data could not be copied. Nothing was imported. "
+                         "Close the old HandsOff and try again.")
     except BaseException:
-        dst.rollback()
+        if dst is not None:
+            dst.rollback()
         raise
     finally:
-        src.close()
-        dst.close()
-    return n
+        for con in (src, dst):
+            if con is not None:
+                con.close()
+    return counts
 
 
 def handle_get(web, name, args):
@@ -467,7 +544,7 @@ def handle_post(web, name, body):
                 os.rename(tmp, dest)
                 committed.append(dest)
             _save_state(web, state)
-            copied_rows = _copy_programs(source, web, mappings)
+            copied = _copy_db(source, web, mappings)  # last: if it fails, the folders are removed again
         except BaseException:
             for tmp, _ in staging:
                 if tmp.exists():
@@ -482,5 +559,6 @@ def handle_post(web, name, body):
             except OSError:
                 pass
             raise
-    return {"copied": [new for _, new, *_ in todo], "program_rows": copied_rows,
+    return {"copied": [new for _, new, *_ in todo], "program_rows": copied["programs"],
+            "scholarship_rows": copied["scholarships"], "scholarship_cycle_rows": copied["scholarship_cycles"],
             "source_untouched": True, "message": "The old folder is untouched. You can delete it by hand later."}

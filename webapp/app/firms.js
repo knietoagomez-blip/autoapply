@@ -97,5 +97,6 @@ function bind(){
 HO.on("person",()=>{FR.list=null;FR.for=null;FR.sel=null;FR.draft=null;FR.dirty=false;FR.error="";FR.status=""});
 let lastLoad=0;
 HO.on("tracker",()=>{if(S.screen==="firms"&&!FR.dirty&&!FR.loading&&Date.now()-lastLoad>30000){lastLoad=Date.now();load()}});
-HO.screen("firms","Firms",'<path d="M3 21h18"/><path d="M5 21V7l7-4 7 4v14"/><path d="M9 21v-6h6v6"/><path d="M9 10h.01M15 10h.01"/>',view,bind,"programs");
+const firmsAfter=HO.screens.some(s=>s.key==="scholarships")?"scholarships":"programs";
+HO.screen("firms","Firms",'<path d="M3 21h18"/><path d="M5 21V7l7-4 7 4v14"/><path d="M9 21v-6h6v6"/><path d="M9 10h.01M15 10h.01"/>',view,bind,firmsAfter);
 })();

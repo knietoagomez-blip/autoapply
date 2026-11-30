@@ -1,6 +1,7 @@
 """Yes/No GPA cutoff answers (gpa_cutoff.py) and the "required and still blank" list (blank_fields.py).
 Run: python test_gpa_cutoff.py"""
 import unittest
+from decimal import Decimal
 from pathlib import Path
 
 from playwright.sync_api import sync_playwright
@@ -16,7 +17,13 @@ FIXED = {"match": r"gpa.{0,60}above\W+(a\W+)?3\.0", "answer": "No"}
 BASE = {"gpa": "3.543", "answers": [FIXED]}
 WORDINGS = ["Is your cumulative GPA above a {}? *", "Is your GPA at least {}?", "Do you have a minimum {} GPA?",
             "Is your GPA over {}?", "Is your GPA greater than {}?", "Do you have a minimum GPA of {}?",
-            "Please confirm your GPA is at least {}.", "Do you have a GPA of {} or higher?"]
+            "Please confirm your GPA is at least {}.", "Do you have a GPA of {} or higher?",
+            "Is your GPA greater than or equal to {}?", "Is your GPA {}+?", "Is your GPA {} and above?"]
+STRICT = ("Is your GPA above {}?", "Is your GPA over {}?", "Is your GPA greater than {}?")
+INCLUSIVE = ("Is your GPA at least {}?", "Do you have a minimum {} GPA?", "Do you have a minimum GPA of {}?",
+             "Is your GPA greater than or equal to {}?", "Is your GPA {}+?", "Is your GPA {} or higher?",
+             "Is your GPA {} or above?", "Is your GPA {} or better?", "Is your GPA {} or greater?",
+             "Is your GPA {} and above?")
 
 
 def rule_sets(**extra):
@@ -37,10 +44,38 @@ class Cutoffs(unittest.TestCase):
                     with self.subTest(q=q, rules=type(rules).__name__):
                         self.assertEqual(workday.answer_for(q, rules), want)
 
-    def test_equal_is_yes_and_other_cutoffs_work(self):
+    def test_inclusive_equal_is_yes_and_other_cutoffs_work(self):
         _, rules = next(rule_sets())
         for x, want in [("3.543", "Yes"), ("3.4", "Yes"), ("3.544", "No"), ("3.9", "No")]:
             self.assertEqual(workday.answer_for(f"Is your GPA at least {x}?", rules), want)
+        self.assertEqual(workday.answer_for("Is your GPA above 3.543?", rules), "No")
+        self.assertEqual(workday.answer_for("Is your GPA greater than 3.543?", rules), "No")
+
+    def test_operator_boundaries(self):
+        cases = [(STRICT, "No"), (INCLUSIVE, "Yes")]
+        for phrasings, equal in cases:
+            for wording in phrasings:
+                for mine, want in [("3.49", "No"), ("3.5", equal), ("3.51", "Yes")]:
+                    with self.subTest(wording=wording, mine=mine):
+                        profile = {"gpa": mine}
+                        rules = generic.rules_for(profile)
+                        self.assertEqual(workday.answer_for(wording.format("3.5"), rules), want)
+
+    def test_decimal_comparison_does_not_round_through_float(self):
+        rules = generic.rules_for({"gpa": "3.5000000000000001"})
+        self.assertEqual(workday.answer_for("Is your GPA above 3.5?", rules), "Yes")
+        self.assertEqual(workday.answer_for("Is your GPA at least 3.500?", rules), "Yes")
+
+    def test_identical_comparisons_are_ok_but_ambiguous_ones_fall_back(self):
+        self.assertEqual(gpa_cutoff.comparison("Is your GPA at least 3.5 and at least 3.5?"),
+                         (">=", Decimal("3.5")))
+        for q in ("Is your GPA above 3.5 or at least 3.5?", "Is your GPA at least 3.5 and over 3.6?"):
+            with self.subTest(q=q):
+                self.assertIsNone(gpa_cutoff.comparison(q))
+        self.assertIsNone(gpa_cutoff.comparison("Is your GPA above 3.5 and above 3.6?"))
+        cut = gpa_cutoff.cutoff("Is your GPA above 3.5?")
+        self.assertIsInstance(cut, float)
+        self.assertEqual(cut, 3.5)
 
     def test_no_number_falls_back(self):
         for profile, rules in rule_sets():
@@ -59,7 +94,15 @@ class Cutoffs(unittest.TestCase):
     def test_major_gpa_and_no_gpa(self):
         _, rules = next(rule_sets(major_gpa="3.9"))
         self.assertEqual(workday.answer_for("Is your major GPA above 3.75?", rules), "Yes")
+        self.assertEqual(workday.answer_for("Is your major GPA above 3.9?", rules), "No")
+        self.assertEqual(workday.answer_for("Is your major GPA at least 3.9?", rules), "Yes")
         self.assertIsNone(gpa_cutoff.rule("Is your GPA above 3.0?", generic.rules_for({})))
+
+    def test_invalid_gpa_falls_back(self):
+        q = "Is your GPA above 3.5?"
+        for mine in ("not-a-gpa", "NaN", "Infinity", "-0.1"):
+            with self.subTest(mine=mine):
+                self.assertIsNone(gpa_cutoff.rule(q, generic.rules_for({"gpa": mine})))
 
     def test_typed_text_rules_keep_the_number(self):
         text_rules = [{"match": "gpa", "answer": "3.54"}]

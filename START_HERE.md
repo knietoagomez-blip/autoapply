@@ -63,6 +63,8 @@ Each person has their own folder in `profiles/` (their profile.yaml, secrets.env
 
 With only one folder in `profiles/` you can leave `--profile` out. Two different people can run at the same time in two Terminal windows, since each has their own browser. The same person can't run twice at once.
 
+The old single-person layout in the repo root remains supported through January 14, 2027. From January 15, when no profile folder exists, `apply.py` and `find_jobs.py` ask you to migrate first. Run `python migrate.py --name NAME` to copy the root data into `profiles/NAME/`; the root profile and tracker remain in place, and Programs and Scholarships records are copied while the original rows remain. `python new_profile.py NAME --from-root` is also available to move those files.
+
 New person checklist (`new_profile.py` prints it too):
 1. Fill in `profiles/NAME/profile.yaml`.
 2. Put their Gmail app password and a Workday password in `profiles/NAME/secrets.env`.

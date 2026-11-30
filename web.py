@@ -27,6 +27,16 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, urlparse
 
+import profile_layout
+
+ROOT = Path(__file__).resolve().parent
+# Same rule as paths.py, kept here because web.py must not import paths.py (it picks one person
+# at import, and a copy of web.py elsewhere would read that copy's paths.py folder).
+DATA_ROOT = Path(os.environ.get("HANDSOFF_DATA_DIR", ROOT)).expanduser().resolve()
+PROFILES = DATA_ROOT / "profiles"
+if __name__ == "__main__":
+    profile_layout.require_profiles(DATA_ROOT, allow_empty=True)
+
 import yaml
 
 import answers
@@ -39,11 +49,6 @@ import updater
 import webext
 from csvstore import load_rows, save_rows
 
-ROOT = Path(__file__).resolve().parent
-# Same rule as paths.py, kept here because web.py must not import paths.py (it picks one person
-# at import, and a copy of web.py elsewhere would read that copy's paths.py folder).
-DATA_ROOT = Path(os.environ.get("HANDSOFF_DATA_DIR", ROOT)).expanduser().resolve()
-PROFILES = DATA_ROOT / "profiles"
 PAGE = ROOT / "webapp" / "index.html"
 FAVICON = ROOT / "webapp" / "favicon.png"
 STATIC = {  # fixed list of files the page loads, all local so the app works offline
@@ -69,17 +74,18 @@ COLS = csvstore.COLS  # tracker.py isn't imported here: its paths.py would pick 
 # ---------- people and their files ----------
 
 def people():
-    if PROFILES.is_dir():
-        names = sorted(p.name for p in PROFILES.iterdir() if p.is_dir() and (p / "profile.yaml").exists())
-        if names:
-            return names
-    if (DATA_ROOT / "profile.yaml").exists() or (DATA_ROOT / "tracker.csv").exists():
+    names = profile_layout.profiles(DATA_ROOT)
+    if names:
+        return names
+    if profile_layout.legacy_allowed() and profile_layout.root_layout_present(DATA_ROOT):
         return [ROOT_NAME]
     return []
 
 
 def folder(name):
     if name == ROOT_NAME:
+        if not profile_layout.legacy_allowed():
+            raise KeyError("The old root profile layout is no longer supported. Run `python migrate.py --name NAME`.")
         return DATA_ROOT
     if name not in people():
         raise KeyError(f"No profile '{name}'")
@@ -87,11 +93,17 @@ def folder(name):
 
 
 def profile_args(name):
-    return [] if name == ROOT_NAME else ["--profile", name]
+    if name == ROOT_NAME:
+        if not profile_layout.legacy_allowed():
+            raise KeyError("The old root profile layout is no longer supported. Run `python migrate.py --name NAME`.")
+        return []
+    return ["--profile", name]
 
 
 def read_secret_names(name):
     """Which keys are set (never their values). Personal keys come only from the person's file."""
+    if name == ROOT_NAME and not profile_layout.legacy_allowed():
+        raise KeyError("The old root profile layout is no longer supported. Run `python migrate.py --name NAME`.")
     have = {}
     files = [DATA_ROOT / "secrets.env"] if name == ROOT_NAME else [DATA_ROOT / "secrets.env", folder(name) / "secrets.env"]
     personal = {"EMAIL_APP_PASSWORD", "EMAIL_ADDRESS", "EMAIL_IMAP_HOST", "WORKDAY_PASSWORD", "ICIMS_PASSWORD"}
@@ -279,6 +291,8 @@ def upload_profile_file(name, field, encoded):
 
 
 def save_secret(name, key, value):
+    if name == ROOT_NAME and not profile_layout.legacy_allowed():
+        raise KeyError("The old root profile layout is no longer supported. Run `python migrate.py --name NAME`.")
     allowed = set(SECRET_KEYS)
     if key not in allowed:
         raise ValueError("Unknown setting.")
@@ -1066,6 +1080,7 @@ class Server(ThreadingHTTPServer):
 
 
 def main():
+    profile_layout.require_profiles(DATA_ROOT, allow_empty=True)
     ap = argparse.ArgumentParser()
     ap.add_argument("--port", type=int, default=8765)
     ap.add_argument("--no-open", action="store_true")

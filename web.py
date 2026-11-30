@@ -34,7 +34,8 @@ ROOT = Path(__file__).resolve().parent
 # at import, and a copy of web.py elsewhere would read that copy's paths.py folder).
 DATA_ROOT = Path(os.environ.get("HANDSOFF_DATA_DIR", ROOT)).expanduser().resolve()
 PROFILES = DATA_ROOT / "profiles"
-profile_layout.require_profiles(DATA_ROOT, allow_empty=True)
+if __name__ == "__main__":
+    profile_layout.require_profiles(DATA_ROOT, allow_empty=True)
 
 import yaml
 
@@ -1079,6 +1080,7 @@ class Server(ThreadingHTTPServer):
 
 
 def main():
+    profile_layout.require_profiles(DATA_ROOT, allow_empty=True)
     ap = argparse.ArgumentParser()
     ap.add_argument("--port", type=int, default=8765)
     ap.add_argument("--no-open", action="store_true")

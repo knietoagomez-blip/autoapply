@@ -1,5 +1,6 @@
 """Root-layout cutoff policy and guarded entry-point tests."""
 import contextlib
+import csv
 import datetime
 import io
 import os
@@ -124,13 +125,14 @@ class ProfileLayoutTests(unittest.TestCase):
 
     def test_fresh_cli_prints_one_create_line_and_ignores_shared_files(self):
         (self.root / "secrets.env").write_text("APIFY_TOKEN=fake\n", encoding="utf-8")
-        (self.root / "firms.yaml").write_text("search: {}\n", encoding="utf-8")
         before = tree_snapshot(self.root)
-        result = run_script("find_jobs.py", self.root)
-        self.assertEqual(result.returncode, 2, result.stderr)
-        self.assertEqual(result.stdout, "")
-        self.assertEqual(result.stderr, profile_layout.CREATE_PROFILE_MESSAGE + "\n")
-        self.assertEqual(tree_snapshot(self.root), before)
+        for script in ("apply.py", "find_jobs.py"):
+            result = run_script(script, self.root)
+            self.assertEqual(result.returncode, 2, result.stderr)
+            self.assertEqual(result.stdout, "")
+            self.assertEqual(result.stderr, profile_layout.CREATE_PROFILE_MESSAGE + "\n")
+            self.assertEqual(tree_snapshot(self.root), before)
+            self.assertFalse((self.root / "firms.yaml").exists())
 
     def test_named_profile_with_root_leftovers_still_runs(self):
         person = self.root / "profiles" / "alice"
@@ -146,18 +148,44 @@ class ProfileLayoutTests(unittest.TestCase):
 
     def test_web_startup_allows_fresh_setup_and_gates_root_profile_api(self):
         fresh_before = tree_snapshot(self.root)
-        fresh = run_code("import web; print(web.people())", self.root)
+        fresh = run_code("""import sys, web
+class FakeServer:
+    def __init__(self, *args): self.daemon_threads = False
+    def serve_forever(self): pass
+    def shutdown(self): pass
+web.Server = FakeServer
+web.updater.update = lambda: {"state": "no_access"}
+web.watch_for_updates = lambda stop: None
+sys.argv = ["web.py", "--no-open", "--port", "0"]
+web.main()
+print(web.people())
+""", self.root)
         self.assertEqual(fresh.returncode, 0, fresh.stderr)
-        self.assertEqual(fresh.stdout.strip(), "[]")
+        self.assertIn("No profiles yet. Create one first: python new_profile.py NAME", fresh.stdout)
+        self.assertIn("[]", fresh.stdout)
         self.assertEqual(tree_snapshot(self.root), fresh_before)
 
         (self.root / "profile.yaml").write_text("first_name: Legacy\n", encoding="utf-8")
         (self.root / "tracker.csv").write_text("firm,title\n", encoding="utf-8")
         before = tree_snapshot(self.root)
-        root_web = run_code("import web", self.root)
-        self.assertEqual(root_web.returncode, 2)
-        self.assertEqual(root_web.stdout, "")
-        self.assertEqual(root_web.stderr, profile_layout.ROOT_MIGRATION_MESSAGE + "\n")
+        root_helpers = run_code("""import web
+print(web.people())
+try:
+    web.folder(web.ROOT_NAME)
+except KeyError:
+    print('root-gated')
+""", self.root)
+        self.assertEqual(root_helpers.returncode, 0, root_helpers.stderr)
+        self.assertIn("[]", root_helpers.stdout)
+        self.assertIn("root-gated", root_helpers.stdout)
+        root_paths = run_code("import paths; paths.Person(None)", self.root)
+        self.assertEqual(root_paths.returncode, 2)
+        self.assertEqual(root_paths.stdout, "")
+        self.assertEqual(root_paths.stderr, profile_layout.ROOT_MIGRATION_MESSAGE + "\n")
+        root_start = run_script("web.py", self.root, False, "--no-open")
+        self.assertEqual(root_start.returncode, 2)
+        self.assertEqual(root_start.stdout, "")
+        self.assertEqual(root_start.stderr, profile_layout.ROOT_MIGRATION_MESSAGE + "\n")
         self.assertEqual(tree_snapshot(self.root), before)
 
         person = self.root / "profiles" / "alice"
@@ -169,9 +197,33 @@ class ProfileLayoutTests(unittest.TestCase):
         self.assertIn("_root", migrated.stdout)
 
     def test_migration_cli_copies_root_after_cutoff_and_keeps_source(self):
+        import programs
+        import scholarships
+
         (self.root / "profile.yaml").write_text("first_name: Legacy\n", encoding="utf-8")
         (self.root / "tracker.csv").write_bytes(b"firm,title\nExample,Analyst\n")
         source_before = {name: (self.root / name).read_bytes() for name in ("profile.yaml", "tracker.csv")}
+        fixture = ROOT / "tests/fixtures/programs/sample_programs.csv"
+        db = programs.db_path(self.root)
+        programs.import_file(db, "_root", "program", fixture)
+        scholarship_csv = self.root / "scholarships.csv"
+        rows = []
+        for year in (2027, 2028):
+            rows.append(["Example Foundation", "Legacy Award", str(year), "https://example.test/award",
+                         "https://example.test/source", "1000", "", "cash", "no", "no", "",
+                         "students", "", f"{year}-03-01", "open", "apply_soon", "2026-11-30"])
+        with scholarship_csv.open("w", newline="", encoding="utf-8") as fh:
+            writer = csv.writer(fh)
+            writer.writerow(scholarships.COLUMNS)
+            writer.writerows(rows)
+        scholarships.import_file(db, "_root", scholarship_csv, now="2026-11-30T12:00:00")
+        original_program_rows = programs.list_rows(db, "_root")
+        original_awards = scholarships.list_rows(db, "_root")
+        cycle = next(c for c in original_awards[0]["cycles"] if c["year"] == 2027)
+        scholarships.annotate(db, "_root", cycle["id"], my_status="submitted", my_notes="kept",
+                              submitted_at="2026-11-29")
+        original_awards = scholarships.list_rows(db, "_root")
+
         result = run_script("migrate.py", self.root, True, "--name", "imported")
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertIn("profiles/imported", result.stdout)
@@ -179,6 +231,20 @@ class ProfileLayoutTests(unittest.TestCase):
         self.assertEqual((self.root / "profiles/imported/tracker.csv").read_bytes(), source_before["tracker.csv"])
         for name, contents in source_before.items():
             self.assertEqual((self.root / name).read_bytes(), contents)
+        self.assertEqual(programs.list_rows(db, "_root"), original_program_rows)
+        copied_program_rows = programs.list_rows(db, "imported")
+        self.assertEqual([{k: v for k, v in row.items() if k != "id"} for row in copied_program_rows],
+                         [{k: v for k, v in row.items() if k != "id"} for row in original_program_rows])
+        self.assertEqual(scholarships.list_rows(db, "_root"), original_awards)
+        copied_awards = scholarships.list_rows(db, "imported")
+        self.assertEqual(len(copied_awards), 1)
+        self.assertNotEqual(copied_awards[0]["id"], original_awards[0]["id"])
+        copied_cycles = {c["year"]: c for c in copied_awards[0]["cycles"]}
+        old_cycles = {c["year"]: c for c in original_awards[0]["cycles"]}
+        self.assertEqual(set(copied_cycles), {2027, 2028})
+        self.assertEqual(copied_cycles[2027]["my_status"], old_cycles[2027]["my_status"])
+        self.assertEqual(copied_cycles[2027]["my_notes"], old_cycles[2027]["my_notes"])
+        self.assertEqual(copied_cycles[2027]["submitted_at"], old_cycles[2027]["submitted_at"])
 
 
 if __name__ == "__main__":

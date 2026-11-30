@@ -604,7 +604,8 @@ def main(argv=None):
     except (OSError, ValueError, sqlite3.Error) as exc:
         print(str(exc), file=sys.stderr)
         return 2
-    print(f"Copied the old root data into profiles/{name}/. The original root files are unchanged.")
+    print(f"Copied the old root data into profiles/{name}/. Root profile and tracker files remain in place; "
+          "existing Programs and Scholarships records were preserved.")
     return 0
 
 

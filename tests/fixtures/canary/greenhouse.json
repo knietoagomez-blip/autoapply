@@ -1,0 +1,536 @@
+{
+  "oos-management": {
+    "signature": {
+      "controls": [
+        {
+          "classes": [],
+          "href": "https://job-boards.greenhouse.io/oosmanagementcorp",
+          "label": "Back to jobs",
+          "tag": "a",
+          "type": ""
+        },
+        {
+          "classes": [],
+          "href": "http://app9.greenhouse.io/ai_opt_out_request/job_post/4368608009/ai_opt_out",
+          "label": "Learn more",
+          "tag": "a",
+          "type": ""
+        },
+        {
+          "classes": [],
+          "href": "",
+          "label": "Apply",
+          "tag": "button",
+          "type": "button"
+        },
+        {
+          "classes": [],
+          "href": "",
+          "label": "Attach",
+          "tag": "button",
+          "type": "button"
+        },
+        {
+          "classes": [],
+          "href": "",
+          "label": "Attach",
+          "tag": "button",
+          "type": "button"
+        },
+        {
+          "classes": [],
+          "href": "",
+          "label": "Create alert",
+          "tag": "button",
+          "type": ""
+        },
+        {
+          "classes": [],
+          "href": "",
+          "label": "Enter manually",
+          "tag": "button",
+          "type": "button"
+        },
+        {
+          "classes": [],
+          "href": "",
+          "label": "Enter manually",
+          "tag": "button",
+          "type": "button"
+        },
+        {
+          "classes": [],
+          "href": "",
+          "label": "Submit application",
+          "tag": "button",
+          "type": "submit"
+        },
+        {
+          "classes": [],
+          "href": "",
+          "label": "Toggle flyout",
+          "tag": "button",
+          "type": "button"
+        }
+      ],
+      "fields": [
+        {
+          "classes": [],
+          "label": "Attach",
+          "required": false,
+          "tag": "input",
+          "type": "file"
+        },
+        {
+          "classes": [],
+          "label": "Attach",
+          "required": false,
+          "tag": "input",
+          "type": "file"
+        },
+        {
+          "classes": [
+            "input",
+            "input-wrapper",
+            "input__single-line",
+            "phone-input__phone",
+            "text-input-wrapper"
+          ],
+          "label": "Phone",
+          "required": false,
+          "tag": "input",
+          "type": "tel"
+        },
+        {
+          "classes": [
+            "remix-css-13cymwt-control",
+            "select__control",
+            "select__input",
+            "select__input-container",
+            "select__value-container"
+          ],
+          "label": "Country",
+          "required": false,
+          "tag": "input",
+          "type": "text"
+        },
+        {
+          "classes": [
+            "field-wrapper",
+            "input",
+            "input-wrapper",
+            "input__single-line",
+            "text-input-wrapper"
+          ],
+          "label": "Email",
+          "required": true,
+          "tag": "input",
+          "type": "text"
+        },
+        {
+          "classes": [
+            "field-wrapper",
+            "input",
+            "input-wrapper",
+            "input__single-line",
+            "text-input-wrapper"
+          ],
+          "label": "First Name",
+          "required": true,
+          "tag": "input",
+          "type": "text"
+        },
+        {
+          "classes": [
+            "field-wrapper",
+            "input",
+            "input-wrapper",
+            "input__single-line",
+            "text-input-wrapper"
+          ],
+          "label": "Last Name",
+          "required": true,
+          "tag": "input",
+          "type": "text"
+        },
+        {
+          "classes": [
+            "field-wrapper",
+            "input",
+            "input-wrapper",
+            "input__single-line",
+            "text-input-wrapper"
+          ],
+          "label": "LinkedIn Profile",
+          "required": false,
+          "tag": "input",
+          "type": "text"
+        },
+        {
+          "classes": [
+            "field-wrapper",
+            "input",
+            "input-wrapper",
+            "input__single-line",
+            "text-input-wrapper"
+          ],
+          "label": "Preferred First Name",
+          "required": false,
+          "tag": "input",
+          "type": "text"
+        },
+        {
+          "classes": [
+            "field-wrapper",
+            "input",
+            "input-wrapper",
+            "input__single-line",
+            "text-input-wrapper"
+          ],
+          "label": "Website",
+          "required": false,
+          "tag": "input",
+          "type": "text"
+        }
+      ],
+      "shell_classes": [
+        "application--ai-disclaimer",
+        "application--container",
+        "application--form",
+        "application--header",
+        "application--header--apply-with-seek",
+        "application--header--buttons",
+        "application--header--required",
+        "application--header--required--asterisk",
+        "application--header--text",
+        "application--header--title",
+        "application--questions",
+        "application--submit",
+        "field-wrapper",
+        "file-upload",
+        "file-upload__wrapper",
+        "input",
+        "input-wrapper",
+        "input__single-line",
+        "job-alert",
+        "job-alert--margin",
+        "job-post",
+        "job-post-container",
+        "job__description",
+        "job__header",
+        "job__location",
+        "job__tags",
+        "job__title",
+        "phone-input__country",
+        "phone-input__phone",
+        "remix-css-13cymwt-control",
+        "select",
+        "select-shell",
+        "select__container",
+        "select__control",
+        "select__indicators",
+        "select__input",
+        "select__input-container",
+        "select__placeholder",
+        "select__value-container",
+        "text-input-wrapper",
+        "upload-label"
+      ]
+    },
+    "url": "https://job-boards.greenhouse.io/oosmanagementcorp/jobs/4368608009"
+  },
+  "peak-credit-union": {
+    "signature": {
+      "controls": [
+        {
+          "classes": [],
+          "href": "https://job-boards.greenhouse.io/peakcreditunion",
+          "label": "Back to jobs",
+          "tag": "a",
+          "type": ""
+        },
+        {
+          "classes": [],
+          "href": "",
+          "label": "Apply",
+          "tag": "button",
+          "type": "button"
+        },
+        {
+          "classes": [],
+          "href": "",
+          "label": "Attach",
+          "tag": "button",
+          "type": "button"
+        },
+        {
+          "classes": [],
+          "href": "",
+          "label": "Attach",
+          "tag": "button",
+          "type": "button"
+        },
+        {
+          "classes": [],
+          "href": "",
+          "label": "Autofill my application",
+          "tag": "button",
+          "type": "button"
+        },
+        {
+          "classes": [],
+          "href": "",
+          "label": "Create alert",
+          "tag": "button",
+          "type": ""
+        },
+        {
+          "classes": [],
+          "href": "",
+          "label": "Dropbox",
+          "tag": "button",
+          "type": "button"
+        },
+        {
+          "classes": [],
+          "href": "",
+          "label": "Dropbox",
+          "tag": "button",
+          "type": "button"
+        },
+        {
+          "classes": [],
+          "href": "",
+          "label": "Enter manually",
+          "tag": "button",
+          "type": "button"
+        },
+        {
+          "classes": [],
+          "href": "",
+          "label": "Enter manually",
+          "tag": "button",
+          "type": "button"
+        },
+        {
+          "classes": [],
+          "href": "",
+          "label": "Google Drive",
+          "tag": "button",
+          "type": "button"
+        },
+        {
+          "classes": [],
+          "href": "",
+          "label": "Google Drive",
+          "tag": "button",
+          "type": "button"
+        },
+        {
+          "classes": [],
+          "href": "",
+          "label": "Submit application",
+          "tag": "button",
+          "type": "submit"
+        },
+        {
+          "classes": [],
+          "href": "",
+          "label": "Toggle flyout",
+          "tag": "button",
+          "type": "button"
+        }
+      ],
+      "fields": [
+        {
+          "classes": [],
+          "label": "Attach",
+          "required": false,
+          "tag": "input",
+          "type": "file"
+        },
+        {
+          "classes": [],
+          "label": "Attach",
+          "required": false,
+          "tag": "input",
+          "type": "file"
+        },
+        {
+          "classes": [
+            "input",
+            "input-wrapper",
+            "input__single-line",
+            "phone-input__phone",
+            "text-input-wrapper"
+          ],
+          "label": "Phone",
+          "required": true,
+          "tag": "input",
+          "type": "tel"
+        },
+        {
+          "classes": [
+            "remix-css-1a0ro4n-requiredInput",
+            "select",
+            "select-shell",
+            "select__container"
+          ],
+          "label": "",
+          "required": true,
+          "tag": "input",
+          "type": "text"
+        },
+        {
+          "classes": [
+            "remix-css-13cymwt-control",
+            "select__control",
+            "select__input",
+            "select__input-container",
+            "select__value-container"
+          ],
+          "label": "Country*",
+          "required": true,
+          "tag": "input",
+          "type": "text"
+        },
+        {
+          "classes": [
+            "field-wrapper",
+            "input",
+            "input-wrapper",
+            "input__single-line",
+            "text-input-wrapper"
+          ],
+          "label": "Email",
+          "required": true,
+          "tag": "input",
+          "type": "text"
+        },
+        {
+          "classes": [
+            "field-wrapper",
+            "input",
+            "input-wrapper",
+            "input__single-line",
+            "text-input-wrapper"
+          ],
+          "label": "First Name",
+          "required": true,
+          "tag": "input",
+          "type": "text"
+        },
+        {
+          "classes": [
+            "field-wrapper",
+            "input",
+            "input-wrapper",
+            "input__single-line",
+            "text-input-wrapper"
+          ],
+          "label": "Last Name",
+          "required": true,
+          "tag": "input",
+          "type": "text"
+        },
+        {
+          "classes": [
+            "field-wrapper",
+            "input",
+            "input-wrapper",
+            "input__single-line",
+            "text-input-wrapper"
+          ],
+          "label": "Please describe your ideal next role.",
+          "required": false,
+          "tag": "input",
+          "type": "text"
+        },
+        {
+          "classes": [
+            "field-wrapper",
+            "input",
+            "input-wrapper",
+            "input__single-line",
+            "text-input-wrapper"
+          ],
+          "label": "Preferred First Name",
+          "required": false,
+          "tag": "input",
+          "type": "text"
+        },
+        {
+          "classes": [
+            "field-wrapper",
+            "input",
+            "input-wrapper",
+            "input__single-line",
+            "text-input-wrapper"
+          ],
+          "label": "What department are you most interested in working in?",
+          "required": true,
+          "tag": "input",
+          "type": "text"
+        },
+        {
+          "classes": [
+            "field-wrapper",
+            "input",
+            "input-wrapper",
+            "input__single-line",
+            "text-input-wrapper"
+          ],
+          "label": "What is your preferred work location?",
+          "required": true,
+          "tag": "input",
+          "type": "text"
+        }
+      ],
+      "shell_classes": [
+        "application--container",
+        "application--form",
+        "application--header",
+        "application--header--apply-with-seek",
+        "application--header--autofill-with-greenhouse",
+        "application--header--buttons",
+        "application--header--required",
+        "application--header--required--asterisk",
+        "application--header--text",
+        "application--header--title",
+        "application--questions",
+        "application--submit",
+        "field-wrapper",
+        "file-upload",
+        "file-upload__wrapper",
+        "input",
+        "input-wrapper",
+        "input__single-line",
+        "job-alert",
+        "job-alert--margin",
+        "job-post",
+        "job-post-container",
+        "job__description",
+        "job__header",
+        "job__location",
+        "job__tags",
+        "job__title",
+        "phone-input__country",
+        "phone-input__phone",
+        "remix-css-13cymwt-control",
+        "remix-css-1a0ro4n-requiredInput",
+        "select",
+        "select-shell",
+        "select__container",
+        "select__control",
+        "select__indicators",
+        "select__input",
+        "select__input-container",
+        "select__placeholder",
+        "select__value-container",
+        "text-input-wrapper",
+        "upload-label"
+      ]
+    },
+    "url": "https://job-boards.greenhouse.io/peakcreditunion/jobs/5819987004"
+  }
+}

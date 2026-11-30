@@ -1,0 +1,32 @@
+# Small, fixed public ATS pages. These are GET-only structural samples, not test accounts.
+targets:
+  - ats: greenhouse
+    id: peak-credit-union
+    url: https://job-boards.greenhouse.io/peakcreditunion/jobs/5819987004
+  - ats: greenhouse
+    id: oos-management
+    url: https://job-boards.greenhouse.io/oosmanagementcorp/jobs/4368608009
+  - ats: lever
+    id: caseware
+    url: https://jobs.lever.co/caseware/474bb730-3d6d-4286-9ec1-ee88ce49a181
+  - ats: lever
+    id: mainspring-energy
+    url: https://jobs.lever.co/mainspringenergy/e9688912-29c2-4b76-82c8-6be7e6d4de07
+  - ats: phenom
+    id: phenom-careers
+    url: https://careers.phenompeople.com/us/en
+  - ats: phenom
+    id: phenom-search
+    url: https://careers.phenompeople.com/us/en/search-results
+  - ats: oracle
+    id: oracle-230005id
+    url: https://eeho.fa.us2.oraclecloud.com/hcmUI/CandidateExperience/en/sites/jobsearch/jobs?job=230005ID&lang=en
+  - ats: oracle
+    id: oracle-22000eub
+    url: https://eeho.fa.us2.oraclecloud.com/hcmUI/CandidateExperience/en/sites/jobsearch/jobs?job=22000EUB&lang=en
+  - ats: icims
+    id: tephseal-search
+    url: https://careers-tephseal.icims.com/jobs/search?ss=1&in_iframe=1
+  - ats: icims
+    id: daddario-search
+    url: https://careers-daddario.icims.com/jobs/search?ss=1&in_iframe=1

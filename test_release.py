@@ -330,9 +330,15 @@ if a[:1] == ["venv"]:
     os.makedirs(env + "/bin", exist_ok=True)
     wrapper = env + "/bin/python"
     open(wrapper, "w").write('''#!/bin/bash
+if [[ "$*" == "-m playwright install --dry-run chromium" ]]; then
+  if [[ -n "$HANDSOFF_TEST_NO_DRYRUN" ]]; then exit 1; fi
+  echo "browser: chromium version 1"
+  echo "  Install location:    $PLAYWRIGHT_BROWSERS_PATH/${{HANDSOFF_TEST_PW_DIR:-chromium-test}}"
+  exit 0
+fi
 if [[ "$1 $2 $3" == "-m playwright install" ]]; then
   echo "playwright install" >> {calls}
-  mkdir -p "$PLAYWRIGHT_BROWSERS_PATH/chromium-test"
+  mkdir -p "$PLAYWRIGHT_BROWSERS_PATH/${{HANDSOFF_TEST_PW_DIR:-chromium-test}}"
   exit 0
 fi
 exec {py} "$@"
@@ -900,6 +906,120 @@ class LauncherSteps(BootstrapBase):
         text = BOOTSTRAP.read_text()
         self.assertIn("@@step <id> <state> [eta]", text)
         self.assertIn("Port $PORT is used", text)
+
+
+PW2 = "pyyaml==6.0.3\nplaywright==9.9\n"
+
+
+class DiskUse(BootstrapBase):
+    """R13: browser pruning and "update next time"."""
+
+    def browsers(self):
+        return self.support / "browsers" / "arm64"
+
+    def test_a_unused_browser_builds_are_pruned(self):
+        v1 = self.publish(make_zip(build=1))
+        self.launch_ok({"HANDSOFF_TEST_PW_DIR": "chromium-a"})
+        self.publish(make_zip(build=2, requirements=PW2))
+        self.launch_ok({"HANDSOFF_TEST_PW_DIR": "chromium-b"})
+        b = self.browsers()
+        for name in ("chromium-old", "chromium_headless_shell-old", "ffmpeg-old", ".links", "notes-keep"):
+            (b / name).mkdir()
+            (b / name / "f").write_text("x")
+        self.publish(make_zip(build=3, requirements=PW2))
+        self.launch_ok({"HANDSOFF_TEST_PW_DIR": "chromium-b"})  # v2 and v3 kept: env A is gone
+        self.assertEqual(sorted(p.name for p in b.iterdir()), [".links", "chromium-b", "notes-keep"])
+        self.assertEqual(self.read(f"versions/{v1}/.env-name"), None)
+
+    def test_a2_both_kept_envs_keep_their_builds(self):
+        self.publish(make_zip(build=1))
+        self.launch_ok({"HANDSOFF_TEST_PW_DIR": "chromium-a"})
+        self.publish(make_zip(build=2, requirements=PW2))
+        self.launch_ok({"HANDSOFF_TEST_PW_DIR": "chromium-b"})
+        (self.browsers() / "chromium-old").mkdir()
+        self.publish(make_zip(build=3, requirements=PW2))
+        self.launch_ok({"HANDSOFF_TEST_PW_DIR": "chromium-b"})
+        names = sorted(p.name for p in self.browsers().iterdir())
+        self.assertEqual(names, ["chromium-b"])
+        envs = sorted(p.name for p in (self.support / "envs").iterdir())
+        self.assertEqual(len(envs), 1)
+        self.assertEqual((self.support / "envs" / envs[0] / ".playwright-dirs").read_text().strip(), "chromium-b")
+
+    def test_b_a_kept_env_without_a_record_prunes_nothing(self):
+        self.publish(make_zip(build=1))
+        self.launch_ok({"HANDSOFF_TEST_NO_DRYRUN": "1"})
+        env = next((self.support / "envs").iterdir())
+        self.assertFalse((env / ".playwright-dirs").exists())
+        (self.browsers() / "chromium-old").mkdir()
+        self.publish(make_zip(build=2))
+        self.launch_ok({"HANDSOFF_TEST_NO_DRYRUN": "1"})
+        self.assertTrue((self.browsers() / "chromium-old").is_dir())
+        self.assertTrue((self.browsers() / "chromium-test").is_dir())
+
+    def test_c_data_is_never_touched(self):
+        self.publish(make_zip(build=1))
+        self.launch_ok()
+        mine = self.support / "data" / "profiles" / "someone"
+        mine.mkdir(parents=True)
+        (mine / "tracker.csv").write_text("keep\n")
+        (self.support / "data" / "logo-cache").mkdir()
+        (self.browsers() / "chromium-old").mkdir()
+        self.publish(make_zip(build=2))
+        self.launch_ok()
+        self.assertFalse((self.browsers() / "chromium-old").exists())
+        self.assertEqual((mine / "tracker.csv").read_text(), "keep\n")
+        self.assertTrue((self.support / "data" / "logo-cache").is_dir())
+
+    def test_d_offer_only_for_a_download_that_needs_one(self):
+        self.publish(make_zip(build=1))
+        _, _, out = self.launch_ok()
+        self.assertNotIn("@@offer", out, "first install: nothing to fall back to")
+        self.publish(make_zip(build=2))  # same requirements: no env, no browser
+        _, _, out = self.launch_ok()
+        self.assertNotIn("@@offer", out)
+        v3 = self.publish(make_zip(build=3, requirements=PW2))
+        _, _, out = self.launch_ok()
+        self.assertIn(f"@@offer defer {v3}\n", out)
+        self.assertEqual(out.count("@@offer"), 1)
+        self.assertLess(out.index("@@offer"), out.index("@@step python start"))
+        _, _, out = self.launch_ok()  # now current: cached path
+        self.assertNotIn("@@offer", out)
+
+    def test_e_defer_starts_current_once_and_installs_next_time(self):
+        v1 = self.publish(make_zip(build=1))
+        self.launch_ok()
+        v2 = self.publish(make_zip(build=2, requirements=PW2))
+        (self.support / "defer-update").write_text(v2 + "\n")
+        state, ping, out = self.launch_ok()
+        self.assertEqual(ping["version"], v1)
+        self.assertEqual(self.read("current"), v1)
+        self.assertEqual(state["state"], "kept_installed")
+        self.assertIn("The update installs next time you open HandsOff.", state["message"])
+        self.assertIn("Started the current version. The update installs next time", out)
+        self.assertFalse((self.support / "defer-update").exists())
+        calls = self.calls_text()
+        self.assertNotIn("download handsoff-source.zip", calls)
+        self.assertNotIn("pip ", calls)
+        self.assertNotIn("venv ", calls)
+        self.assertNotIn("@@offer", out)
+        state, ping, out = self.launch_ok()
+        self.assertEqual(ping["version"], v2)
+        self.assertEqual(self.read("current"), v2)
+        self.assertEqual(self.calls_text().count("pip "), 1)
+
+    def test_g_swift_offers_the_button(self):
+        swift = (RELEASE / "HandsOffApp.swift").read_text()
+        for needle in ('case "@@offer"', "defer-update", "Start the current version now, update next time"):
+            self.assertIn(needle, swift)
+
+    def test_f_defer_for_another_version_is_ignored(self):
+        self.publish(make_zip(build=1))
+        self.launch_ok()
+        v2 = self.publish(make_zip(build=2, requirements=PW2))
+        (self.support / "defer-update").write_text("0" * 64 + "\n")
+        _, ping, _ = self.launch_ok()
+        self.assertEqual(ping["version"], v2)
+        self.assertFalse((self.support / "defer-update").exists())
 
 
 if __name__ == "__main__":

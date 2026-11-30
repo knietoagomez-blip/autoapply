@@ -127,5 +127,11 @@ Only `main` publishes: automatically on a push, or by hand with **publish** chec
 2. **Add the signing secret** (after the signing key script from the launcher work exists): Settings > Secrets and variables > Actions > New repository secret, name `HANDSOFF_SIGNING_KEY`, value the base64 seed. Until it is added, publishing runs fail on purpose.
 3. **Protect `main`:** Settings > Branches > Add branch protection rule for `main`. Turn on **Require a pull request before merging**, **Require status checks to pass** (choose `test`), and leave **Allow force pushes** off.
 
+## Disk use and deferred updates (R13)
+
+After a launch succeeds, bootstrap.sh deletes browser folders under `browsers/<arch>` (names starting with chromium, ffmpeg, firefox or webkit) that none of the kept envs use. Each env records its folders in `.playwright-dirs` (from `playwright install --dry-run chromium`). If any kept env has no record, nothing is pruned. Nothing outside `browsers/`, `versions/` and `envs/` is touched, and `data/` never is.
+
+When a freshly downloaded version needs a new Python env or browser and a working current version exists, bootstrap.sh prints `@@offer defer <sha>`. The app's "Start the current version now, update next time" button writes `defer-update` and restarts bootstrap, which starts the current version without downloading or preparing the update and removes the file, so the next launch installs it.
+
 ## What's new (R18)
 package_source.py writes `release-notes.json` (merged PR titles only, newest first) into the signed source zip, so the SHA-256 and signature checks cover it and nothing extra is downloaded. After a real install the launcher prints `@@updated <old12> <new12>` just before `@@ready`.

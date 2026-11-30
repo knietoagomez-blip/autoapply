@@ -6,6 +6,7 @@
 #   current, previous      source SHA-256 of the running and the last good version
 #   skip-version           a version that failed to start (or that the person left): not retried
 #   use-previous           set by the app's "Use previous version" button, honored once
+#   defer-update           full sha the person put off (R13): honored once, then removed
 #   last-update.json       result of this launch (contract 2 in the Top 10 plan)
 #   logs/launcher.log      this script's and web.py's output, rotated at 5 MB (contract 3)
 #   versions/<sha>/        unpacked source; .env-name says which env it runs in
@@ -158,6 +159,11 @@ CUR="$(read_sha current)"; installed "$CUR" || CUR=""
 PREV="$(read_sha previous)"; installed "$PREV" || PREV=""
 ORIG_CUR="$CUR"
 SKIP="$(read_sha skip-version)"
+# R13: the person chose "Start the current version now, update next time". Lasts one launch.
+DEFER="$(read_sha defer-update)"
+rm -f "$SUPPORT/defer-update"
+DEFERRED=""
+OFFER_FOR=""
 CANDIDATE=""
 STATE=""
 MESSAGE=""
@@ -192,6 +198,11 @@ fetch_release() {
   if [[ "$expected" == "$CUR" ]]; then CANDIDATE="$CUR"; return 0; fi
   if [[ "$expected" == "$SKIP" ]]; then
     REASON="the latest beta didn't start last time (or you went back from it). A newer beta will be tried"
+    return 1
+  fi
+  if [[ -n "$CUR" && -n "$DEFER" && "$expected" == "$DEFER" ]]; then
+    DEFERRED=1
+    REASON="you chose to update next time"
     return 1
   fi
   if installed "$expected"; then CANDIDATE="$expected"; return 0; fi
@@ -252,6 +263,10 @@ if [[ -z "$CANDIDATE" ]]; then
   say "Checking for the latest HandsOff beta..."
   if fetch_release; then
     if [[ "$CANDIDATE" == "$CUR" ]]; then STATE="same"; else STATE="updated"; fi
+  elif [[ -n "$CUR" && -n "$DEFERRED" ]]; then
+    say "Started the current version. The update installs next time you open HandsOff."
+    CANDIDATE="$CUR"; STATE="kept_installed"
+    MESSAGE="Started the current version. The update installs next time you open HandsOff."
   elif [[ -n "$CUR" ]]; then
     say "Keeping the installed version: $REASON."
     CANDIDATE="$CUR"; STATE="kept_installed"; MESSAGE="Kept the installed version: $REASON."
@@ -263,6 +278,8 @@ if [[ -z "$CANDIDATE" ]]; then
   fi
 fi
 
+# R13: a downloaded update that needs a new Python env or browser can be put off by one launch.
+if [[ -n "$DOWNLOADED" && -n "$CUR" && "$CANDIDATE" != "$CUR" ]]; then OFFER_FOR="$CANDIDATE"; fi
 if [[ -n "$DOWNLOADED" ]]; then step download done; else step download skip; fi
 
 # ---------- env (keyed by requirements.txt) ----------
@@ -275,6 +292,33 @@ export HANDSOFF_RELEASE_MODE=1
 export HANDSOFF_RELEASE_URL="$RELEASE"
 export HANDSOFF_SUPPORT_DIR="$SUPPORT"
 export PYTHONUNBUFFERED=1
+
+# R13: would preparing version $1 download a Python env or a browser?
+needs_downloads() {
+  local version="$SUPPORT/versions/$1" env pw_line
+  [[ -f "$version/requirements.txt" ]] || return 1
+  env="$SUPPORT/envs/$ARCH-$(sha_of "$version/requirements.txt" | /usr/bin/cut -c1-16)"
+  [[ -f "$env/.requirements-installed" ]] || return 0
+  pw_line="$(/usr/bin/grep -iE '^[[:space:]]*playwright' "$version/requirements.txt" || true)"
+  [[ "$(/bin/cat "$env/.playwright-chromium" 2>/dev/null || true)" == "$pw_line" ]] || return 0
+  /bin/ls -d "$PLAYWRIGHT_BROWSERS_PATH"/chromium* >/dev/null 2>&1 || return 0
+  return 1
+}
+
+# R13: remember which browser folders env $1 uses, so unused builds can be pruned later.
+# Nothing recorded (dry run fails or prints no location) means "prune nothing".
+record_playwright_dirs() {
+  local env="$1" out line
+  out="$("$env/bin/python" -m playwright install --dry-run chromium 2>/dev/null || true)"
+  rm -f "$env/.playwright-dirs"
+  while IFS= read -r line; do
+    if [[ "$line" =~ Install[[:space:]]location:[[:space:]]*(.+)$ ]]; then
+      line="${BASH_REMATCH[1]%"${BASH_REMATCH[1]##*[![:space:]]}"}"
+      printf '%s\n' "${line##*/}" >> "$env/.playwright-dirs"
+    fi
+  done <<< "$out"
+  return 0
+}
 
 PY=""
 prepare_env() {  # sets PY for version $1
@@ -323,6 +367,7 @@ prepare_env() {  # sets PY for version $1
   else
     step browser skip
   fi
+  record_playwright_dirs "$env"
   printf '%s\n' "$name" > "$version/.env-name"
   PY="$env/bin/python"
 }
@@ -330,6 +375,10 @@ prepare_env() {  # sets PY for version $1
 # Start version $1 and wait for it to answer. 0 = answered, 1 = failed (and stopped).
 start_version() {
   local sha="$1" i
+  if [[ -n "$OFFER_FOR" && "$sha" == "$OFFER_FOR" ]] && needs_downloads "$sha"; then
+    printf '@@offer defer %s\n' "$sha"
+  fi
+  OFFER_FOR=""
   prepare_env "$sha" || return 1
   export HANDSOFF_VERSION="$sha"
   step start start
@@ -419,6 +468,26 @@ for folder in "$SUPPORT"/versions/* "$SUPPORT"/envs/*; do
     rm -rf "$folder"
   fi
 done
+# R13: delete browser builds no kept env uses. Any kept env without a record = prune nothing.
+prune_browsers() {
+  local name file dirs=" " d dir count=0
+  for name in $keep_envs; do
+    file="$SUPPORT/envs/$name/.playwright-dirs"
+    [[ -s "$file" ]] || return 0
+    while IFS= read -r d; do [[ -n "$d" ]] && dirs+="$d "; done < "$file"
+    count=$((count + 1))
+  done
+  (( count > 0 )) || return 0
+  [[ "$PLAYWRIGHT_BROWSERS_PATH" == "$SUPPORT/browsers/"* ]] || return 0
+  for dir in "$PLAYWRIGHT_BROWSERS_PATH"/*; do
+    [[ -d "$dir" ]] || continue
+    name="${dir##*/}"
+    case "$name" in
+      chromium*|ffmpeg*|firefox*|webkit*) [[ "$dirs" == *" $name "* ]] || rm -rf "$dir" ;;
+    esac
+  done
+}
+prune_browsers || true
 rm -rf "$TMP"
 TMP=""
 write_status "$RUNNING"  # ready means the version and env cleanup is finished

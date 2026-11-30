@@ -391,5 +391,8 @@ Each pattern is a regex, any case. For each application the first pattern that m
 ## Confidence colors on the review page (R15)
 Off by default. Put `confidence_outlines: true` in profile.yaml and, at a review page, each field HandsOff filled gets a colored outline: green = sure (your own answer), amber = check (a built-in rule), red = guess. A small legend sits in the bottom right corner. The same levels as the "What I filled" sheet. The outlines are removed before anything is clicked and when you press Enter. Only review pages are painted; Workday is not wired yet.
 
+## Disk use (R13)
+Settings > Disk use shows how much space HandsOff uses: your data folder and, in the Mac app, its app versions, Python environments, browsers and logs. It only shows sizes; nothing is deleted from the page. The Mac app removes old browser builds on its own once no kept version needs them. If an update needs a big download, the launcher window offers "Start the current version now, update next time".
+
 ## What's new card (R18)
 After HandsOff updates, the Overview shows "What's new since you last opened HandsOff": up to 10 titles of the changes merged since the version this browser last saw, and "and N more" when there are more. Click Dismiss to hide it. The first time you open HandsOff nothing is shown. The list holds titles only, no descriptions or names. Which version you last saw is kept in this browser.

@@ -45,6 +45,7 @@ ROUTES = {  # (method, path) -> "module.function"
 
     ("GET", "/api/live-thumb"): "live_thumb.handle_get",  # R24
     ("GET", "/api/queue"): "queue_view.handle_get",  # R20
+    ("GET", "/api/disk"): "disk.handle_get",  # R13
     ("GET", "/api/whatsnew"): "release_notes.handle_get",  # R18
 }
 

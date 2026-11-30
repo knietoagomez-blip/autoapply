@@ -865,12 +865,23 @@ class LauncherSteps(BootstrapBase):
         v1 = self.publish(make_zip("restart", build=1))
         p = self.start()
         deadline = time.time() + 40
-        while time.time() < deadline and not (self.starts() >= 2 and self.ping()):
-            time.sleep(0.2)
-        time.sleep(0.5)
-        p.send_signal(signal.SIGTERM)
-        out, _ = p.communicate(timeout=20)
-        runs = self.runs(out.decode())
+        log = self.support / "logs" / "launcher.log"
+        ready = False
+        try:
+            while time.time() < deadline and p.poll() is None:
+                text = log.read_text() if log.exists() else ""
+                runs = self.runs(text)
+                if len(runs) >= 2 and runs[1] and runs[1][-1] == ("ready", v1[:12]):
+                    ready = True
+                    break
+                time.sleep(0.2)
+        finally:
+            if p.poll() is None:
+                p.send_signal(signal.SIGTERM)
+            out, _ = p.communicate(timeout=20)
+        final_log = log.read_text() if log.exists() else out.decode()
+        self.assertTrue(ready, "second bootstrap run did not emit @@ready before the existing 40 s deadline:\n" + final_log[-4000:])
+        runs = self.runs(final_log)
         self.assertEqual(len(runs), 2, runs)
         self.check_ok(runs[0], v1, {"download": "done"})
         self.check_ok(runs[1], v1, {"download": "skip", "python": "skip", "packages": "skip", "browser": "skip"})

@@ -32,6 +32,8 @@ class FirmsScreenTests(Base):
 
     def test_pick_firm_add_contact_interview_and_notes(self):
         page = self.open()
+        nav = page.locator("#nav [data-s]").evaluate_all("items => items.map(item => item.dataset.s)")
+        self.assertEqual(nav[:5], ["overview", "apps", "programs", "scholarships", "firms"])
         items = page.locator("[data-firm]")
         self.assertEqual(items.count(), 2)
         self.assertIn("2 jobs, 1 sent", items.first.inner_text())

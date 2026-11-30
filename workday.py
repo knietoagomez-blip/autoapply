@@ -334,6 +334,27 @@ def pause(page, msg):
     learn_after(page, before)
 
 
+def review_pause(page, msg, profile):
+    """R15: the review pause, with the fields HandsOff filled outlined when confidence_outlines is on.
+    generic.review_pause goes through generic's own pause, so only its paint and clear are used. Outlines are
+    decoration: if they fail it is a plain pause, and nothing the pause raises is caught."""
+    paint = None
+    try:
+        if filled.outline_setting(profile):
+            import generic as paint  # here: generic.py imports this file
+            paint.paint_confidence(page, filled.current())
+    except Exception:
+        pass
+    try:
+        pause(page, msg)
+    finally:
+        if paint:
+            try:
+                paint.clear_confidence(page)
+            except Exception:
+                pass
+
+
 NEXT_IDS = ("bottom-navigation-next-button", "pageFooterNextButton")
 NEXT_TEXT = re.compile(r"^\s*(next|continue|save and continue|review|submit(?: application)?)\s*$", re.I)
 SUBMIT_TEXT = re.compile(r"submit", re.I)
@@ -2885,6 +2906,7 @@ def apply_workday(page, url, profile, auto_submit=False):
         dump_page(page, f"error: {e}")
         raise
     finally:
+        save_sheet(page)  # the end of the job, however it ended
         JOB["location"] = None  # other sites use these helpers too
         JOB.update(sheet=False, learn=False, profile=None)
 
@@ -2923,8 +2945,8 @@ def application_steps(page, url, profile, auto_submit):
         if is_submit(page, nxt):
             if not auto_submit:
                 check_review(page, profile)
-                pause(page, "Review page. Check everything, then click Submit in the browser yourself."
-                      + review_summary())
+                review_pause(page, "Review page. Check everything, then click Submit in the browser yourself."
+                             + review_summary(), profile)
                 return "submitted?" if not find_next(page) else "reviewed"
             press_loc(nxt)
             page.wait_for_timeout(5000)

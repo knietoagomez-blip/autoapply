@@ -179,6 +179,49 @@ class Sheet(Base):
                                "Intern (Example Co): Job Title": ("Intern", "experience:2"),
                                "Intern (Example Co): From": ("06/2025", "experience:2")})
 
+    def outlines(self, page):
+        return page.evaluate("() => document.querySelectorAll('[data-aa-conf]').length")
+
+    def test_review_pause_outlines_only_when_asked_and_always_clears(self):
+        for setting, expect in ((None, False), (False, False), (True, True)):
+            with self.subTest(setting=setting):
+                seen = {}
+
+                def look(page, msg):
+                    if "Review page" in msg:
+                        seen["painted"] = self.outlines(page)
+                profile = PROFILE if setting is None else {**PROFILE, "confidence_outlines": setting}
+                _, page = self.run_job(profile, ask=look)
+                self.assertEqual(seen["painted"] > 0, expect, seen)
+                self.assertEqual(self.outlines(page), 0)
+
+    def test_review_pause_clears_when_submitted_by_hand_and_survives_broken_outlines(self):
+        import generic
+        page = self.page()
+        filled.record("Address Line 1", "1 Example Way", "text", "profile:address1")
+
+        def submitted(msg):
+            self.assertGreater(self.outlines(page), 0)
+            raise manual_submit.SubmittedByHand("made up")
+        with patch.object(workday, "ask_human", submitted):
+            with self.assertRaises(manual_submit.SubmittedByHand):
+                workday.review_pause(page, "Review page", {"confidence_outlines": True})
+        self.assertEqual(self.outlines(page), 0)
+        asked = []
+        with patch.object(generic, "paint_confidence", side_effect=RuntimeError("boom")), \
+                patch.object(generic, "clear_confidence", side_effect=RuntimeError("boom")), \
+                patch.object(workday, "ask_human", asked.append):
+            workday.review_pause(page, "Review page", {"confidence_outlines": True})
+        self.assertEqual(asked, ["Review page"])
+
+    def test_values_set_after_the_last_page_save_are_kept_when_the_job_ends(self):
+        def steps(*a):
+            filled.record("Late value", "x", "text", "profile:city")
+            return "stuck"
+        with patch.object(workday, "run_steps", steps):
+            workday.apply_workday(self.page(), "https://example.com/job/3", {"resume_path": "x.pdf"})
+        self.assertIn("Late value", self.rows())
+
     def test_submitted_by_hand_still_comes_through(self):
         def submitted(msg):
             raise manual_submit.SubmittedByHand("made up")

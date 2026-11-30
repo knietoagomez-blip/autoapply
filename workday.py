@@ -13,6 +13,7 @@ import answers
 import dates
 import file_limits
 import filled
+import learn
 import manual_submit
 import paths
 import profile_fields
@@ -232,10 +233,105 @@ def save_sheet(page):
             pass
 
 
+# ---------- learn the answers picked by hand at a pause (learn.py) ----------
+# Only on the application steps (never sign-in, account or code pages), only choices (dropdowns and radios:
+# Workday fills no typed box from text_answers), and only while the page stays on the same step. Workday keeps
+# one address across steps, so learn.py's own same-page check isn't enough. Nothing is saved without a click.
+
+# Workday's own dropdowns are buttons, which learn.capture doesn't read. The question is the field's label (the
+# field's whole text includes the chosen answer). Degree and language rows are filled from the profile: left out.
+# No eval(), and no list is ever opened.
+LEARN_DROPDOWNS_JS = r"""() => {
+  const out = [], seen = {};
+  document.querySelectorAll('button[aria-haspopup="listbox"]').forEach(b => {
+    if (!b.getClientRects().length) return;
+    if (b.closest('[role=group][aria-labelledby$="-panel"], [role=group][aria-labelledby$="-section"]')) return;
+    const f = b.closest('[data-automation-id^="formField"]') || b.closest('fieldset');
+    const lab = f && f.querySelector('label, legend');
+    if (!lab) return;
+    const base = f.getAttribute('data-automation-id') || b.id;
+    seen[base] = (seen[base] || 0) + 1;
+    const label = lab.contains(b) ? lab.innerText.replace(b.innerText, ' ') : lab.innerText;
+    const value = b.innerText.trim();
+    out.push({key: 'workday:' + base + '#' + seen[base], kind: 'select', label: label.replace(/\s+/g, ' ').trim().slice(0, 300),
+              value: /^select one$/i.test(value) ? '' : value, options: [], secret: false});
+  });
+  return out;
+}"""
+# Questions whose answer belongs to one firm or one job, so a saved rule would give it everywhere. learn.py
+# already refuses previously-applied, referral, criminal, disability, salary and relatives questions.
+ONE_JOB_ONLY = re.compile(
+    r"\b(former|formerly|previous|previously|past|prior|current|currently|existing)\b.{0,40}"
+    r"\b(employee|associate|team member|intern|employed|work(ed|ing)? (for|at|with))\b|"
+    r"\b(worked|employed|interned)\b.{0,20}\b(for|at|with|by)\b|"
+    r"\b(office|location|desk|division|department|business (unit|group|line)|team|role|position|city)s?\b"
+    r".{0,40}\b(prefer|preference|interest|interested|applying)|"
+    r"\b(prefer(red|ence)?|which|what)\b.{0,40}\b(office|location|desk|division|business (unit|group|line)|role|position)s?\b",
+    re.I | re.S)
+
+
+def workday_capture(page):
+    """The choices on the page now, in learn.capture's shape. Everything that mustn't be offered keeps its
+    label (learn.py uses all labels to keep patterns narrow) and loses its value."""
+    found = learn.capture(page)
+    try:
+        drops = page.evaluate(LEARN_DROPDOWNS_JS)
+    except Exception:
+        drops = []
+    fields = list(found.get("fields") or []) + drops
+    for f in fields:
+        # a typed box, or a search box reported as a dropdown (no option list), is not a choice
+        choice = f.get("kind") == "radio" or (f.get("kind") == "select" and "options" in f)
+        label = str(f.get("label") or "")
+        if not choice or COMMUTE.search(label) or ONE_JOB_ONLY.search(label):
+            f["value"] = ""
+    return {"url": found.get("url") or page.url, "fields": fields}
+
+
+def can_learn_here(page):
+    return not page.locator(AUTH_FORM).locator("visible=true").count() and not is_code_page(page)
+
+
+def learn_before(page):
+    """What's on the page before the person touches it, or None when nothing may be learned. Never raises."""
+    try:
+        if not JOB.get("learn") or not can_learn_here(page):
+            return None
+        step = signature(page)
+        return {"step": step, "found": workday_capture(page)} if step else None
+    except Exception:
+        return None
+
+
+def learn_after(page, before):
+    """Keeps what the person picked as suggestions. Never raises for its own mistakes; a stop (BaseException:
+    SubmittedByHand, SystemExit, Ctrl-C) is not caught here or anywhere around the pause."""
+    if not before:
+        return
+    try:
+        if not can_learn_here(page) or signature(page) != before["step"]:
+            return
+        after = workday_capture(page)
+
+        def shown(f):
+            return learn.norm(learn.clean_label(f.get("label"), f.get("options"))), f.get("value")
+
+        # Workday can redraw a step with new ids: a question that already showed this answer wasn't picked now
+        had = {shown(f) for f in before["found"]["fields"] if f.get("value")}
+        for f in after["fields"]:
+            if shown(f) in had:
+                f["value"] = ""
+        learn.note_changes(paths.ACTIVE.dir, before["found"], after, page.url, profile=JOB.get("profile"))
+    except Exception:
+        pass
+
+
 def pause(page, msg):
+    before = learn_before(page)
     save_sheet(page)
     dump_page(page, msg)
-    ask_human(msg)
+    ask_human(msg)  # nothing around this: SubmittedByHand and a stop go straight up
+    learn_after(page, before)
 
 
 NEXT_IDS = ("bottom-navigation-next-button", "pageFooterNextButton")
@@ -2790,7 +2886,7 @@ def apply_workday(page, url, profile, auto_submit=False):
         raise
     finally:
         JOB["location"] = None  # other sites use these helpers too
-        JOB.update(sheet=False, profile=None)
+        JOB.update(sheet=False, learn=False, profile=None)
 
 
 def run_steps(page, url, profile, auto_submit):
@@ -2810,6 +2906,7 @@ def application_steps(page, url, profile, auto_submit):
     rules = profile_fields.add_rules(rules_for(profile), profile)
     start_application(page, url)
     authenticate(page, profile, tenant_of(url), url)
+    JOB["learn"] = bool(JOB.get("sheet"))  # signed in: from here on, hand-picked answers may be suggested
     tried, stalled_clicks = set(), 0
     for _ in range(15):
         page.wait_for_timeout(2000)

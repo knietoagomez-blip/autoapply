@@ -1,0 +1,19 @@
+<!doctype html><html><head><meta charset="utf-8"></head><body>
+<ol data-automation-id="progressBar">
+  <li data-automation-id="progressBarCompletedStep">step 1 of 4 Create Account</li>
+  <li id="active" data-automation-id="progressBarActiveStep">current step 2 of 4 My Information</li>
+  <li data-automation-id="progressBarInactiveStep">step 3 of 4 Application Questions</li>
+</ol>
+<main><h1>My Information</h1>
+<button type="button" id="next" data-automation-id="pageFooterNextButton">Next</button>
+</main>
+<script>
+const next = document.getElementById('next');
+next.addEventListener('click', () => {
+  if (next.textContent === 'Submit') { document.body.dataset.submitted = '1'; return; }
+  document.querySelector('h1').textContent = 'Application Questions';
+  const active = document.getElementById('active');  // some tests remove the progress bar
+  if (active) active.textContent = 'current step 3 of 4 Application Questions';
+  next.textContent = 'Submit';
+});
+</script></body></html>

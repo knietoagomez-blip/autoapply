@@ -18,6 +18,7 @@ import manual_submit
 import paths
 import placeholders
 import profile_fields
+import progress
 
 ACCOUNTS = paths.ACTIVE.accounts  # one file per person: Workday tenants they already have an account on
 
@@ -2944,19 +2945,53 @@ def run_steps(page, url, profile, auto_submit):
         return e.status
 
 
+# ---------- the web app's progress strip (progress.py; silent on the command line) ----------
+
+# Only the step that is current: the whole progress bar starts with step 1, whichever step is open.
+ACTIVE_STEP_JS = r"""() => {
+  const out = [];
+  for (const e of document.querySelectorAll('[data-automation-id="progressBarActiveStep"], [role="progressbar"]')) {
+    if (!e.getClientRects().length) continue;
+    for (const t of [e.getAttribute('aria-valuetext'), e.getAttribute('aria-label'), e.innerText])
+      if (t && t.trim() && t.trim().length < 200) out.push(t.trim());
+  }
+  return out;
+}"""
+
+
+def report_filling(page, seen):
+    """"filling" with Workday's own "step N of M" when it shows one, else how many different steps there
+    have been (seen: their headings). Never raises and never stops a run."""
+    try:
+        heading = page.evaluate(SIGNATURE_JS)
+        if heading:
+            seen.add(str(heading))
+    except Exception:
+        pass
+    number, total = None, None
+    try:
+        number, total = progress.step_of(page.evaluate(ACTIVE_STEP_JS))
+    except Exception:
+        pass
+    progress.emit("filling", number or max(len(seen), 1), total)
+
+
 def application_steps(page, url, profile, auto_submit):
     # the guard goes outermost: add_rules builds a new list. R1: some subjects are only ever the person's own answer
     rules = answers.guard(profile_fields.add_rules(rules_for(profile), profile), profile)
     start_application(page, url)
+    progress.emit("signing_in")
     authenticate(page, profile, tenant_of(url), url)
     JOB["learn"] = bool(JOB.get("sheet"))  # signed in: from here on, hand-picked answers may be suggested
     tried, stalled_clicks = set(), 0
+    steps_seen = set()
     for _ in range(15):
         page.wait_for_timeout(2000)
         check_too_many(page)
         if is_code_page(page):
             handle_code_page(page, profile)
             continue
+        report_filling(page, steps_seen)
         fill_page(page, profile, rules, tried)
         nxt = find_next(page)
         if not nxt:
@@ -2966,6 +3001,7 @@ def application_steps(page, url, profile, auto_submit):
         if is_submit(page, nxt):
             if not auto_submit:
                 check_review(page, profile)
+                progress.emit("review")
                 review_pause(page, "Review page. Check everything, then click Submit in the browser yourself."
                              + review_summary(), profile)
                 return "submitted?" if not find_next(page) else "reviewed"

@@ -2,7 +2,9 @@
 import contextlib
 import csv
 import datetime
+import http.client
 import io
+import json
 import os
 import subprocess
 import sys
@@ -34,7 +36,12 @@ class FrozenDate(datetime.date):
 profile_layout.date = FrozenDate
 """
     if patch_migrate:
-        source += "import migrate\nmigrate._old_app_running = lambda: False\n"
+        source += (
+            "import http.client\n"
+            "def _refuse_migration_app_probe(self, *args, **kwargs):\n"
+            "    raise ConnectionRefusedError('offline migration test')\n"
+            "http.client.HTTPConnection.request = _refuse_migration_app_probe\n"
+        )
     Path(folder, "sitecustomize.py").write_text(source, encoding="utf-8")
 
 
@@ -251,6 +258,29 @@ except KeyError:
         self.assertEqual(copied_cycles[2027]["my_status"], old_cycles[2027]["my_status"])
         self.assertEqual(copied_cycles[2027]["my_notes"], old_cycles[2027]["my_notes"])
         self.assertEqual(copied_cycles[2027]["submitted_at"], old_cycles[2027]["submitted_at"])
+
+    def test_migration_probe_injection_overrides_a_simulated_active_app(self):
+        import migrate
+
+        class ActiveAppResponse:
+            status = 200
+
+            @staticmethod
+            def read(_limit):
+                return json.dumps({"app": "HandsOff", "release": False}).encode("utf-8")
+
+        with tempfile.TemporaryDirectory() as injector:
+            freeze_sitecustomize(injector, patch_migrate=True)
+            original_date = profile_layout.date
+            try:
+                with mock.patch.object(http.client.HTTPConnection, "request", lambda *_a, **_k: None), \
+                        mock.patch.object(http.client.HTTPConnection, "getresponse", lambda *_a, **_k: ActiveAppResponse()):
+                    self.assertTrue(migrate._old_app_running())  # the probe would report a live app
+                    source = Path(injector, "sitecustomize.py").read_text(encoding="utf-8")
+                    exec(compile(source, str(Path(injector, "sitecustomize.py")), "exec"), {"__name__": "sitecustomize"})
+                    self.assertFalse(migrate._old_app_running())  # the test injection blocks the probe safely
+            finally:
+                profile_layout.date = original_date
 
 
 if __name__ == "__main__":

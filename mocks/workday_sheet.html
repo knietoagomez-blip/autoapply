@@ -1,0 +1,38 @@
+<!doctype html><html><head><meta charset="utf-8"></head><body><main><h1>My Information</h1>
+<h2>Legal Name</h2>
+<div data-automation-id="formField-legalName--firstName"><label for="fn">First Name*</label><input id="fn" name="legalName--firstName" type="text" value="Wrong"></div>
+<div data-automation-id="formField-addr"><label for="a1">Address Line 1*</label><input id="a1" data-automation-id="addressSection_addressLine1" type="text"></div>
+<div data-automation-id="formField-city"><label for="city">City*</label><input id="city" data-automation-id="addressSection_city" type="text" value="Kept Town"></div>
+<div data-automation-id="formField-pronouns"><label for="pr">Pronouns</label><input id="pr" type="text"></div>
+<div data-automation-id="formField-ref"><label for="rf">If you were referred, who referred you?</label><input id="rf" type="text"></div>
+<div data-automation-id="formField-state"><label>State*</label>
+  <button type="button" id="st" aria-haspopup="listbox" data-options="New Jersey|New York">Select One</button></div>
+<div data-automation-id="formField-level"><label>Degree level*</label>
+  <button type="button" id="lv" aria-haspopup="listbox" data-options="Associate Degree|Bachelor's Degree|Doctorate">Select One</button></div>
+<div data-automation-id="formField-color"><label>Favorite widget*</label>
+  <button type="button" id="fw" aria-haspopup="listbox" data-options="Round|Square">Select One</button></div>
+<fieldset><legend>Are you willing to travel?*</legend>
+  <input type="radio" name="travel" id="t-yes"><label for="t-yes">Yes</label>
+  <input type="radio" name="travel" id="t-no"><label for="t-no">No</label></fieldset>
+<div data-automation-id="formField-grad"><label>When do you expect to graduate?</label>
+  <input type="text" role="spinbutton" data-automation-id="dateSectionMonth-input" aria-label="Month" id="gm"><input type="text" data-automation-id="dateSectionYear-input" id="gy" aria-label="Year"></div>
+<div><p>Upload your resume</p><input type="file" data-automation-id="file-upload-input-ref"></div>
+<div><input type="checkbox" data-automation-id="agreementCheckbox" id="terms"><label for="terms">I accept the terms</label></div>
+<button type="button" data-automation-id="pageFooterNextButton">Submit</button>
+</main>
+<script>
+document.querySelectorAll('button[data-options]').forEach(b => b.addEventListener('click', () => {
+  document.querySelectorAll('[role=listbox]').forEach(l => l.remove());
+  const list = document.createElement('div');
+  list.setAttribute('role', 'listbox'); list.id = b.id + '-list';
+  b.setAttribute('aria-controls', list.id);
+  b.dataset.options.split('|').forEach(t => {
+    const o = document.createElement('div'); o.setAttribute('role', 'option'); o.textContent = t;
+    o.addEventListener('click', () => { b.textContent = t; list.remove(); });
+    list.appendChild(o);
+  });
+  document.body.appendChild(list);
+}));
+document.addEventListener('keydown', e => { if (e.key === 'Escape') document.querySelectorAll('[role=listbox]').forEach(l => l.remove()); });
+document.querySelector('[data-automation-id=pageFooterNextButton]').addEventListener('click', () => document.body.dataset.submitted = '1');
+</script></body></html>

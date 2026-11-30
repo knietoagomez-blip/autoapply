@@ -1,5 +1,6 @@
 """T34: the optional profile fields in the Workday flow, on a mock Workday page with made-up values.
 Runs headless with its own browser. Run: python test_workday_extras.py"""
+import tempfile
 import unittest
 from pathlib import Path
 from unittest.mock import patch
@@ -34,7 +35,8 @@ class WorkdayExtras(unittest.TestCase):
             .addEventListener('click', () => document.body.dataset.submitted = '1')""")
         with (patch.object(workday, "start_application"), patch.object(workday, "authenticate"),
               patch.object(workday, "check_review"), patch.object(workday, "pause"),
-              patch.object(workday, "dump_page")):
+              patch.object(workday, "dump_page"), tempfile.TemporaryDirectory() as folder,
+              patch.object(workday.paths.ACTIVE, "dir", Path(folder))):
             workday.run_steps(page, "https://example.com/job", profile, False)
         self.assertIsNone(page.evaluate("() => document.body.dataset.submitted || null"))
         values = {i: page.locator(f"#{i}").input_value() for i in BOXES}

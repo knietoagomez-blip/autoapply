@@ -4,7 +4,7 @@ from unittest.mock import patch
 
 import logos
 import webext
-from test_approval import row
+from test_approval import row, url
 from test_web_theme import ThemeBase
 
 
@@ -64,6 +64,7 @@ class LoadTimeTests(ThemeBase):
         for i in range(ROW_COUNT):
             item = row("Example Firm", "new", desk="middle", location="New York", found="2026-11-30")
             item["title"] = f"Role Load{i:03d}"
+            item["url"] = url(f"load-{i:03d}")
             rows.append(item)
         page = self.open(rows=rows, init=INSTRUMENT)
         page.wait_for_function(

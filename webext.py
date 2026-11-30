@@ -54,6 +54,7 @@ ROUTES = {  # (method, path) -> "module.function"
     ("POST", "/api/profile/rules"): "profile_edit.handle_rules",  # R2
     ("POST", "/api/profile/essays"): "profile_edit.handle_essays",  # R2
     ("GET", "/api/profile/coverage"): "profile_edit.handle_coverage",  # R2
+    ("GET", "/api/profile-gaps"): "profile_gaps.handle_get",  # R8
 }
 
 

@@ -61,6 +61,7 @@ const HO = {
 <script src="/app/disk.js"></script>
 <script src="/app/whatsnew.js"></script>
 <script src="/app/secrets-move.js"></script>
+<script src="/app/profileform.js"></script>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Newsreader:opsz,wght@6..72,400;6..72,500&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@300;400;500&display=swap">
 <style>
 /* HandsOff wordmark: Montserrat ExtraBold, bundled in webapp/fonts so it works offline (SIL OFL, see OFL.txt). */
@@ -408,6 +409,7 @@ dialog.note::backdrop{-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px
 <link rel="stylesheet" href="/app/disk.css">
 <link rel="stylesheet" href="/app/whatsnew.css">
 <link rel="stylesheet" href="/app/secrets-move.css">
+<link rel="stylesheet" href="/app/profileform.css">
 </head>
 <body>
 <div class="shell">
@@ -977,13 +979,13 @@ function vProfile(){
       <h2 style="margin-top:22px">Passwords and keys</h2><p class="s">Only whether each is set. Passwords go in the keychain when this computer has one, else in secrets.env. Values never reach this page.</p>
       <div class="row" style="margin-top:10px;gap:6px">${sec.map(([k,v])=>`<span class="pill ${v?"p-submitted":"p-skipped"}">${k} ${v?"set":"not set"}</span><button class="btn small" data-secret="${esc(k)}">${v?"Change":"Set"}</button>`).join("")}</div>
       <p class="s" style="margin-top:10px">APIFY_TOKEN is needed to search jobs. Workday and iCIMS passwords are used for accounts HandsOff creates. Values stay on this Mac.</p></div></div>`;
+  } else if(t==="essays"){
+    body=ProfileForm.essays();
   } else if(t==="rules"){
     const T=S.test;
     body=`<div class="grid2" style="grid-template-columns:minmax(0,1.6fr) minmax(280px,1fr)">
-     <div style="display:flex;flex-direction:column;gap:12px"><p class="sub" style="margin:0">Dropdown and Yes/No questions. ${Pf.profileFirst?"Two protections (working without sponsorship, consenting to checks) come first, then these, top to bottom, then the built-in rules. Previously-applied and referral questions pause unless one of these rules is about them.":"The app checks its built-in rules first, then these, top to bottom. The first pattern that matches wins."} To change them, use the Edit file tab.</p>
-      <div class="rules">${Pf.answers.map((r,i)=>`<div class="rule ${T&&T.result&&!T.result.builtin&&T.result.index===i?"hit":""}"><span class="i">${i+1}</span><code>${esc(r.match)}</code><b>${esc(r.answer)}</b></div>`).join("")||'<span class="s">No rules in profile.yaml yet.</span>'}</div>
-      <h2 style="margin-top:10px">Text box answers</h2>
-      <div class="rules">${Pf.text_answers.map((r,i)=>`<div class="rule"><span class="i">${i+1}</span><code>${esc(r.match)}</code><span class="s">${esc(r.answer)}</span></div>`).join("")||'<span class="s">None.</span>'}</div></div>
+     <div style="display:flex;flex-direction:column;gap:12px"><p class="sub" style="margin:0">${Pf.profileFirst?"Two protections (working without sponsorship, consenting to checks) come first, then your rules, top to bottom, then the built-in rules. Previously-applied and referral questions pause unless one of your rules is about them.":"The app checks its built-in rules first, then yours, top to bottom. The first pattern that matches wins."} Saving keeps the comments in profile.yaml.</p>
+      ${ProfileForm.rules()}</div>
      <div class="panel tester"><h2>Try a question</h2><p class="sub" style="margin:0">Paste a question from a form to see what the app would answer.</p>
       <input class="field" id="tq" value="${esc(T?T.q:"Will you now or in the future require visa sponsorship?")}" aria-label="Question to test">
       <button class="btn primary" id="tgo">Check</button>
@@ -995,11 +997,12 @@ function vProfile(){
      <div class="row"><button class="btn primary" id="save">Save</button><button class="btn" id="revert">Undo changes</button><span class="s" id="dirty">${S.draft!=null&&S.draft!==Pf.raw?"Unsaved changes":""}</span></div>`;
   }
   return `<div><h1>Profile & answers.</h1><p class="sub">What the app types into forms for ${esc(label(me()))}.</p></div>
-   <div class="ptabs">${[["basics","Overview"],["rules","Question rules"],["accounts","Accounts"],["edit","Edit file"]].map(([k,l])=>`<button class="tab ${t===k?"on":""}" data-t="${k}">${l}</button>`).join("")}</div>${body}`;
+   <div class="ptabs">${[["basics","Overview"],["rules","Question rules"],["essays","Essays"],["accounts","Accounts"],["edit","Edit file"]].map(([k,l])=>`<button class="tab ${t===k?"on":""}" data-t="${k}">${l}</button>`).join("")}</div>${body}`;
 }
 function bindProfile(){
-  document.querySelectorAll("[data-t]").forEach(b=>b.onclick=()=>{S.ptab=b.dataset.t;render();if(S.ptab==="accounts")Accounts.load()});
+  document.querySelectorAll("[data-t]").forEach(b=>b.onclick=()=>{S.ptab=b.dataset.t;render();if(S.ptab==="accounts")Accounts.load();if(S.ptab==="rules"||S.ptab==="essays")ProfileForm.load()});
   if(S.ptab==="accounts")Accounts.bind();
+  if(S.ptab==="rules"||S.ptab==="essays")ProfileForm.bind();
   const basics=$("#basicsForm");if(basics)basics.onsubmit=async e=>{e.preventDefault();const values={};
     basics.querySelectorAll("[data-basic]").forEach(input=>values[input.dataset.basic]=input.type==="checkbox"?input.checked:input.value);
     const button=basics.querySelector('button[type="submit"]'),status=$("#basicsStatus");button.disabled=true;status.textContent="Saving…";

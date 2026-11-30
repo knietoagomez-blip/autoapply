@@ -1,0 +1,24 @@
+/* R2: Question rules and Essays editors on the Profile screen. */
+.pf{display:flex;flex-direction:column;gap:16px}
+.pf-block h2,.pf-cov h2{margin:0 0 4px}
+.pf-block .s,.pf-cov .s{margin:0 0 8px}
+.pf-rows{display:flex;flex-direction:column;gap:8px;margin:8px 0}
+.pf-row{display:grid;grid-template-columns:28px minmax(0,1.2fr) minmax(0,1fr) auto;gap:8px;align-items:center}
+.pf-block[data-pf-block="never_answer"] .pf-row{grid-template-columns:28px minmax(0,1fr) auto}
+.pf-i{color:var(--muted);text-align:right;font-variant-numeric:tabular-nums}
+.pf-match{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:.92em}
+.pf-act{display:flex;gap:4px}
+.pf-essay{display:flex;flex-direction:column;gap:8px}
+.pf-essay label{display:flex;flex-direction:column;gap:4px;color:var(--muted)}
+.pf-essay textarea{resize:vertical;font:inherit}
+.pf-essay-head{display:flex;justify-content:space-between;align-items:center}
+.pf-cov{padding:14px;border:1px solid var(--line);border-radius:12px;background:var(--panel2)}
+.pf-cov h3{margin:12px 0 6px;font-size:1em}
+.pf-meter{height:8px;border-radius:999px;background:var(--line);overflow:hidden}
+.pf-meter span{display:block;height:100%;background:var(--accent);border-radius:inherit}
+.pf-miss{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:6px}
+.pf-miss li{display:flex;justify-content:space-between;align-items:center;gap:10px}
+.pf-save{padding:6px 0}
+@media (max-width:700px){.pf-row{grid-template-columns:24px minmax(0,1fr)}.pf-row .pf-answer,.pf-row .pf-act{grid-column:2}}
+@media (prefers-reduced-motion:reduce){.pf *{transition:none}}
+.pf > .btn,.pf-block > .btn{align-self:flex-start}

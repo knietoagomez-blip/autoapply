@@ -12,6 +12,8 @@ from playwright.sync_api import TimeoutError as PWTimeout
 import answers
 import dates
 import file_limits
+import filled
+import learn
 import manual_submit
 import paths
 import profile_fields
@@ -188,9 +190,169 @@ def dump_page(page, reason=""):
         print(f"  couldn't write {short_path(paths.ACTIVE.debug)}:", str(e)[:100])
 
 
+# ---------- "What I filled" (filled.py): what the app set on this application, shown at each pause ----------
+# Recorded only where a value was really set, never worked out by comparing the page: that would list what
+# the person fixed during a pause as the app's own work. Nothing from sign-in or code pages.
+
+def note(label, value, kind, source, confidence=None):
+    try:
+        filled.record(label, value, kind, source, confidence)
+    except Exception:
+        pass
+
+
+def note_rule(label, value, kind, rules, shown=None, origin=None, fallback=None):
+    """A box filled from a rule. shown = what the box ended up with: anything but the rule's own words (a
+    closest-option pick) is marked low. fallback = the other text answer_for was tried on."""
+    try:
+        m = filled.which_rule(label, rules, None, origin)
+        if m is None and fallback:
+            m = filled.which_rule(fallback, rules, None, origin)
+        ok = shown is None or filled.exact(value, shown)
+        filled.record(label, shown if shown not in (None, "") else value, kind, m.source if m else "default",
+                      None if ok else "low")
+    except Exception:
+        pass
+
+
+def plain_question(question, options=()):
+    """The question without the dropdown's own "Select One" or the radio options mixed into its text."""
+    text = " ".join(str(question).split())
+    for option in sorted((" ".join(str(o).split()) for o in options), key=len, reverse=True):
+        if option:
+            text = re.sub(r"(?<!\w)" + re.escape(option) + r"(?!\w)", " ", text)
+    text = re.sub(r"\bselect one\b|\brequired\b|\*", " ", text, flags=re.I)
+    return " ".join(text.split()) or " ".join(str(question).split())
+
+
+def save_sheet(page):
+    if JOB.get("sheet"):  # only a Workday application: generic.py also reaches pause() through fill_radios
+        try:
+            filled.save(paths.ACTIVE.dir, page.url)
+        except Exception:
+            pass
+
+
+# ---------- learn the answers picked by hand at a pause (learn.py) ----------
+# Only on the application steps (never sign-in, account or code pages), only choices (dropdowns and radios:
+# Workday fills no typed box from text_answers), and only while the page stays on the same step. Workday keeps
+# one address across steps, so learn.py's own same-page check isn't enough. Nothing is saved without a click.
+
+# Workday's own dropdowns are buttons, which learn.capture doesn't read. The question is the field's label (the
+# field's whole text includes the chosen answer). Degree and language rows are filled from the profile: left out.
+# No eval(), and no list is ever opened.
+LEARN_DROPDOWNS_JS = r"""() => {
+  const out = [], seen = {};
+  document.querySelectorAll('button[aria-haspopup="listbox"]').forEach(b => {
+    if (!b.getClientRects().length) return;
+    if (b.closest('[role=group][aria-labelledby$="-panel"], [role=group][aria-labelledby$="-section"]')) return;
+    const f = b.closest('[data-automation-id^="formField"]') || b.closest('fieldset');
+    const lab = f && f.querySelector('label, legend');
+    if (!lab) return;
+    const base = f.getAttribute('data-automation-id') || b.id;
+    seen[base] = (seen[base] || 0) + 1;
+    const label = lab.contains(b) ? lab.innerText.replace(b.innerText, ' ') : lab.innerText;
+    const value = b.innerText.trim();
+    out.push({key: 'workday:' + base + '#' + seen[base], kind: 'select', label: label.replace(/\s+/g, ' ').trim().slice(0, 300),
+              value: /^select one$/i.test(value) ? '' : value, options: [], secret: false});
+  });
+  return out;
+}"""
+# Questions whose answer belongs to one firm or one job, so a saved rule would give it everywhere. learn.py
+# already refuses previously-applied, referral, criminal, disability, salary and relatives questions.
+ONE_JOB_ONLY = re.compile(
+    r"\b(former|formerly|previous|previously|past|prior|current|currently|existing)\b.{0,40}"
+    r"\b(employee|associate|team member|intern|employed|work(ed|ing)? (for|at|with))\b|"
+    r"\b(worked|employed|interned)\b.{0,20}\b(for|at|with|by)\b|"
+    r"\b(office|location|desk|division|department|business (unit|group|line)|team|role|position|city)s?\b"
+    r".{0,40}\b(prefer|preference|interest|interested|applying)|"
+    r"\b(prefer(red|ence)?|which|what)\b.{0,40}\b(office|location|desk|division|business (unit|group|line)|role|position)s?\b",
+    re.I | re.S)
+
+
+def workday_capture(page):
+    """The choices on the page now, in learn.capture's shape. Everything that mustn't be offered keeps its
+    label (learn.py uses all labels to keep patterns narrow) and loses its value."""
+    found = learn.capture(page)
+    try:
+        drops = page.evaluate(LEARN_DROPDOWNS_JS)
+    except Exception:
+        drops = []
+    fields = list(found.get("fields") or []) + drops
+    for f in fields:
+        # a typed box, or a search box reported as a dropdown (no option list), is not a choice
+        choice = f.get("kind") == "radio" or (f.get("kind") == "select" and "options" in f)
+        label = str(f.get("label") or "")
+        if not choice or COMMUTE.search(label) or ONE_JOB_ONLY.search(label):
+            f["value"] = ""
+    return {"url": found.get("url") or page.url, "fields": fields}
+
+
+def can_learn_here(page):
+    return not page.locator(AUTH_FORM).locator("visible=true").count() and not is_code_page(page)
+
+
+def learn_before(page):
+    """What's on the page before the person touches it, or None when nothing may be learned. Never raises."""
+    try:
+        if not JOB.get("learn") or not can_learn_here(page):
+            return None
+        step = signature(page)
+        return {"step": step, "found": workday_capture(page)} if step else None
+    except Exception:
+        return None
+
+
+def learn_after(page, before):
+    """Keeps what the person picked as suggestions. Never raises for its own mistakes; a stop (BaseException:
+    SubmittedByHand, SystemExit, Ctrl-C) is not caught here or anywhere around the pause."""
+    if not before:
+        return
+    try:
+        if not can_learn_here(page) or signature(page) != before["step"]:
+            return
+        after = workday_capture(page)
+
+        def shown(f):
+            return learn.norm(learn.clean_label(f.get("label"), f.get("options"))), f.get("value")
+
+        # Workday can redraw a step with new ids: a question that already showed this answer wasn't picked now
+        had = {shown(f) for f in before["found"]["fields"] if f.get("value")}
+        for f in after["fields"]:
+            if shown(f) in had:
+                f["value"] = ""
+        learn.note_changes(paths.ACTIVE.dir, before["found"], after, page.url, profile=JOB.get("profile"))
+    except Exception:
+        pass
+
+
 def pause(page, msg):
+    before = learn_before(page)
+    save_sheet(page)
     dump_page(page, msg)
-    ask_human(msg)
+    ask_human(msg)  # nothing around this: SubmittedByHand and a stop go straight up
+    learn_after(page, before)
+
+
+def review_pause(page, msg, profile):
+    """R15: the review pause, with the fields HandsOff filled outlined when confidence_outlines is on.
+    generic.review_pause goes through generic's own pause, so only its paint and clear are used. Outlines are
+    decoration: if they fail it is a plain pause, and nothing the pause raises is caught."""
+    paint = None
+    try:
+        if filled.outline_setting(profile):
+            import generic as paint  # here: generic.py imports this file
+            paint.paint_confidence(page, filled.current())
+    except Exception:
+        pass
+    try:
+        pause(page, msg)
+    finally:
+        if paint:
+            try:
+                paint.clear_confidence(page)
+            except Exception:
+                pass
 
 
 NEXT_IDS = ("bottom-navigation-next-button", "pageFooterNextButton")
@@ -702,6 +864,7 @@ def fill_text(page, profile):
                 box.fill(str(val))
                 box.press("Tab")  # Workday saves a text box when you leave it
                 print("  filled:", name)
+                note(name, val, "text", f"profile:{key}")
         except Exception as e:
             print(f"  couldn't fill {name}:", str(e).splitlines()[0][:100])
 
@@ -939,6 +1102,8 @@ def fill_names(page, profile, tried):
             failed = box.input_value().strip() != want
             if not failed:
                 print(f"  set: {name} = {want!r}" + (f" (was {have!r})" if have else ""))
+                if want:
+                    note(name, want, "text", f"profile:{key}")
         except Exception as e:
             print(f"  couldn't set {name}:", str(e).splitlines()[0][:100])
             failed = True
@@ -1117,7 +1282,7 @@ def set_current(page, field, want):
     return "failed"
 
 
-def fix_entry(page, entry, label, dates, current, tried, problems):
+def fix_entry(page, entry, label, dates, current, tried, problems, sources=None):
     """dates: {'from': (month, year), 'to': (month, year)}. current: True/False, or None to leave the box alone."""
     def failed(what, kind):
         tried.add(("entry", label, what))
@@ -1153,6 +1318,8 @@ def fix_entry(page, entry, label, dates, current, tried, problems):
         elif result != "same":
             shown = ("ticked" if current else "unticked") if kind == "current" else result
             print(f"  fixed: {label}: {what} = {shown}")
+            note(f"{label}: {what}", shown, "checkbox" if kind == "current" else "date",
+                 (sources or {}).get(kind, "experience"))
 
 
 def match_jobs(entries, jobs):
@@ -1254,7 +1421,8 @@ def fill_work(page, entries, jobs, tried, problems):
                 dates[kind] = value
             else:
                 warn(f"{short_path(paths.ACTIVE.profile)} has no valid '{kind}' (MM/YYYY) for {label}.")
-        fix_entry(page, entry, label, dates, current, tried, problems)
+        fix_entry(page, entry, label, dates, current, tried, problems,
+                  {kind: f"experience:{found[0] + 1}" for kind in ("current", "from", "to")})
 
 
 def fill_education(page, entries, profile, tried, problems):
@@ -1289,7 +1457,8 @@ def fill_education(page, entries, profile, tried, problems):
     if profile.get("grad_year"):
         month = str(profile.get("grad_month", "")).strip().lower()
         dates["to"] = (MONTHS.index(month) + 1 if month in MONTHS else None, int(profile["grad_year"]))
-    fix_entry(page, mine[0], f"Education ({school})", dates, None, tried, problems)
+    fix_entry(page, mine[0], f"Education ({school})", dates, None, tried, problems,
+              {"from": "profile:school_start", "to": "profile:grad_year"})
 
 
 # ---------- dropdowns where the profile decides, even if autofill already chose something ----------
@@ -1324,7 +1493,7 @@ def dropdown_set(page, button, choose):
     return "failed", options, wanted
 
 
-def set_by_rule(page, button_id, label, choose, tried, problems):
+def set_by_rule(page, button_id, label, choose, tried, problems, source="profile:languages"):
     key = ("dropdown", button_id)
     if key in tried:  # looked at once on this step: leave any fix made by hand
         return
@@ -1340,6 +1509,7 @@ def set_by_rule(page, button_id, label, choose, tried, problems):
         page.keyboard.press("Escape")
     if result == "changed":
         print(f"  set: {label} = {wanted!r} (was {have!r})")
+        note(label, wanted, "select", source)
     elif result != "same":
         problems.append((f"couldn't choose {label}", is_required(button)))
         NOTES.append({"experience": f"couldn't choose {label}", "result": result, "options_seen": options[:200]})
@@ -1389,7 +1559,8 @@ def fix_degree(page, entry, want, tried, problems):
     have = button.inner_text().strip()
     if best_degree([have], want) and norm_text(have) == norm_text(want):
         return
-    set_by_rule(page, button.get_attribute("id"), "Degree", lambda opts: best_degree(opts, want), tried, problems)
+    set_by_rule(page, button.get_attribute("id"), "Degree", lambda opts: best_degree(opts, want), tried, problems,
+                source="profile:degree_full")
 
 
 NOT_A_LEVEL = re.compile(r"^\W*$|select one|not applicable|\bn/?a\b|^none\b|no (proficiency|knowledge)", re.I)
@@ -1456,6 +1627,7 @@ def add_language(page, name, tried, problems):
         NOTES.append({"experience": f"couldn't add {name}", "result": result, "options_seen": options[:300]})
         return None
     print(f"  added language: {name}")
+    note(f"Language: {name}", name, "select", "profile:languages")
     return next((p for p in page.evaluate(LANGUAGES_JS) if p["id"] == empty[0]["id"]), None)
 
 
@@ -1491,6 +1663,7 @@ def fill_languages(page, languages, tried, problems):
                 result = "failed"
             if result == "changed":
                 print(f"  ticked: I am fluent in this language ({name})")
+                note(f"{name}: I am fluent in this language", "ticked", "checkbox", "profile:languages")
             elif result == "failed":
                 problems.append((f"couldn't tick 'I am fluent' for {name}", False))
                 NOTES.append({"experience": f"fluent box {name}", "entry_markup": entry["markup"]})
@@ -1631,10 +1804,11 @@ def box_is_right(field, kind, value):
     return same_text(text_of(field).input_value(), value)
 
 
-def add_job(page, key, job):
+def add_job(page, key, job, source="experience"):
     """Fills one new work entry, then reads every box back. Returns [(box name, required)] that didn't stick."""
     panel = entry_panel(page, key)
     boxes = job_boxes(job)
+    typed = []  # (box name, kind, value) of the boxes found and written
     for name, aids, label, kind, value in boxes:
         if kind != "check" and not value:
             continue
@@ -1648,10 +1822,30 @@ def add_job(page, key, job):
                 set_date(page, field, *value)
             else:
                 put_text(field, value)
+            typed.append((name, kind, value))
         except Exception as e:
             print(f"   {name}:", str(e).splitlines()[0][:100])
     page.wait_for_timeout(1000)
-    return unstuck(panel, boxes)
+    bad = unstuck(panel, boxes)
+    note_job(f"{job['title']} ({job.get('company', '')})", typed, {n for n, _ in bad}, source)
+    return bad
+
+
+def note_job(label, typed, bad, source):
+    """The boxes of a new work entry that hold what was written (not the ones the person then has to fix)."""
+    try:
+        for name, kind, value in typed:
+            if name in bad or (kind == "check" and not value):
+                continue
+            if kind == "check":
+                note(f"{label}: {name}", "ticked", "checkbox", source)
+            elif kind == "date":
+                if value:
+                    note(f"{label}: {name}", f"{value[0]:02d}/{value[1]}" if value[0] else str(value[1]), "date", source)
+            else:
+                note(f"{label}: {name}", value, "textarea" if name == "Role Description" else "text", source)
+    except Exception:
+        pass
 
 
 def unstuck(panel, boxes):
@@ -1707,7 +1901,7 @@ def add_missing_jobs(page, jobs, tried):
             cannot_fill(page, f"couldn't add the work entry {label}", False)
             break
         print(f"  adding work entry: {label}")
-        bad = add_job(page, entry["key"], job)
+        bad = add_job(page, entry["key"], job, f"experience:{jobs.index(job) + 1}")
         if any(required for _, required in bad):
             NOTES.append({"experience": f"adding {label}", "boxes": bad, "entry_markup": entry_panel(page, entry["key"]).evaluate("e => e.outerHTML.slice(0, 8000)")})
             pause(page, f"New work entry {label}: couldn't fill " + ", ".join(n for n, r in bad if r)
@@ -1793,6 +1987,9 @@ def best_school(options, school):
     return ours[0] if len(ours) == 1 else None
 
 
+PROFILE_KEYS = {"School or University": "school", "Field of Study": "major", "GPA": "gpa"}
+
+
 def fill_education_boxes(page, entry, profile, tried, problems):
     """School (if empty), Field of Study and GPA (when the box exists and is empty)."""
     if not entry["panel"]:
@@ -1834,6 +2031,8 @@ def fill_education_boxes(page, entry, profile, tried, problems):
                     failed(name, field, seen)
                     continue
                 print(f"  picked: {name} = {picked}")
+                note(f"{label}: {name}", picked, "select", f"profile:{PROFILE_KEYS[name]}",
+                     "low" if norm_text(picked) != norm_text(value) else None)
                 if norm_text(picked) != norm_text(value):
                     unsure(f"{label}: {name} set to {picked!r} (profile says {str(value)!r}). Check it's right.")
             else:
@@ -1844,6 +2043,7 @@ def fill_education_boxes(page, entry, profile, tried, problems):
                 page.wait_for_timeout(300)
                 if same_text(text_of(field).input_value(), value):
                     print(f"  filled: {name} = {value}")
+                    note(f"{label}: {name}", value, "text", f"profile:{PROFILE_KEYS[name]}")
                 else:
                     failed(name, field)
         except Exception as e:
@@ -2059,7 +2259,9 @@ def fill_dropdowns(page, rules, skip=None, relocate="Yes"):
             b.click()
             opts, k = wait_for_option(page, b, ans)
             if k is not None:
+                picked = opts[k][1]
                 opts[k][0].click(timeout=3000)
+                note_rule(plain_question(question), ans, "select", rules, shown=picked, fallback=question)
                 continue
         except Exception:
             page.keyboard.press("Escape")
@@ -2080,13 +2282,16 @@ def fill_commute_dropdown(page, button, question, relocate):
             page.keyboard.press("Escape")
     if result in ("changed", "same"):
         print(f"  picked: {wanted} ({name})")
+        if result == "changed":
+            note(plain_question(question), wanted, "select", "fallback:commute")
         return
     NOTES.append({"commute_question": name, "job_location": JOB["location"], "options_seen": options[:20]})
     cannot_fill(page, f"Answer the commute question {name!r} (job location: {JOB['location'] or 'unknown'!r})",
                 is_required(button))
 
 
-def fill_radios(page, rules, relocate="Yes"):
+def fill_radios(page, rules, relocate="Yes", record=False):
+    """record: list what gets ticked in "What I filled". Off for generic.py, which keeps its own list."""
     for g in page.evaluate(RADIO_JS):
         if JOB["location"] is not None and COMMUTE.search(g["q"]):
             kind, choose = commute_answer(g["q"], relocate)
@@ -2094,8 +2299,8 @@ def fill_radios(page, rules, relocate="Yes"):
             if wanted is None:
                 cannot_fill(page, f"Answer the commute question {' '.join(g['q'].split())[:90]!r} "
                                   f"(job location: {JOB['location'] or 'unknown'!r})", g.get("required", True))
-            else:
-                check_radio(page, g["ids"][g["labels"].index(wanted)], wanted)
+            elif check_radio(page, g["ids"][g["labels"].index(wanted)], wanted) and record:
+                note(plain_question(g["q"], g["labels"]), wanted.strip(), "radio", "fallback:commute")
             continue
         if isinstance(rules, answers.ProfileFirst):
             asked = g["q"]  # without a legend this text includes the option labels: take them out
@@ -2105,19 +2310,22 @@ def fill_radios(page, rules, relocate="Yes"):
                 answers.hold(asked)
                 continue
         ans = answer_for(g["q"], rules)
+        vague = " ".join([g["ids"][0] if g["ids"] else ""] + g["labels"])
         if not ans:
             # vague question ("Please check one of the boxes below"): read the field's id and the options instead
-            ans = answer_for(" ".join([g["ids"][0] if g["ids"] else ""] + g["labels"]), rules)
+            ans = answer_for(vague, rules)
         if not ans:
             continue
         k = best_option(g["labels"], ans)
         if k is None:
             cannot_fill(page, f"Choose the answer for {g['q'].strip()!r}. Expected {ans!r}", g.get("required", True))
             continue
-        check_radio(page, g["ids"][k], g["labels"][k])
+        if check_radio(page, g["ids"][k], g["labels"][k]) and record:
+            note_rule(plain_question(g["q"], g["labels"]), ans, "radio", rules, shown=g["labels"][k].strip(), fallback=vague)
 
 
 def check_radio(page, rid, label):
+    """True once the radio is really ticked."""
     el = page.locator(f'[id="{rid}"]')
     for how in ("check", "label", "js"):
         try:
@@ -2129,10 +2337,11 @@ def check_radio(page, rid, label):
                 el.evaluate("e => { e.checked = true; e.click(); e.dispatchEvent(new Event('change', {bubbles: true})); }")
             if el.is_checked():
                 print("  picked:", label.strip()[:60])
-                return
+                return True
         except Exception:
             pass
     unsure(f"couldn't tick {label.strip()[:60]!r}")
+    return False
 
 
 # ---------- prompt boxes ("How Did You Hear About Us?": a search box with a list icon) ----------
@@ -2192,7 +2401,7 @@ def pick_prompt(page, g, ans):
             if best_option(chosen, ans) is not None:
                 print(f"  picked: {clicked[:60]} ({name})")
                 box.press("Escape", timeout=2000)
-                return
+                return True
     except Exception as e:
         seen.append("error: " + str(e).splitlines()[0][:200])
         chosen = []
@@ -2361,7 +2570,7 @@ def pick_source(page, g, prefs):
                 if norm_text(path[-1]) in map(norm_text, chosen):
                     print(f"  picked: {' > '.join(path)} ({name})")
                     box.press("Escape", timeout=2000)
-                    return
+                    return True
                 break  # something else got selected: don't click anything more
             if result == "nothing":  # something's off: don't click around, it could select two things
                 levels.append({"path": list(path), "problem": "click didn't register after 2 tries"})
@@ -2382,6 +2591,19 @@ def pick_source(page, g, prefs):
         cannot_fill(page, f"Choose the answer for {name!r}", g.get("required", True))
 
 
+def note_prompt(page, g, ans, rules, by_list):
+    try:
+        got = chosen_in(page, g)
+        if not got:
+            return
+        if by_list:
+            note(plain_question(g["q"]), got[0], "select", "profile:how_did_you_hear")
+        else:
+            note_rule(plain_question(g["q"]), ans, "select", rules, shown=got[0], fallback=g["q"])
+    except Exception:
+        pass
+
+
 def fill_prompts(page, rules, tried, sources=None):
     """Fills only EMPTY prompt boxes whose question matches a rule. Each is tried once per step."""
     for _ in range(10):
@@ -2399,7 +2621,8 @@ def fill_prompts(page, rules, tried, sources=None):
             return
         tried.add((todo[0]["n"], todo[0]["q"]))
         g, ans, picker = todo
-        picker(page, g, ans)
+        if picker(page, g, ans) is True:
+            note_prompt(page, g, ans, rules, picker is pick_source)
 
 
 # the words that belong to this upload box: its own section, never one that holds other questions too
@@ -2438,6 +2661,7 @@ def upload_resume(page, resume, profile=None):
         resume = picked or resume
     print(f"  uploading resume: {Path(resume).name}")
     inp.first.set_input_files(resume)
+    note("Resume", Path(resume).name, "file", "upload:resume")
     page.wait_for_timeout(5000)  # Workday parses the resume
 
 
@@ -2474,6 +2698,7 @@ def fill_guarded_text(page, profile, rules):
             box = page.locator(f'[data-aa-typed="{found["n"]}"]')
             box.fill(str(rule["answer"]), timeout=3000)
             box.press("Tab")
+            note_rule(question, str(rule["answer"]), "text", typed, origin="text_answers")
         except Exception:
             answers.hold(question)
 
@@ -2517,6 +2742,7 @@ def fill_extra_text(page, profile, tried):
             box.fill(value, timeout=3000)
             box.press("Tab", timeout=3000)  # Workday saves a text box when you leave it
             print("  filled:", key)
+            note(plain_question(found["q"]) or key, value, "text", f"profile:{key}")
         except Exception as e:
             print(f"  couldn't fill {key}:", str(e).splitlines()[0][:100])
 
@@ -2578,6 +2804,8 @@ def fill_date_questions(page, profile, tried):
             page.wait_for_timeout(500)
             if all(box_shows(loc.first, text) for loc, text in parts):
                 print("  filled date:", question[:80])
+                note(plain_question(question), "/".join(text for _, text in parts), "date",
+                     "date:graduation" if dates.GRAD_Q.search(question) else "date:available_from")
             else:
                 unsure(f"couldn't set this date: {question[:80]!r}")
         except Exception as e:
@@ -2586,13 +2814,17 @@ def fill_date_questions(page, profile, tried):
 
 
 def fill_page(page, profile, rules, tried):
+    try:
+        filled.begin_pass(profile)
+    except Exception:
+        pass
     upload_resume(page, profile["resume_path"], profile)
     fill_names(page, profile, tried)
     fill_text(page, profile)
     fill_experience(page, profile, tried)
     fill_date_questions(page, profile, tried)
     fill_dropdowns(page, rules, tried, profile.get("relocate", ""))
-    fill_radios(page, rules, profile.get("relocate", ""))
+    fill_radios(page, rules, profile.get("relocate", ""), record=True)
     fill_prompts(page, rules, tried, profile.get("how_did_you_hear"))
     fill_guarded_text(page, profile, rules)
     fill_extra_text(page, profile, tried)
@@ -2602,6 +2834,8 @@ def fill_page(page, profile, rules, tried):
         for cb in page.locator(A("agreementCheckbox")).all():
             if cb.is_visible() and not cb.is_checked():
                 cb.check(force=True)
+                note("Terms checkbox", "checked", "checkbox", "profile:accept_terms")
+    save_sheet(page)
 
 
 ERROR_TEXT = re.compile(r"^\s*errors? found\b", re.I)
@@ -2660,14 +2894,21 @@ def apply_workday(page, url, profile, auto_submit=False):
     RUN.clear()
     answers.reset()
     home = f"{profile.get('city', '')}, {profile.get('state', '')}"
-    JOB.update(location="", home_near=place_kind(home) == "near")
+    JOB.update(location="", home_near=place_kind(home) == "near", sheet=True, profile=profile)
+    try:
+        filled.start(url)  # forget the last job's list, on screen too
+        filled.save(paths.ACTIVE.dir)
+    except Exception:
+        pass
     try:
         return run_steps(page, url, profile, auto_submit)
     except Exception as e:
         dump_page(page, f"error: {e}")
         raise
     finally:
+        save_sheet(page)  # the end of the job, however it ended
         JOB["location"] = None  # other sites use these helpers too
+        JOB.update(sheet=False, learn=False, profile=None)
 
 
 def run_steps(page, url, profile, auto_submit):
@@ -2687,6 +2928,7 @@ def application_steps(page, url, profile, auto_submit):
     rules = profile_fields.add_rules(rules_for(profile), profile)
     start_application(page, url)
     authenticate(page, profile, tenant_of(url), url)
+    JOB["learn"] = bool(JOB.get("sheet"))  # signed in: from here on, hand-picked answers may be suggested
     tried, stalled_clicks = set(), 0
     for _ in range(15):
         page.wait_for_timeout(2000)
@@ -2703,8 +2945,8 @@ def application_steps(page, url, profile, auto_submit):
         if is_submit(page, nxt):
             if not auto_submit:
                 check_review(page, profile)
-                pause(page, "Review page. Check everything, then click Submit in the browser yourself."
-                      + review_summary())
+                review_pause(page, "Review page. Check everything, then click Submit in the browser yourself."
+                             + review_summary(), profile)
                 return "submitted?" if not find_next(page) else "reviewed"
             press_loc(nxt)
             page.wait_for_timeout(5000)

@@ -280,7 +280,10 @@ class Files(unittest.TestCase):
 class Safety(unittest.TestCase):
     def test_nothing_imports_this_module_and_it_cannot_write_data(self):
         for f in REPO.glob("*.py"):
-            if f.name in ("verify_programs.py", "test_verify_programs.py"):
+            # scholarship_discovery.py borrows the polite fetcher only; test_scholarship_discovery.py checks
+            # that nothing in the apply pipeline can reach it
+            if f.name in ("verify_programs.py", "test_verify_programs.py", "scholarship_discovery.py",
+                          "test_scholarship_discovery.py"):
                 continue
             tree = ast.parse(f.read_text(encoding="utf-8"))
             names = {a.name for n in ast.walk(tree) if isinstance(n, ast.Import) for a in n.names}

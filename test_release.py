@@ -742,6 +742,21 @@ class LauncherSteps(BootstrapBase):
         _, _, out = self.launch_ok()
         self.check_ok(self.runs(out)[0], v2, {"download": "done", "packages": "skip", "browser": "skip"})
 
+    def test_r18_updated_line_only_after_a_real_install(self):
+        v1 = self.publish(make_zip(build=1))
+        _, _, out = self.launch_ok()
+        first = protocol(out)
+        self.assertEqual(first[-2][0], "updated")
+        self.assertEqual(first[-2][-1], v1[:12])
+        self.assertEqual(first[-1], ("ready", v1[:12]))
+        v2 = self.publish(make_zip(build=2))
+        _, _, out = self.launch_ok()
+        again = protocol(out)
+        self.assertEqual(again[-2], ("updated", v1[:12], v2[:12]))
+        self.assertEqual(again[-1], ("ready", v2[:12]))
+        _, _, out = self.launch_ok()  # cached
+        self.assertNotIn("updated", [i[0] for i in protocol(out)])
+
     def test_bundled_install_counts_as_download(self):
         self.publish(make_zip(build=1), sig="bad")
         _, _, out = self.launch_ok()

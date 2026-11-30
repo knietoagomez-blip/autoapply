@@ -1,11 +1,14 @@
 #!/usr/bin/env python3
 """Create the curated runtime source archive from one committed revision."""
+import json
 import sys
 import subprocess
 import zipfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT))
+import release_notes  # noqa: E402
 EXTRA = {
     "requirements.txt", "profile.example.yaml", "firms.yaml", "firms.watchlist.yaml",
     "firm_domains.yaml", "ATS_MAP.md",
@@ -33,6 +36,9 @@ def main():
     with zipfile.ZipFile(output, "w", compression=zipfile.ZIP_DEFLATED, compresslevel=6) as archive:
         for name in selected:
             archive.write(ROOT / name, f"handsoff/{name}")
+        # R18: inside the signed zip, so the SHA-256 and signature cover it
+        archive.writestr(f"handsoff/{release_notes.FILE}",
+                         json.dumps(release_notes.from_git(ROOT), indent=1) + "\n")
     print(f"Packaged {len(selected)} app files into {output}")
 
 

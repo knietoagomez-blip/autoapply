@@ -61,6 +61,7 @@ say() { printf '%s %s\n' "$(date '+%Y-%m-%d %H:%M:%S')" "$*"; }
 # R4: machine lines for the launcher window (no timestamp, so the app can match ^@@):
 #   @@step <id> <state> [eta]   id: download python packages browser start
 #                               state: start | done | skip | fail | 0..100
+#   @@updated <old12> <new12>   a new version was installed (just before @@ready)
 #   @@ready <version12>         web.py answered       @@failed <reason>   the person must see it
 step() { printf '@@step %s\n' "$*"; }
 all_steps() { local id; for id in download python packages browser start; do step "$id" "$1"; done; }
@@ -156,6 +157,7 @@ rm -rf "$TMP"
 mkdir -p "$TMP"
 CUR="$(read_sha current)"; installed "$CUR" || CUR=""
 PREV="$(read_sha previous)"; installed "$PREV" || PREV=""
+ORIG_CUR="$CUR"
 SKIP="$(read_sha skip-version)"
 # R13: the person chose "Start the current version now, update next time". Lasts one launch.
 DEFER="$(read_sha defer-update)"
@@ -489,6 +491,9 @@ prune_browsers || true
 rm -rf "$TMP"
 TMP=""
 write_status "$RUNNING"  # ready means the version and env cleanup is finished
+if [[ -n "$DOWNLOADED" && "$RUNNING" != "$ORIG_CUR" ]]; then
+  printf '@@updated %s %s\n' "${ORIG_CUR:0:12}" "${RUNNING:0:12}"
+fi
 printf '@@ready %s\n' "${RUNNING:0:12}"
 
 "$OPEN" "$BASE/" || true

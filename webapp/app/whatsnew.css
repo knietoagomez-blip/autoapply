@@ -1,0 +1,7 @@
+.whatsnew{padding:16px;display:grid;gap:10px}
+.wn-head{display:flex;align-items:flex-start;justify-content:space-between;gap:12px}
+.wn-dismiss{border:0;background:transparent;color:var(--muted);font:inherit;font-size:12px;cursor:pointer;padding:4px}
+.wn-dismiss:hover{color:var(--ink);text-decoration:underline}
+.wn-dismiss:focus-visible{outline:2px solid var(--accent);outline-offset:3px;border-radius:4px}
+.wn-list{margin:0;padding-left:18px;display:grid;gap:4px;font-size:13px;color:var(--ink)}
+.wn-more{margin:0}

@@ -92,7 +92,7 @@ FORBIDDEN = [
     *PLANTED.values(), ANSWER, ESSAY, ESSAY[:60], JOB_COMPANY, *SECRETS.values(), *SHARED.values(),
     "Quillfeather", "Zelda", "Marisol", "Wisteria", "Quillville", "Fenwick", "Zymurgy", "Gryphon", "Plumbob",
     "5550142", "555.0142", "555-0142", "08854", "3.847", "zelda-quillfeather", "zelda.q", "hunter2",
-    "fenwickmail", "gmx.example", "abcdefghijklmnop", "123-45-6789", "7q",
+    "fenwickmail", "gmx.example", "abcdefghijklmnop", "123-45-6789", "-7q",  # "-": a random temp folder name (tmpab7q...) in about.json is not a leak
 ]
 FORBIDDEN_FILES = ("secrets.env", "accounts.json", "profile.yaml", "tracker.csv", "status_history.json",
                    "learn_pending.json", "resume.pdf", "transcript.pdf")

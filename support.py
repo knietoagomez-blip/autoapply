@@ -341,6 +341,9 @@ def personal_values(web, name):
         raw = {}
     extra += [(k, v) for k, v in os.environ.items()
               if re.search(r"(?i)KEY|TOKEN|SECRET|PASSWORD|PASSWD", k) and len(v) >= 8]
+    if folder != web.DATA_ROOT:  # R12: passwords moved to the keychain are redacted too
+        import secret_store
+        extra += list(secret_store.values(name).items())
     out = collect_values(profile if isinstance(profile, dict) else {}, _secrets_files(web, name), extra)
     seen = set(out)
     return out + [v for v in collect_values(raw if isinstance(raw, dict) else {}) if v not in seen]

@@ -396,3 +396,6 @@ Settings > Disk use shows how much space HandsOff uses: your data folder and, in
 
 ## What's new card (R18)
 After HandsOff updates, the Overview shows "What's new since you last opened HandsOff": up to 10 titles of the changes merged since the version this browser last saw, and "and N more" when there are more. Click Dismiss to hide it. The first time you open HandsOff nothing is shown. The list holds titles only, no descriptions or names. Which version you last saw is kept in this browser.
+
+## Passwords in the keychain (R12)
+On a Mac, the Gmail app password, Workday password and iCIMS passwords (shared and per company) you save in HandsOff go into the macOS keychain instead of `profiles/NAME/secrets.env`. If a profile still has them in plain text, Settings > Passwords lists which ones (never the values) and "Move my passwords to the keychain" moves them: each is copied, read back, and only then removed from the file. The Doctor screen warns while any are left in the file. Without a keychain (some Linux setups) nothing changes: passwords stay in secrets.env. Shared keys (APIFY_TOKEN, FIRECRAWL_API_KEY) always stay in the root secrets.env. The keychain doesn't move with your files to a new Mac; set the passwords again there.

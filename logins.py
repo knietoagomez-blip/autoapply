@@ -61,8 +61,17 @@ def override_key(company):
     return "ICIMS_PASSWORD__" + re.sub(r"[^A-Z0-9]+", "_", company.upper()).strip("_")
 
 
+def _person(path):
+    """The profile name of profiles/<name>/secrets.env (R12 keychain account), else None."""
+    p = Path(path)
+    return p.parent.name if p.parent.parent.name == "profiles" else None
+
+
 def override_set(path, company):
     key = override_key(company)
+    import secret_store
+    if key in secret_store.names(_person(path)):  # R12
+        return True
     try:
         return any(line.partition("=")[0].strip() == key and line.partition("=")[2].strip()
                    for line in Path(path).read_text(encoding="utf-8").splitlines())
@@ -76,6 +85,14 @@ def save_override(path, company, value):
     if "\n" in value or "\r" in value:
         raise ValueError("Enter one line of text.")
     path = Path(path)
+    import secret_store
+    person = _person(path)
+    if person and secret_store.available():  # R12: keychain when there is one; the plain line goes
+        if not value:
+            secret_store.delete(person, key)
+        if not value or secret_store.set(person, key, value):
+            secret_store.drop_lines(path, [key])
+            return
     lines = path.read_text(encoding="utf-8").splitlines() if path.exists() else []
     lines = [line for line in lines if line.partition("=")[0].strip() != key]
     if value:

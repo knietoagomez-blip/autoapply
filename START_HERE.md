@@ -408,3 +408,6 @@ On Applications, next to the Apply buttons, HandsOff may say "3 fields the next 
 
 ## Firms (R21)
 The Firms screen lists every firm in your tracker and Programs. Pick one to see its jobs and their status, its programs, and your own notes: contacts (name, role, how you met), interview dates and free notes. Notes are saved in `profiles/NAME/firm_notes.json` on this computer only. They are never in a problem report, and you can save them while a run is going.
+
+## Calendar (R22)
+The Calendar screen shows a month of dates in one place: closing dates of jobs you haven't sent yet, Programs deadlines, and the interview dates you saved on the Firms screen. Use the arrow buttons or PageUp / PageDown to change the month, and Today to come back. Export .ics downloads the same dates for Apple Calendar, Google Calendar or Outlook; importing it again updates the events instead of adding copies.

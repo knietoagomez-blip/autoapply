@@ -60,6 +60,8 @@ ROUTES = {  # (method, path) -> "module.function"
     ("GET", "/api/profile-gaps"): "profile_gaps.handle_get",  # R8
     ("GET", "/api/firms"): "firm_notes.handle_list",  # R21
     ("POST", "/api/firms/annotate"): "firm_notes.handle_annotate",  # R21
+    ("GET", "/api/calendar"): "calendar_feed.handle_get",  # R22
+    ("GET", "/api/calendar.ics"): "calendar_feed.handle_ics",  # R22
 }
 
 

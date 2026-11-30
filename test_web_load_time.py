@@ -88,7 +88,7 @@ class LoadTimeTests(ThemeBase):
 
         # Readiness includes data and rendered navigation; verify its click and filter handlers work.
         page.locator('#nav [data-s="apps"]').click()
-        page.locator("#view .flogo img").wait_for()
+        page.locator("#view .flogo img").first.wait_for()
         self.assertIn("Example Firm", logo_requests)
         page.locator("#q").fill("Load499")
         page.locator('#view tbody tr').wait_for()

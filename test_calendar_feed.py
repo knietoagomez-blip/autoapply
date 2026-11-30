@@ -3,10 +3,12 @@ follows RFC 5545 (CRLF, folding at 75 octets, escaping, all-day dates, stable UI
 import re
 import unittest
 from datetime import datetime, timezone
+from pathlib import Path
 from unittest import mock
 
 import calendar_feed as cf
 import firm_notes
+import programs
 from test_approval import Base, row
 
 
@@ -71,9 +73,9 @@ class EventTests(Base):
                  {"organization": "Done Bank", "name": "Fellowship", "kind": "program", "deadline": "2027-01-11",
                   "my_status": "submitted", "url": ""},
                  {"organization": "Rolling Bank", "name": "Week", "kind": "program", "deadline": "rolling", "my_status": ""}]
-        p = mock.patch.object(firm_notes, "_programs", lambda web, name: progs)
-        p.start()
-        self.addCleanup(p.stop)
+        self.program_patch = mock.patch.object(firm_notes, "_programs", lambda web, name: progs)
+        self.program_patch.start()
+        self.addCleanup(self.program_patch.stop)
 
     def test_three_sources_sorted_and_stable(self):
         status, out = self.w.call("/api/calendar")
@@ -84,6 +86,16 @@ class EventTests(Base):
         again = self.w.call("/api/calendar")[1]
         self.assertEqual([e["uid"] for e in again["events"]], [e["uid"] for e in out["events"]])
         self.assertEqual(len({e["uid"] for e in out["events"]}), 3)
+
+    def test_program_events_read_the_real_programs_database(self):
+        self.program_patch.stop()
+        fixture = Path(__file__).parent / "tests/fixtures/programs/sample_programs.csv"
+        programs.import_file(programs.db_path(self.b.root), "tester", "program", fixture)
+        status, out = self.w.call("/api/calendar")
+        self.assertEqual(status, 200, out)
+        item = next(e for e in out["events"] if e["kind"] == "deadline" and e["title"].endswith("Example Fellowship A"))
+        self.assertEqual(item["date"], "2027-01-15")
+        self.assertEqual(item["firm"], "Example Org A")
 
     def test_ics_route_needs_the_token(self):
         import urllib.error

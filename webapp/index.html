@@ -60,6 +60,7 @@ const HO = {
 <script src="/app/queue.js"></script>
 <script src="/app/disk.js"></script>
 <script src="/app/whatsnew.js"></script>
+<script src="/app/secrets-move.js"></script>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Newsreader:opsz,wght@6..72,400;6..72,500&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@300;400;500&display=swap">
 <style>
 /* HandsOff wordmark: Montserrat ExtraBold, bundled in webapp/fonts so it works offline (SIL OFL, see OFL.txt). */
@@ -406,6 +407,7 @@ dialog.note::backdrop{-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px
 <link rel="stylesheet" href="/app/queue.css">
 <link rel="stylesheet" href="/app/disk.css">
 <link rel="stylesheet" href="/app/whatsnew.css">
+<link rel="stylesheet" href="/app/secrets-move.css">
 </head>
 <body>
 <div class="shell">
@@ -972,9 +974,9 @@ function vProfile(){
      <div class="panel"><h2>Files</h2><div class="kv">${[["Resume","resume_path"],["Transcript","transcript_path"],["Cover letter","cover_letter_path"]].map(([l,k])=>`<span>${l}</span><span>${F[k].name?`${esc(F[k].name)} ${F[k].exists?pill("submitted").replace("Submitted","found"):'<span class="pill p-error">not found</span>'}`:'<span class="s">not set</span>'}</span>`).join("")}</div>
       <p class="s" style="margin-top:12px">Choose PDFs here. They stay in this profile on this Mac (up to 20 MB each).</p>
       <div class="row" style="margin-top:10px;gap:10px">${[["resume","Resume"],["transcript","Transcript"],["cover_letter","Cover letter"]].map(([k,l])=>`<label class="btn small">Add ${l}<input type="file" accept="application/pdf,.pdf" data-upload="${k}" hidden></label>`).join("")}</div><p class="s" id="uploadStatus" aria-live="polite"></p>
-      <h2 style="margin-top:22px">Passwords and keys</h2><p class="s">Only whether each is set. Values stay in secrets.env and never reach this page.</p>
+      <h2 style="margin-top:22px">Passwords and keys</h2><p class="s">Only whether each is set. Passwords go in the keychain when this computer has one, else in secrets.env. Values never reach this page.</p>
       <div class="row" style="margin-top:10px;gap:6px">${sec.map(([k,v])=>`<span class="pill ${v?"p-submitted":"p-skipped"}">${k} ${v?"set":"not set"}</span><button class="btn small" data-secret="${esc(k)}">${v?"Change":"Set"}</button>`).join("")}</div>
-      <p class="s" style="margin-top:10px">APIFY_TOKEN is needed to search jobs. Workday and iCIMS passwords are used for accounts HandsOff creates. Values are stored in a private file on this Mac.</p></div></div>`;
+      <p class="s" style="margin-top:10px">APIFY_TOKEN is needed to search jobs. Workday and iCIMS passwords are used for accounts HandsOff creates. Values stay on this Mac.</p></div></div>`;
   } else if(t==="rules"){
     const T=S.test;
     body=`<div class="grid2" style="grid-template-columns:minmax(0,1.6fr) minmax(280px,1fr)">
@@ -1045,7 +1047,7 @@ function vHelp(){
    ${card("Needs you","Where Terminal would say “press Enter” (CAPTCHA, email code, review page, empty required fields), this page shows a card. Do the step in Chrome, then press its button.")}
    ${card("Never submits","Every run stops on the review page. You click Submit in Chrome yourself, then set the job to Submitted with its ⋯ menu.")}
    ${card("One run per person","Each person has their own Chrome profile, so one run at a time each. Switch people at the bottom of the sidebar. Two people can run side by side.")}
-   ${card("Stays on this computer","The server only answers this computer. Passwords stay in secrets.env and are never sent to the page.")}
+   ${card("Stays on this computer","The server only answers this computer. Passwords stay in the keychain or secrets.env and are never sent to the page.")}
   </div>
   <div class="panel"><h3>Start it</h3><p class="sub">In Terminal: <span class="kbd">cd ~/Desktop/autoapply && source venv/bin/activate && python web.py</span>. Keep that window open while you use the app.</p></div>${HO.fill("help")}`;
 }

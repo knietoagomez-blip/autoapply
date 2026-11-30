@@ -60,7 +60,8 @@ def _password_for(company):
                 return value.strip().strip("'\"")
     except FileNotFoundError:
         pass
-    return os.environ.get("ICIMS_PASSWORD", "")
+    # R12: a per-company secret moved to the keychain reaches us as an env var (paths.load_secrets)
+    return os.environ.get(key) or os.environ.get("ICIMS_PASSWORD", "")
 
 
 def _fill(page, email, password, profile):

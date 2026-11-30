@@ -24,6 +24,7 @@ PROFILES = DATA_ROOT / "profiles"
 # Keys that belong to one person. Never borrowed from the shared root secrets.env
 # or the shell when a profile is active, so one person's logins can't leak into another's run.
 PERSONAL_KEYS = ("EMAIL_APP_PASSWORD", "EMAIL_ADDRESS", "EMAIL_IMAP_HOST", "WORKDAY_PASSWORD", "ICIMS_PASSWORD")
+# R12: these (plus per-company ICIMS_PASSWORD__<CO> overrides) may live in the keychain (secret_store.py).
 
 
 def shared_firms(root=None, data_root=None):
@@ -130,10 +131,14 @@ class Person:
         if self.name is None:
             load_secrets(DATA_ROOT / "secrets.env")
             return
-        load_secrets(DATA_ROOT / "secrets.env", skip=PERSONAL_KEYS)  # shared keys only (Apify, Firecrawl)
-        for k in PERSONAL_KEYS:
+        import secret_store
+        # shared keys only (Apify, Firecrawl): the shared file wins for those, as before
+        load_secrets(DATA_ROOT / "secrets.env", skip=secret_store.is_personal)
+        for k in [k for k in os.environ if secret_store.is_personal(k)]:
             os.environ.pop(k, None)
         load_secrets(self.secrets)
+        for k, v in secret_store.values(self.name).items():  # R12: for personal keys the keychain wins
+            os.environ[k] = v
 
     def label(self):
         return self.name or "(root folder)"

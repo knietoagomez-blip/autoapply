@@ -47,6 +47,8 @@ ROUTES = {  # (method, path) -> "module.function"
     ("GET", "/api/queue"): "queue_view.handle_get",  # R20
     ("GET", "/api/disk"): "disk.handle_get",  # R13
     ("GET", "/api/whatsnew"): "release_notes.handle_get",  # R18
+    ("GET", "/api/secrets/move"): "secret_store.handle_get",  # R12
+    ("POST", "/api/secrets/move"): "secret_store.handle_post",  # R12
 }
 
 

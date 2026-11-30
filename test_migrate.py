@@ -1,7 +1,9 @@
 """Task 1: migration copies old HandsOff profiles without changing their source."""
 import ast
+import csv
 import os
 import shutil
+import sqlite3
 import tempfile
 import unittest
 from pathlib import Path
@@ -9,6 +11,7 @@ from unittest import mock
 
 import migrate
 import programs
+import scholarships
 import webext
 from playwright.sync_api import sync_playwright
 
@@ -82,6 +85,7 @@ class MigrationTests(unittest.TestCase):
         imported.update(node.module.split(".")[0] for node in ast.walk(tree)
                         if isinstance(node, ast.ImportFrom) and node.module)
         self.assertNotIn("programs", imported)
+        self.assertNotIn("scholarships", imported)
 
     def test_get_is_release_only_and_lists_profile_metadata_without_values(self):
         plant_person(self.source)
@@ -198,6 +202,168 @@ class MigrationTests(unittest.TestCase):
         item = migrate._find_people(self.source.resolve(), self.web)[0]
         self.assertTrue(item["copied"])
         self.assertTrue(item["newer"])
+
+
+def import_scholarships(db, profile, *names_and_years):
+    """Made-up rows: ("A", 2027) is Example Scholarship A for 2027."""
+    with tempfile.TemporaryDirectory() as tmp:
+        path = Path(tmp) / "s.csv"
+        with open(path, "w", newline="", encoding="utf-8") as fh:
+            w = csv.DictWriter(fh, fieldnames=scholarships.COLUMNS, restval="")
+            w.writeheader()
+            for n, year in names_and_years:
+                w.writerow({"organization": f"Example Org {n}", "name": f"Example Scholarship {n}", "cycle_year": year,
+                            "url": f"https://example.com/s/{n.lower()}", "award_type": "cash",
+                            "deadline": f"{year}-02-01", "status": "open", "priority": "monitor"})
+        return scholarships.import_file(db, profile, path)
+
+
+def table_names(db):
+    con = sqlite3.connect(db)
+    try:
+        return {r[0] for r in con.execute("SELECT name FROM sqlite_master WHERE type='table'")} - {"sqlite_sequence"}
+    finally:
+        con.close()
+
+
+FIXTURE = Path(__file__).parent / "tests/fixtures/programs/sample_programs.csv"
+
+
+class ScholarshipMigrationTests(unittest.TestCase):
+    setUp = MigrationTests.setUp
+    post = MigrationTests.post
+
+    def prepare(self):
+        plant_person(self.source)
+        self.src_db = scholarships.db_path(self.source)
+        self.db = scholarships.db_path(self.web.DATA_ROOT)
+
+    def run_post(self, **kw):
+        with mock.patch.object(migrate, "_old_app_running", return_value=False):
+            return self.post(**kw)
+
+    def assert_nothing_copied(self, name="ann"):
+        self.assertFalse((self.web.DATA_ROOT / "profiles" / name).exists())
+        self.assertEqual(list((self.web.DATA_ROOT / "profiles").glob(".migrate-*")), [])
+        self.assertFalse((self.web.DATA_ROOT / migrate.STATE_FILE).exists())
+
+    def test_schema_matches_the_feature(self):
+        def shape(con):
+            out = {}
+            for t in ("scholarships", "scholarship_cycles"):
+                unique = [tuple(c[2] for c in con.execute(f"PRAGMA index_info({i[1]})"))
+                          for i in con.execute(f"PRAGMA index_list({t})").fetchall() if i[2]]
+                out[t] = ([tuple(r) for r in con.execute(f"PRAGMA table_info({t})")], sorted(unique),
+                          [tuple(r) for r in con.execute(f"PRAGMA foreign_key_list({t})")])
+            return out
+        mine = sqlite3.connect(":memory:")
+        for statement in migrate.SCHOLARSHIPS_SCHEMA:
+            mine.execute(statement)
+        theirs = scholarships.connect(":memory:")
+        self.assertEqual(shape(mine), shape(theirs))
+        mine.close()
+        theirs.close()
+
+    def test_copied_under_the_new_name_with_new_ids_and_my_fields(self):
+        self.prepare()
+        import_scholarships(self.src_db, "ann", ("A", 2027), ("A", 2028), ("B", 2027))
+        import_scholarships(self.src_db, "other", ("C", 2027))
+        programs.import_file(self.src_db, "ann", "program", FIXTURE)
+        a = scholarships.list_rows(self.src_db, "ann")[0]
+        cycle = next(c for c in a["cycles"] if c["year"] == 2027)
+        scholarships.annotate(self.src_db, "ann", cycle["id"], my_status="submitted", my_notes="sent",
+                              submitted_at="2026-11-01")
+        source_rows = scholarships.list_rows(self.src_db, "ann")
+        import_scholarships(self.db, "zed", ("Y", 2027), ("Z", 2027))  # ids already taken in the new data
+        zed = scholarships.list_rows(self.db, "zed")
+        before = snapshot(self.source)
+        result = self.run_post(people=[{"name": "ann", "new_name": "bea"}])
+        self.assertEqual((result["program_rows"], result["scholarship_rows"], result["scholarship_cycle_rows"]), (5, 2, 3))
+        got = scholarships.list_rows(self.db, "bea")
+        strip = lambda rows: [{**{k: v for k, v in r.items() if k not in ("id", "cycles")},
+                               "cycles": [{k: v for k, v in c.items() if k != "id"} for c in r["cycles"]]} for r in rows]
+        self.assertEqual(strip(got), strip(source_rows))
+        kept = next(c for c in got[0]["cycles"] if c["year"] == 2027)
+        self.assertEqual((kept["my_status"], kept["my_notes"], kept["submitted_at"]), ("submitted", "sent", "2026-11-01"))
+        self.assertFalse({r["id"] for r in got} & {r["id"] for r in zed})
+        self.assertEqual(scholarships.list_rows(self.db, "zed"), zed)
+        self.assertEqual(scholarships.list_rows(self.db, "ann") + scholarships.list_rows(self.db, "other"), [])
+        self.assertEqual(len(programs.list_rows(self.db, "bea")), 5)
+        self.assertEqual(snapshot(self.source), before)
+
+    def test_old_database_with_only_scholarships(self):
+        self.prepare()
+        import_scholarships(self.src_db, "ann", ("A", 2027))
+        self.assertEqual(migrate._find_people(self.source.resolve(), self.web)[0]["program_profiles"], ["ann"])
+        before = snapshot(self.source)
+        result = self.run_post()
+        self.assertEqual((result["program_rows"], result["scholarship_rows"]), (0, 1))
+        self.assertEqual(table_names(self.db), {"scholarships", "scholarship_cycles"})
+        self.assertEqual(snapshot(self.source), before)
+
+    def test_old_database_with_only_programs_gains_no_tables(self):
+        self.prepare()
+        programs.import_file(self.src_db, "ann", "program", FIXTURE)
+        before = snapshot(self.source)
+        result = self.run_post()
+        self.assertEqual((result["program_rows"], result["scholarship_rows"]), (5, 0))
+        self.assertEqual(table_names(self.db), {"programs"})
+        self.assertEqual(snapshot(self.source), before)
+
+    def test_old_database_with_neither_table(self):
+        self.prepare()
+        self.src_db.parent.mkdir()
+        sqlite3.connect(self.src_db).close()
+        result = self.run_post()
+        self.assertEqual((result["program_rows"], result["scholarship_rows"]), (0, 0))
+        self.assertFalse(self.db.exists())
+
+    def test_clash_takes_everything_back(self):
+        self.prepare()
+        import_scholarships(self.src_db, "ann", ("B", 2027), ("A", 2027))
+        programs.import_file(self.src_db, "ann", "program", FIXTURE)
+        import_scholarships(self.db, "ann", ("A", 2026))  # left in the new data, with no profile folder
+        before = scholarships.list_rows(self.db, "ann")
+        with self.assertRaisesRegex(ValueError, "Scholarships data already exists"):
+            self.run_post()
+        self.assert_nothing_copied()
+        self.assertEqual(scholarships.list_rows(self.db, "ann"), before)
+        self.assertEqual(table_names(self.db), {"scholarships", "scholarship_cycles"})  # programs rolled back too
+
+    def test_database_error_partway_takes_everything_back(self):
+        self.prepare()
+        import_scholarships(self.src_db, "ann", ("A", 2027))
+        programs.import_file(self.src_db, "ann", "program", FIXTURE)
+        real = migrate._insert
+
+        def fail_on_years(con, table, values):
+            if table == "scholarship_cycles":
+                raise sqlite3.OperationalError("disk is full")
+            return real(con, table, values)
+
+        with mock.patch.object(migrate, "_insert", fail_on_years):
+            with self.assertRaisesRegex(ValueError, "Nothing was imported"):
+                self.run_post()
+        self.assert_nothing_copied()
+        self.assertEqual(table_names(self.db), set())
+
+    def test_linked_database_is_ignored(self):
+        self.prepare()
+        elsewhere = self.home / "elsewhere.db"
+        import_scholarships(elsewhere, "ann", ("A", 2027))
+        self.src_db.parent.mkdir()
+        self.src_db.symlink_to(elsewhere)
+        self.assertEqual(migrate._find_people(self.source.resolve(), self.web)[0]["program_profiles"], [])
+        self.assertEqual(self.run_post()["scholarship_rows"], 0)
+        self.assertFalse(self.db.exists())
+
+    def test_root_layout_scholarships_follow_the_new_name(self):
+        root = self.home / "autoapply"
+        root.mkdir()
+        (root / "profile.yaml").write_text('first_name: "Jamie"\n', encoding="utf-8")
+        import_scholarships(scholarships.db_path(root), "_root", ("A", 2027))
+        self.run_post(source=root, people=[{"name": "_root"}])
+        self.assertEqual(len(scholarships.list_rows(scholarships.db_path(self.web.DATA_ROOT), "jamie")), 1)
 
 
 class MigrationUiTests(unittest.TestCase):

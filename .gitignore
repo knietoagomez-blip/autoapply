@@ -50,6 +50,7 @@ logo-cache/
 # Programs (T51): each person's program CSVs and the imported rows, personal notes in both
 /data/
 /programs/
+/scholarships/
 apify_spend.json
 learn_pending.json
 learn_pending.json.tmp
@@ -68,3 +69,9 @@ live.json
 
 # R20: per-tab review sheets
 filled_fields/
+
+# R21: per-person firm contacts and notes
+firm_notes.json
+# R19: encrypted move-to-a-new-Mac files
+/exports/
+*.handsoff

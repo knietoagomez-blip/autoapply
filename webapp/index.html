@@ -953,10 +953,13 @@ function bindRun(){
 }
 async function showEmpty(){
   let d;try{d=JSON.parse((await api("/api/debug")).text||"{}")}catch(e){return toast("Couldn't read the page snapshot.",true)}
-  const empty=(d.fields||[]).filter(f=>!String(f.value??"").trim()&&(f.label||"").trim());
+  const need=d.blank_required||[],opts=f=>f.options&&f.options.length?` <span class="s">(${esc(f.options.slice(0,6).join(" / "))})</span>`:"";
+  const listed=new Set(need.map(f=>f.question));
+  const empty=(d.fields||[]).filter(f=>!String(f.value??"").trim()&&(f.label||"").trim()&&!listed.has(f.label.replace(/\s+/g," ").trim()));
   $("#dbg").innerHTML=`<div class="panel"><div class="row between"><h2>Empty fields on this page</h2><button class="btn small" id="dbgx">Hide</button></div>
    <p class="sub">From the snapshot taken when the run stopped (debug_fields.json).</p>
-   ${empty.length?`<ul>${empty.slice(0,30).map(f=>`<li>${esc(f.label.slice(0,140))}${f.options&&f.options.length?` <span class="s">(${esc(f.options.slice(0,6).join(" / "))})</span>`:""}</li>`).join("")}</ul>`:'<p class="s">None found. Check the page for red messages.</p>'}</div>`;
+   ${need.length?`<h3>Required and still blank (${need.length})</h3><table class="blankreq"><tbody>${need.map(f=>`<tr><td>${esc(f.question)}${opts(f)}</td><td class="s">${esc(f.kind)}</td></tr>`).join("")}</tbody></table>${empty.length?"<h3>Other empty fields</h3>":""}`:""}
+   ${empty.length?`<ul>${empty.slice(0,30).map(f=>`<li>${esc(f.label.slice(0,140))}${opts(f)}</li>`).join("")}</ul>`:need.length?"":'<p class="s">None found. Check the page for red messages.</p>'}</div>`;
   $("#dbgx").onclick=()=>$("#dbg").innerHTML="";
 }
 

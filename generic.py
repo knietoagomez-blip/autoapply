@@ -5,6 +5,8 @@ from pathlib import Path
 import paths
 
 import answers
+import blank_fields
+import gpa_cutoff
 import profile_fields
 import essays
 import placeholders
@@ -520,7 +522,9 @@ def fill_text(page, profile):
                     answers.hold(asked)
                 continue
             value, field = profile_field(label, profile)
-            if value is None and is_typeahead(el):      # e.g. State / County type-and-pick boxes
+            if field == "gpa" and is_typeahead(el) and gpa_cutoff.rule(label, rules):
+                value, field = answer_for(label, rules), "rule"  # a Yes/No GPA dropdown never gets the number
+            elif value is None and is_typeahead(el):      # e.g. State / County type-and-pick boxes
                 value, field = typed_answer(answer_for(label, rules), label), "rule"
             if not value:
                 continue
@@ -1069,7 +1073,7 @@ def snapshot(page):
         .filter(e => e.getClientRects().length).map(e => (e.innerText || e.value || e.getAttribute('aria-label') || '').trim().slice(0, 40))
         .filter(Boolean)""")
     return {"url": page.url, "buttons": all_buttons[:40], "fields": data, "file_inputs": files,
-            "upload_buttons": buttons[:20]}
+            "upload_buttons": buttons[:20], "blank_required": blank_fields.find(page, LABEL_JS)}
 
 
 def dump_fields(page):

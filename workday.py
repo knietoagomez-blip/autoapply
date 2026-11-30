@@ -12,6 +12,7 @@ from playwright.sync_api import TimeoutError as PWTimeout
 import answers
 import dates
 import file_limits
+import gpa_cutoff
 import manual_submit
 import paths
 import profile_fields
@@ -631,6 +632,9 @@ def answer_for(question, rules):
     if isinstance(rules, answers.ProfileFirst):
         rule = answers.find(question, rules)
         return None if rule is None else str(rule["answer"])
+    cut = gpa_cutoff.rule(question, rules)
+    if cut:
+        return cut["answer"]
     for r in rules:
         if re.search(r["match"], question, re.I | re.M):
             return str(r["answer"])
@@ -2684,7 +2688,7 @@ def run_steps(page, url, profile, auto_submit):
 
 
 def application_steps(page, url, profile, auto_submit):
-    rules = profile_fields.add_rules(rules_for(profile), profile)
+    rules = gpa_cutoff.attach(profile_fields.add_rules(rules_for(profile), profile), profile)
     start_application(page, url)
     authenticate(page, profile, tenant_of(url), url)
     tried, stalled_clicks = set(), 0

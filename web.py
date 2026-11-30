@@ -895,9 +895,10 @@ class Handler(BaseHTTPRequestHandler):
             return self._send(403, {"error": "bad token, reload the page"})
         try:
             size = int(self.headers.get("Content-Length") or 0)
-            max_size = 30_000_000 if u.path == "/api/profile/upload" else 8_000_000
+            max_size = {"/api/profile/upload": 30_000_000, "/api/move/import": 120_000_000}.get(u.path, 8_000_000)  # R19
             if size > max_size:
-                message = ("That request is too large. PDFs can be up to 20 MB." if max_size > 8_000_000
+                message = ("That move file is too large (up to 85 MB)." if u.path == "/api/move/import"
+                           else "That request is too large. PDFs can be up to 20 MB." if max_size > 8_000_000
                            else "That's too big to send. Imports can be up to 5 MB.")
                 return self._send(413, {"error": message})
             body = json.loads(self.rfile.read(size) or b"{}")

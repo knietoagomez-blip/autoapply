@@ -408,6 +408,8 @@ On Applications, next to the Apply buttons, HandsOff may say "3 fields the next 
 
 ## Firms (R21)
 The Firms screen lists every firm in your tracker and Programs. Pick one to see its jobs and their status, its programs, and your own notes: contacts (name, role, how you met), interview dates and free notes. Notes are saved in `profiles/NAME/firm_notes.json` on this computer only. They are never in a problem report, and you can save them while a run is going.
+## Move to a new Mac (R19)
+Settings > Move to a new Mac saves this profile (profile.yaml, tracker, resume and other files, notes) in one encrypted file, up to 85 MB, using a passphrase you choose (8 characters or more). Chrome sign-ins stay behind. Passwords kept in the keychain are only included if you tick "Include passwords from the keychain"; passwords still in the profile's `secrets.env` are part of the encrypted profile copy. On the new Mac, open HandsOff, go to the same place, choose the file and type the passphrase. It never overwrites a profile that already exists; give it a new name instead. A wrong passphrase changes nothing. From Terminal: `python move_mac.py export NAME OUT.handsoff [--include-passwords]` and `python move_mac.py import FILE.handsoff [--as NEW_NAME]`.
 
 ## Calendar (R22)
 The Calendar screen shows a month of dates in one place: closing dates of jobs you haven't sent yet, Programs deadlines, and the interview dates you saved on the Firms screen. Use the arrow buttons or PageUp / PageDown to change the month, and Today to come back. Export .ics downloads the same dates for Apple Calendar, Google Calendar or Outlook; importing it again updates the events instead of adding copies.

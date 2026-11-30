@@ -88,10 +88,10 @@ function bind(){
     else if(el.dataset.fi){const [i,k]=el.dataset.fi.split(":");FR.draft.interviews[+i][k]=el.value;mark()}
     else if(el.id==="firmNotes"){FR.draft.notes=el.value;mark()}});
   root.addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;const d=b.dataset;
-    if(d.fcAdd!=null){FR.draft.contacts.push({name:"",role:"",how:""});FR.dirty=true;render();document.querySelector(`[data-fc="${FR.draft.contacts.length-1}:name"]`)?.focus()}
-    else if(d.fcDel!=null){FR.draft.contacts.splice(+d.fcDel,1);FR.dirty=true;render();document.querySelector("[data-fc-add]")?.focus()}
-    else if(d.fiAdd!=null){FR.draft.interviews.push({date:"",note:""});FR.dirty=true;render();document.querySelector(`[data-fi="${FR.draft.interviews.length-1}:date"]`)?.focus()}
-    else if(d.fiDel!=null){FR.draft.interviews.splice(+d.fiDel,1);FR.dirty=true;render();document.querySelector("[data-fi-add]")?.focus()}
+    if(d.fcAdd!=null){FR.draft.contacts.push({name:"",role:"",how:""});mark();render();document.querySelector(`[data-fc="${FR.draft.contacts.length-1}:name"]`)?.focus()}
+    else if(d.fcDel!=null){FR.draft.contacts.splice(+d.fcDel,1);mark();render();document.querySelector("[data-fc-add]")?.focus()}
+    else if(d.fiAdd!=null){FR.draft.interviews.push({date:"",note:""});mark();render();document.querySelector(`[data-fi="${FR.draft.interviews.length-1}:date"]`)?.focus()}
+    else if(d.fiDel!=null){FR.draft.interviews.splice(+d.fiDel,1);mark();render();document.querySelector("[data-fi-add]")?.focus()}
     else if(d.firmSave!=null)save()});
 }
 HO.on("person",()=>{FR.list=null;FR.for=null;FR.sel=null;FR.draft=null;FR.dirty=false;FR.error="";FR.status=""});

@@ -1,5 +1,6 @@
 """R21: firm notes (contacts, notes, interview dates) in a side file that runs and reports never touch."""
 import csv
+import sqlite3
 import stat
 import tempfile
 import unittest
@@ -7,6 +8,7 @@ import zipfile
 from pathlib import Path
 
 import firm_notes as fn
+import programs
 from test_approval import Base, row
 
 
@@ -38,7 +40,8 @@ class NotesFileTests(unittest.TestCase):
         self.assertEqual(fn.load(self.d), {})
 
     def test_bad_input_refused(self):
-        for args, word in (({"interviews": [{"date": "next week"}]}, "pick a date"),
+        for args, word in (({"interviews": [{"date": "next week"}]}, "valid date"),
+                           ({"interviews": [{"date": "2027-99-99"}]}, "valid date"),
                            ({"contacts": [{"name": "x" * 300}]}, "too long"),
                            ({"contacts": "Test"}, "contacts"),
                            ({"notes": 5}, "text")):
@@ -47,6 +50,22 @@ class NotesFileTests(unittest.TestCase):
             self.assertIn(word, str(e.exception))
         with self.assertRaises(ValueError):
             fn.save(self.d, "  ", {"notes": "x"})
+
+    def test_corrupt_notes_are_not_replaced_by_a_save(self):
+        path = self.d / fn.NAME
+        original = b'{"firms": '
+        path.write_bytes(original)
+        with self.assertRaisesRegex(ValueError, "not valid JSON"):
+            fn.save(self.d, "Example Capital", {"notes": "new note"})
+        self.assertEqual(path.read_bytes(), original)
+
+    def test_unreadable_notes_are_not_replaced_by_a_save(self):
+        path = self.d / fn.NAME
+        original = b"not utf-8: \xff"
+        path.write_bytes(original)
+        with self.assertRaisesRegex(ValueError, "can't be read"):
+            fn.save(self.d, "Example Capital", {"notes": "new note"})
+        self.assertEqual(path.read_bytes(), original)
 
 
 class FirmsRouteTests(Base):
@@ -84,6 +103,34 @@ class FirmsRouteTests(Base):
         finally:
             self.w.m.RUNS.pop("tester", None)
         self.assertEqual(status, 200, out)
+
+    def test_read_only_scholarships_database_is_not_changed(self):
+        db = self.b.root / "data" / "programs.db"
+        db.parent.mkdir()
+        with sqlite3.connect(db) as con:
+            con.execute("CREATE TABLE scholarships (id INTEGER PRIMARY KEY, profile TEXT)")
+        status, out = self.w.call("/api/firms")
+        self.assertEqual(status, 200, out)
+        with sqlite3.connect(db) as con:
+            tables = {r[0] for r in con.execute("SELECT name FROM sqlite_master WHERE type='table'")}
+        self.assertEqual(tables, {"scholarships"})
+
+    def test_programs_are_grouped_by_organization(self):
+        fixture = Path(__file__).parent / "tests/fixtures/programs/sample_programs.csv"
+        programs.import_file(programs.db_path(self.b.root), "tester", "program", fixture)
+        status, out = self.w.call("/api/firms")
+        self.assertEqual(status, 200, out)
+        firms = {f["key"]: f for f in out["firms"]}
+        self.assertIn("example org a", firms)
+        self.assertEqual(firms["example org a"]["programs"][0]["name"], "Example Fellowship A")
+
+    def test_unreadable_programs_database_is_reported(self):
+        db = self.b.root / "data" / "programs.db"
+        db.parent.mkdir()
+        db.write_bytes(b"not a sqlite database")
+        status, out = self.w.call("/api/firms")
+        self.assertEqual(status, 400)
+        self.assertIn("Programs data can't be read", out["error"])
 
     def test_support_report_never_includes_firm_notes(self):
         self.w.call("/api/firms/annotate", {"firm": "Other Bank", "notes": "zz-firm-note-secret-r21",

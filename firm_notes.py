@@ -10,8 +10,10 @@ import csv
 import json
 import os
 import re
+import sqlite3
 import tempfile
 import threading
+from datetime import date
 from pathlib import Path
 
 from firm_limits import norm
@@ -34,12 +36,21 @@ def key(firm):
 # ---------- the notes file ----------
 
 def load(folder):
+    path = Path(folder) / NAME
     try:
-        data = json.loads((Path(folder) / NAME).read_text(encoding="utf-8"))
-    except (OSError, ValueError):
+        raw = path.read_text(encoding="utf-8")
+    except FileNotFoundError:
         return {}
+    except (OSError, UnicodeError) as e:
+        raise ValueError("Firm notes can't be read. The file was left unchanged.") from e
+    try:
+        data = json.loads(raw)
+    except json.JSONDecodeError as e:
+        raise ValueError("Firm notes are not valid JSON. The file was left unchanged.") from e
     firms = data.get("firms") if isinstance(data, dict) else None
-    return firms if isinstance(firms, dict) else {}
+    if not isinstance(firms, dict):
+        raise ValueError("Firm notes have an invalid format. The file was left unchanged.")
+    return firms
 
 
 def _write(folder, firms):
@@ -65,6 +76,8 @@ def _text(v, limit, what):
 
 
 def clean(args):
+    if not isinstance(args, dict):
+        raise ValueError("Firm notes must be an object.")
     contacts = args.get("contacts") or []
     interviews = args.get("interviews") or []
     if not isinstance(contacts, list) or len(contacts) > MAX_CONTACTS:
@@ -82,13 +95,17 @@ def clean(args):
     for i, d in enumerate(interviews, 1):
         if not isinstance(d, dict):
             raise ValueError(f"Interview {i} isn't understood.")
-        date = _text(d.get("date"), 10, f"Interview {i} date")
+        interview_date = _text(d.get("date"), 10, f"Interview {i} date")
         note = _text(d.get("note"), MAX_FIELD, f"Interview {i} note")
-        if not date and not note:
+        if not interview_date and not note:
             continue
-        if not DATE.match(date):
-            raise ValueError(f"Interview {i}: pick a date.")
-        out_i.append({"date": date, "note": note})
+        try:
+            valid_date = bool(DATE.fullmatch(interview_date)) and date.fromisoformat(interview_date).isoformat() == interview_date
+        except ValueError:
+            valid_date = False
+        if not valid_date:
+            raise ValueError(f"Interview {i}: pick a valid date.")
+        out_i.append({"date": interview_date, "note": note})
     out_i.sort(key=lambda x: x["date"])
     return {"contacts": out_c, "notes": _text(args.get("notes"), MAX_NOTES, "Notes"), "interviews": out_i}
 
@@ -119,11 +136,25 @@ def _rows(tracker):
 
 
 def _programs(web, name):
+    db = Path(web.DATA_ROOT) / "data" / "programs.db"
+    if not db.exists():
+        return []
     try:
-        import programs
-        return programs.list_rows(programs.db_path(web.DATA_ROOT), name)
-    except Exception:
-        return []  # no programs.db, or unreadable: the page still works
+        con = sqlite3.connect(f"file:{db.resolve().as_posix()}?mode=ro", uri=True, timeout=5)
+        con.row_factory = sqlite3.Row
+        try:
+            have = {r[0] for r in con.execute("SELECT name FROM sqlite_master WHERE type='table'")}
+            if "programs" not in have:
+                return []  # a valid programs.db can contain only Scholarships tables
+            rows = [dict(r) for r in con.execute(
+                "SELECT organization, name, kind, type, deadline, my_status, url, status, file_order FROM programs "
+                "WHERE profile=? ORDER BY CASE kind WHEN 'program' THEN 0 WHEN 'internship' THEN 1 ELSE 2 END, file_order",
+                (name,))]
+            return rows
+        finally:
+            con.close()
+    except sqlite3.Error as e:
+        raise ValueError("Programs data can't be read. Check data/programs.db and try again.") from e
 
 
 def firms(web, name):

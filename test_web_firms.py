@@ -57,6 +57,8 @@ class FirmsScreenTests(Base):
         self.assertEqual(data["interviews"], [{"date": "2027-02-10", "note": "First round"}])
         self.assertEqual(data["notes"], "Met at the info session.")
         self.assertIn("1 contact", page.locator('[data-firm="example capital"]').inner_text())
+        page.locator("[data-fi-add]").click()
+        self.assertEqual(page.locator("#firmStatus").inner_text(), "Unsaved changes")
         self.assertEqual(self.errors, [])
 
     def test_bad_date_shows_error_dark(self):
@@ -65,7 +67,7 @@ class FirmsScreenTests(Base):
         page.locator("[data-fi-add]").click()
         page.locator('[data-fi="0:note"]').fill("No date yet")
         page.locator("[data-firm-save]").click()
-        page.locator("#firmStatus", has_text="pick a date").wait_for()
+        page.locator("#firmStatus", has_text="valid date").wait_for()
         self.assertFalse((self.b.person / "firm_notes.json").exists())
         self.assertEqual(self.errors, [])
 

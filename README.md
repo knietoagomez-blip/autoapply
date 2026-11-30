@@ -63,12 +63,15 @@ In Settings, connect Gmail or Microsoft Outlook to find likely interview, deadli
 
 Gmail uses the shared HandsOff Desktop OAuth client with PKCE, so you only need to click **Connect** and approve read-only access to your own account. No per-person OAuth setup is needed; the Mac beta includes the shared Desktop client credential, which cannot access an inbox by itself. Each person still approves read-only access to their own account. The app is currently in Google's Testing mode and only accounts added as test users can connect; refresh tokens in Testing expire after seven days. HandsOff warns when about two days remain and offers **Reconnect** after expiry. A connection made before HandsOff recorded its age may show no warning until it is reconnected. Production use requires Google's OAuth verification for the restricted Gmail scope. For Outlook, create a Microsoft public app registration with delegated `Mail.Read`, set the localhost callback `http://127.0.0.1:8765/oauth/email/callback`, then enter its public client ID under Settings > Email connections > Setup. Replace `8765` if HandsOff runs on another port.
 
-Already had the old single-person layout (profile.yaml, tracker.csv etc. in the root)? Run `python new_profile.py NAME --from-root` once to move them into `profiles/NAME/`.
+Already had the old single-person layout (`profile.yaml`, `tracker.csv` etc. in the root)? It remains supported through January 14, 2027. You can move it sooner with `python new_profile.py NAME --from-root`. From January 15, 2027, when no profile folder exists, run `python migrate.py --name NAME` to copy the old data into `profiles/NAME/`; the root profile and tracker stay in place, and Programs and Scholarships records are copied while the original rows remain.
 
 ## Several people
 Each applicant has their own folder in `profiles/` with their profile, secrets, tracker, Workday accounts, browser logins, resume and logs. Add `--profile NAME` to any command. With only one folder you can leave it out.
 
 Personal keys (`EMAIL_*`, `WORKDAY_PASSWORD`, `ICIMS_PASSWORD`) are only read from the person's own `secrets.env`, never from the root file or the shell, so they can't leak between people. Two different people can run at the same time; the same person can't run twice at once (their browser profile would be in use).
+
+## Move a profile to a new Mac
+Settings > Move to a new Mac exports one profile as an encrypted `.handsoff` file (up to 85 MB). Choose a passphrase of at least eight characters. Browser sign-ins stay behind. Keychain passwords are included only when you select **Include passwords from the keychain**; passwords still in that profile's `secrets.env` are part of the encrypted copy. Import it in Settings on the new Mac. HandsOff won't overwrite an existing profile; choose a new name instead. See [START_HERE.md](START_HERE.md#move-to-a-new-mac-r19) for the Terminal commands.
 
 ## Use
 **Easiest: the web app.**

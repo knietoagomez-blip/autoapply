@@ -109,11 +109,11 @@ class _Conn(logos._Pinned):
         self._context, self.timeout = tls_context(), TIMEOUT
 
 
-def send(host, target, ip):
+def send(host, target, ip, agent=AGENT, accept="text/html,text/plain"):
     """One GET to the checked address: (status, {lower-case header: value}, body). No cookies, no redirects."""
     conn = _Conn(host, ip)
     try:
-        conn.request("GET", target, headers={"Host": host, "User-Agent": AGENT, "Accept": "text/html,text/plain",
+        conn.request("GET", target, headers={"Host": host, "User-Agent": agent, "Accept": accept,
                                              "Accept-Encoding": "identity", "Connection": "close"})
         resp = conn.getresponse()
         head = {k.lower(): v for k, v in resp.getheaders()}
@@ -135,11 +135,13 @@ def send(host, target, ip):
 class Fetcher:
     def __init__(self, send=send, resolve=logos._resolve, sleep=time.sleep, clock=time.monotonic):
         self.send, self.resolve, self.sleep, self.clock = send, resolve, sleep, clock
-        self.last, self.rules = {}, {}
+        self.last, self.rules, self.agent = {}, {}, AGENT
 
     def _get(self, url):
         host, target, ip = check_url(url, self.resolve)
-        wait = self.last[host] + HOST_GAP - self.clock() if host in self.last else 0
+        rules = self.rules.get(host)
+        asked = None if rules is None or isinstance(rules, str) else rules.crawl_delay(self.agent)  # a longer Crawl-delay wins
+        wait = self.last[host] + max(HOST_GAP, float(asked or 0)) - self.clock() if host in self.last else 0
         if wait > 0:
             self.sleep(wait)
         try:
@@ -178,10 +180,10 @@ class Fetcher:
         rules = self._robots(host)
         if isinstance(rules, str):
             raise Stop(f"blocked: robots.txt could not be read ({rules})")
-        if not rules.can_fetch(AGENT, url):
+        if not rules.can_fetch(self.agent, url):
             raise Stop("blocked: robots.txt disallows this page")
 
-    def page(self, url):
+    def page(self, url, kinds=("html",)):
         """(final url, html). Every redirect hop is checked like the first address."""
         for _ in range(MAX_REDIRECTS + 1):
             if LOGIN_PATH.search(urlsplit(url).path):
@@ -196,8 +198,8 @@ class Fetcher:
             if status != 200:
                 raise Stop(f"fetch failed: HTTP {status}")
             ctype = head.get("content-type", "").lower()
-            if "html" not in ctype:
-                raise Stop("fetch failed: not a web page")
+            if not any(k in ctype for k in kinds):
+                raise Stop("fetch failed: not a web page" if kinds == ("html",) else "fetch failed: wrong kind of file")
             body = unzip(body, head.get("content-encoding", ""))
             if len(body) > MAX_BYTES:
                 raise Stop("fetch failed: page over 2 MB (a partial page could hide a second date)")

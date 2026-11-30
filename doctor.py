@@ -399,6 +399,7 @@ def _routes():
 
 def run_checks(web, name, online=False):
     checks = _app(web) + _keys(web, name, online) + _profile(web, name) + _machine(web)
+    checks += _plain_passwords(web, name)  # R12
     return checks
 
 
@@ -413,3 +414,27 @@ def handle(web, name, args):
     raw = raw[0] if isinstance(raw, list) else raw
     checks = run_checks(web, name, online=str(raw) == "1")
     return {"checks": checks, "summary": summarize(checks), "online": str(raw) == "1"}
+
+
+# ---------- R12: passwords in plain text ----------
+
+def _plain_passwords(web, name):
+    if name == getattr(web, "ROOT_NAME", "_root"):
+        return []
+    try:
+        import secret_store
+        env = Path(web.folder(name)) / "secrets.env"
+        keys = secret_store.plain_keys(env)
+        have = secret_store.available()
+    except Exception:
+        return [_c("profile.plain_passwords", "Profile", "unknown", "Passwords in plain text", "Couldn't check.")]
+    if not keys:
+        return [_c("profile.plain_passwords", "Profile", "ok", "Passwords in plain text",
+                   "None. Personal passwords are in the keychain or not set." if have else "None.")]
+    if not have:
+        return [_c("profile.plain_passwords", "Profile", "ok", "Passwords in plain text",
+                   "No keychain on this computer, so passwords stay in secrets.env (a private file).")]
+    n = len(keys)
+    return [_c("profile.plain_passwords", "Profile", "warn", "Passwords in plain text",
+               f"{n} saved in secrets.env: {', '.join(keys)}.",
+               "Move them to the keychain in Settings.", "settings")]

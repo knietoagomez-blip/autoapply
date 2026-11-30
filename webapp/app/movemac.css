@@ -1,0 +1,6 @@
+/* R19: Move to a new Mac (Settings). */
+.movemac-settings .movemac-form{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px 12px;margin:10px 0 14px;padding-top:10px;border-top:1px solid var(--line)}
+.movemac-settings label{display:flex;flex-direction:column;gap:4px;color:var(--muted)}
+.movemac-settings .movemac-check{flex-direction:row;align-items:center;gap:8px;grid-column:1/-1}
+.movemac-settings .row{grid-column:1/-1;flex-wrap:wrap;justify-content:flex-start}
+@media (max-width:620px){.movemac-settings .movemac-form{grid-template-columns:1fr}}

@@ -69,3 +69,7 @@ live.json
 
 # R20: per-tab review sheets
 filled_fields/
+
+# R19: encrypted move-to-a-new-Mac files
+/exports/
+*.handsoff

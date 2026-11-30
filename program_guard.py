@@ -14,7 +14,7 @@ ROOT = Path(__file__).resolve().parent
 DATA_ROOT = Path(os.environ.get("HANDSOFF_DATA_DIR", ROOT)).expanduser()
 DB = DATA_ROOT / "data" / "programs.db"
 REFUSAL = "listed in Programs or Scholarships, apply to it by hand"
-TABLES = ("programs", "scholarships")  # either may be missing: each is made by its own first import
+TABLES = ("programs", "scholarships", "scholarship_queue")  # any may be missing: each is made by its own feature
 TRACKING = {"ref", "refid", "src", "source", "trk", "trackingid", "gclid", "fbclid", "msclkid", "gh_src",
             "lever-source", "lever-origin", "iis", "iisn", "mode", "sid", "share"}
 

@@ -1,0 +1,8 @@
+User-agent: *
+Disallow: /wp-content/uploads/private.json
+
+# second block, the same shape as the real file
+User-agent: *
+Disallow:
+
+Sitemap: https://scholarshipamerica.org/sitemap_index.xml

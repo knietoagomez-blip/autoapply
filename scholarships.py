@@ -10,7 +10,7 @@ module (test_scholarships.py checks). The rows live in two tables of their own i
 Rows come from a CSV with the COLUMNS header, one line per opportunity and year. import_file() checks the
 header, checks every row, then upserts. The CSV fields are overwritten on each import; my_status / my_notes /
 submitted_at are the person's own and never touched by an import. Nothing is ever deleted: what a new file no
-longer holds is flagged. When one file has several years of an opportunity, the newest year's row gives the
+longer holds is flagged (rows accepted from discovery aren't: no CSV ever held them). When one file has several years of an opportunity, the newest year's row gives the
 opportunity's own fields (url, award, eligibility...).
 """
 import csv
@@ -249,6 +249,8 @@ def import_file(db, profile, path, dry_run=False, now=None):
             # Never deleted. An opportunity the file doesn't name is flagged. So is a year of one, but only for
             # years the file covers: a file of next year's rows says nothing about earlier years.
             for k, old in have.items():
+                if k not in groups and old["source_file"].startswith("discovery:"):
+                    continue  # accepted from discovery (scholarship_discovery.py), never part of a CSV
                 gone = k not in groups
                 if gone:
                     con.execute("UPDATE scholarships SET missing_from_latest_import=1 WHERE id=?", (old["id"],))

@@ -46,7 +46,7 @@ HO.on("person",()=>{const d=document.getElementById("detailDlg");if(d?.open)d.cl
 HO.on("render",()=>{
   let d=document.getElementById("detailDlg");if(!d){d=document.createElement("dialog");d.id="detailDlg";d.className="detail-dialog";d.setAttribute("aria-label","Application details");document.body.appendChild(d)}
   document.querySelectorAll("#view tbody tr").forEach(tr=>{
-    if(tr.querySelector("[data-details]"))return;
+    if(tr.querySelector("[data-details]")||tr.closest(".sctable"))return;  // scholarships are not jobs
     const link=tr.querySelector('a[target="_blank"]'),menu=tr.querySelector(".more"),url=menu?.querySelector("[data-one]")?.dataset.one||link?.href;
     if(!url)return;
     const firm=tr.querySelector(".s")?.textContent||"application";

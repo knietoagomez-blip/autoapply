@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="en-US"><head><meta charset="UTF-8"><title>{{TITLE}} - Example</title>
+<script>var noise = "Status: Open Deadline January 1, 2030 $999,999 renewable";</script>
+<style>.x{color:red}</style></head>
+<body>
+<nav><ul><li><a href="/eligibility/">Eligibility</a><li><a href="/awards/">Award Amount</a></ul></nav>
+<div class="mgpb-hero"><h1 class="mgpb-hero__heading">{{TITLE}}</h1></div>
+<section class="mgpb-application-banner mgpb-block">
+	<div class="mgpb-application-banner__container container">
+		<span class="scham-icon scham-icon-pen" aria-hidden="true"></span>
+		<div class="mgpb-application-banner__content">
+			<p class="mgpb-application-banner__heading eyebrow">
+									{{BANNER}}							</p>
+							<div class="mgpb-application-banner__main wysiwyg">
+					{{BANNER_NOTE}}
+				</div>
+		</div>
+		<a href="https://apply.example.com/start" class="mgpb-application-banner__link btn" target="_blank">
+				Apply			</a>
+	</div>
+</section>
+<section class="scholarship-content mgpb-block">
+	<div class="scholarship-content__container">
+		<aside class="scholarship-content__aside">
+			<div class="scholarship-content__details card">
+				<div class="scholarship-content__aside-section scholarship-content__aside-header">
+					<span class="scham-icon" aria-hidden="true"></span>
+					<div class="scholarship-content__details-header">
+						<h2 class="scholarship-content__details-heading heading">
+							Status:							{{STATUS}}
+						</h2>
+						{{ASIDE_DEADLINE}}
+					</div>
+				</div>
+				<div class="scholarship-content__aside-section">
+					<p class="scholarship-content__label eyebrow">Jump To</p>
+					<ul class="scholarship-content__jump-links">
+						<li class="scholarship-content__jump-link"><a href="#eligibility">Eligibility</a></li>
+						<li class="scholarship-content__jump-link"><a href="#requirements">Requirements</a></li>
+					</ul>
+				</div>
+				<div class="scholarship-content__aside-section">
+					<p class="scholarship-content__label eyebrow">Scholarship Info</p>
+					<dl class="scholarship-content__information">
+						<dt>
+							<span class="scham-icon" aria-hidden="true"></span>
+							Award Amount								</dt>
+						<dd>{{AWARD}}</dd>
+						{{INFO_DEADLINE}}
+						<dt><span class="scham-icon"></span> Institutions </dt>
+						<dd>Four-Year University</dd>
+						<dt><span class="scham-icon"></span> State/Territory </dt>
+						<dd>National</dd>
+					</dl>
+				</div>
+				<div class="scholarship-content__aside-section">
+					<ul class="scholarship-content__support">
+						<li class="mail"><a href="mailto:help@example.com">help@example.com</a></li>
+					</ul>
+				</div>
+			</div>
+		</aside>
+		<div class="scholarship-content__main">
+			<h2 class="scholarship-content__title heading heading--2">
+					{{TITLE}}
+			</h2>
+			<div class="scholarship-content__intro-text wysiwyg"><p>Example Foundation made this up for tests.</p></div>
+			<div class="scholarship-content__eligibility" id="eligibility">
+				<h2 class="scholarship-content__heading heading">
+					Eligibility					</h2>
+				<div class="scholarship-content__builder">
+<section class="mgpb-wysiwyg mgpb-block"><div class="mgpb-wysiwyg__container"><div class="mgpb-wysiwyg__wysiwyg wysiwyg">
+<p><strong>Applicants must:</strong></p>
+<ul>
+<li style="list-style-type: none">
+<ul>
+<li>{{ELIGIBILITY}}</li>
+<li>Study widgets at an invented college.</li>
+</ul>
+</li>
+</ul>
+</div></div></section>
+				</div>
+			</div>
+			<div class="scholarship-content__awards" id="selection-of-recipients">
+				<h2 class="scholarship-content__heading heading">Selection of Recipients</h2>
+				<div class="scholarship-content__builder"><div class="scholarship-content__wysiwyg wysiwyg">
+					<p>{{AWARDS_TEXT}}</p>
+				</div></div>
+			</div>
+			{{REQUIREMENTS}}
+		</div>
+	</div>
+</section>
+<footer><form><label>Sign Up for Scholarship Updates<input type="email"></label></form></footer>
+</body></html>

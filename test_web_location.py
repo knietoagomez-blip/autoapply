@@ -119,12 +119,21 @@ class LocationPage(WebPage):
         page.set_viewport_size({"width": 390, "height": 800})
         for theme in ("light", "dark"):
             page.emulate_media(color_scheme=theme)
-            box = page.locator("#locFilter").bounding_box()
+            # Read both boxes in one frame so the entrance animation cannot skew their positions.
+            boxes = page.evaluate("""() => Object.fromEntries(['atsFilter', 'locFilter'].map(id => {
+                const {x, y, width, height} = document.getElementById(id).getBoundingClientRect();
+                return [id, {x, y, width, height}];
+            }))""")
+            box = boxes["locFilter"]
             self.assertTrue(box and box["x"] >= 0 and box["x"] + box["width"] <= 390, box)
-            self.assertGreater(box["y"], page.locator("#atsFilter").bounding_box()["y"])  # stacked
+            self.assertGreater(box["y"], boxes["atsFilter"]["y"])  # stacked
         self.assertEqual(page.get_by_label("Location").count(), 1)
         page.set_viewport_size({"width": 1280, "height": 800})
-        a, b = page.locator("#atsFilter").bounding_box(), page.locator("#locFilter").bounding_box()
+        boxes = page.evaluate("""() => Object.fromEntries(['atsFilter', 'locFilter'].map(id => {
+            const {x, y, width, height} = document.getElementById(id).getBoundingClientRect();
+            return [id, {x, y, width, height}];
+        }))""")
+        a, b = boxes["atsFilter"], boxes["locFilter"]
         self.assertLess(abs(a["y"] - b["y"]), 2)  # side by side
         self.assertEqual(self.errors, [])
 

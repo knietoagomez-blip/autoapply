@@ -57,6 +57,9 @@ ROUTES = {  # (method, path) -> "module.function"
     ("GET", "/api/scholarships"): "scholarships.handle_list",  # tracking only
     ("POST", "/api/scholarships/annotate"): "scholarships.handle_annotate",
     ("POST", "/api/scholarships/import"): "scholarships.handle_import",
+    ("GET", "/api/profile-gaps"): "profile_gaps.handle_get",  # R8
+    ("GET", "/api/firms"): "firm_notes.handle_list",  # R21
+    ("POST", "/api/firms/annotate"): "firm_notes.handle_annotate",  # R21
     ("POST", "/api/move/export"): "move_mac.handle_export",  # R19
     ("GET", "/api/move/download"): "move_mac.handle_download",  # R19
     ("POST", "/api/move/import"): "move_mac.handle_import",  # R19

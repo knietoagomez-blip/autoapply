@@ -169,11 +169,11 @@ class Learning(Base):
     def test_a_stop_while_reading_afterwards_comes_through_too(self):
         real, calls = workday.workday_capture, []
 
-        def capture(page):
+        def capture(page, guard=None):
             calls.append(1)
             if len(calls) == 2:
                 raise SystemExit(143)  # the app was closed
-            return real(page)
+            return real(page, guard)
         with patch.object(workday, "workday_capture", capture):
             with self.assertRaises(SystemExit):
                 self.pause()

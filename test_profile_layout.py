@@ -90,6 +90,12 @@ class ProfileLayoutTests(unittest.TestCase):
             (folder / "profile.yaml").write_text("first_name: Test\n", encoding="utf-8")
         self.assertEqual(profile_layout.profiles(self.root), ["alice"])
 
+    def test_profile_marker_that_cannot_be_opened_is_still_discovered(self):
+        person = self.root / "profiles" / "tester"
+        person.mkdir(parents=True)
+        (person / "profile.yaml").mkdir()
+        self.assertEqual(profile_layout.profiles(self.root), ["tester"])
+
     def test_guard_allows_legacy_only_before_cutoff_and_named_profiles_after(self):
         (self.root / "tracker.csv").write_text("firm,title\n", encoding="utf-8")
         self.assertEqual(profile_layout.require_profiles(self.root, today=datetime.date(2027, 1, 14)), [])

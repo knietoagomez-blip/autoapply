@@ -1,0 +1,3 @@
+# Round 2 implementation notes
+
+- [note] 2026-11-30 codex R27 root-layout retirement: `apply.py` and `find_jobs.py` call `paths.require_profiles()` immediately after importing `paths`, before tracker, logging, or secret-loading work. When `web.py` is executed as the entry point, it runs the pure `profile_layout` check before application imports; `main()` also checks at startup for programmatic callers. Imported web helpers remain available to tests and other modules. `ROOT_NAME` and its legacy branches remain in `web.py` behind the Jan 15, 2027 cutoff because Programs, Scholarships, and `new_season` still depend on the compatibility attribute. Physical cleanup is deferred.

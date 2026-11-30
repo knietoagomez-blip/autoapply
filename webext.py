@@ -47,6 +47,9 @@ ROUTES = {  # (method, path) -> "module.function"
     ("GET", "/api/queue"): "queue_view.handle_get",  # R20
     ("GET", "/api/disk"): "disk.handle_get",  # R13
     ("GET", "/api/whatsnew"): "release_notes.handle_get",  # R18
+    ("GET", "/api/scholarships"): "scholarships.handle_list",  # tracking only
+    ("POST", "/api/scholarships/annotate"): "scholarships.handle_annotate",
+    ("POST", "/api/scholarships/import"): "scholarships.handle_import",
 }
 
 

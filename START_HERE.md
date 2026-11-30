@@ -1,417 +1,217 @@
-# HandsOff: Master Guide
+# HandsOff Master Guide
 
-This guide covers the source checkout in `Desktop/autoapply` (the app used to be called AutoApply; the folder keeps its old name). The Mac beta app is a separate install with its own data folder.
+HandsOff searches for Summer 2027 finance internships, keeps your application and program tracking on this computer, and helps fill supported application forms in a visible browser. This guide covers both the source checkout and the separate Mac beta app.
 
----
+## Start here
 
-## Mac beta app (no Terminal setup)
+### Mac beta app
 
-Download **HandsOff-macos-universal.dmg** for Apple silicon or Intel Macs from [GitHub Releases](https://github.com/knietoagomez-blip/handsoff-releases/releases/tag/beta). Open the disk image, drag HandsOff to Applications, then open it. On first launch, the app prepares Python, the required packages and Chromium, then opens the dashboard. This setup needs an internet connection and can take several minutes.
+Download **HandsOff-macos-universal.dmg** from [GitHub Releases](https://github.com/knietoagomez-blip/handsoff-releases/releases/tag/beta), open it, drag HandsOff to Applications, then launch it. The first launch prepares Python, packages, and Chromium; it needs an internet connection and can take several minutes.
 
-This is an unsigned beta. If macOS blocks it, open **System Settings > Privacy & Security**, scroll to **Security**, choose **Open Anyway** next to HandsOff, then confirm. If that option is not shown, open Applications, Control-click HandsOff, choose **Open**, then confirm.
+The beta is unsigned. If macOS blocks it, use **System Settings > Privacy & Security > Open Anyway**, or Control-click the app in Applications and choose **Open**. The app stores its data in `~/Library/Application Support/HandsOff/data`. It is separate from a source checkout. See [Mac beta distribution details](docs/mac-beta-distribution.md).
 
-The beta app stores profiles, trackers, resumes, credentials and browser sign-ins in `~/Library/Application Support/HandsOff/data`. A source checkout and the beta app do not share profiles or trackers. To copy data from an older source checkout, open the beta app and use the **Import old HandsOff data** card on Welcome or Overview. It can find `~/Desktop/autoapply` or `~/autoapply`, or scan another folder. The import copies selected profiles and leaves the old folder untouched.
+### Source checkout on Mac or Windows
 
-## 1. Open the source checkout in the right place
+On Mac, install dependencies once:
 
-```
+```sh
 cd ~/Desktop/autoapply
-source venv/bin/activate
-```
-
-You know it worked when the prompt starts with `(venv)`. These Terminal commands are for Mac. On Windows, use Command Prompt in the source checkout and start HandsOff with `start.bat`; there is no native Windows app.
-
----
-
-## 2. The commands
-
-**Easiest: the web app.** Run `python web.py`. It opens HandsOff in your browser (http://127.0.0.1:8765) with a person switcher, the job list, a live view of each run, and the profile editor. When a run needs you (CAPTCHA, email code, review page) the page shows a "Needs you" card: do the step in Chrome, then press its button instead of Enter. Keep the Terminal window open while you use it. Everything below still works from Terminal too.
-No Terminal needed: double-click `start.command` (Mac; the first time, right-click > Open) or `start.bat` (Windows). It activates the venv and starts the web app, and says what to install if the venv is missing. If a run drops its live log (Wi-Fi, laptop sleep), the page reconnects by itself and picks up where it stopped. Long job lists show 150 rows at a time, with a "Show more" button.
-
-**Source checkout app icon on a Mac (Launchpad / Dock).** This optional launcher is for the source checkout, separate from the Mac beta app above. Once, double-click `install_mac_app.command` in this folder (the first time, right-click > Open > Open), or in Terminal run `bash install_mac_app.command`. It makes `HandsOff.app` in your Applications folder (`~/Applications`) with its own icon. From then on, open HandsOff from Launchpad, Spotlight or Applications. To keep it in the Dock: open it, then right-click its Dock icon > Options > Keep in Dock.
-- Clicking it opens a Terminal window running the web app and opens the page. Close that window (or Ctrl+C) to stop HandsOff. If it's already running, the icon just opens the page again.
-- If macOS says it "can't be opened": right-click `HandsOff.app` > Open > Open, once. Still blocked: System Settings > Privacy & Security > Open Anyway.
-- It remembers where this folder is. If you move the folder, run `install_mac_app.command` again. To remove the app, drag it to the Trash.
-- Had the old `AutoApply.app`? Running `install_mac_app.command` again removes it and puts `HandsOff.app` in its place. If the old icon was in your Dock, drag it out and keep HandsOff instead.
-- Windows users run the source checkout with `start.bat`; there is no native Windows app.
-
-**Cleaning up a tracker.** `python tracker_review.py --profile NAME` lists what it would fix: duplicate rows, rows that match applications you already sent, and (with `require_approval: true`) jobs that were never approved. It changes nothing. Pass `--confirmed applied.csv` (columns: firm, title, date, outcome, optional location/url/req_id) to match against applications you already sent. Add `--apply` to back up `tracker.csv` and apply only the sure changes; the possible ones stay a list in `tracker_review.csv` for you to decide.
-
-| What you want | Command |
-|---|---|
-| Find new internships (adds rows to the tracker) | `python find_jobs.py` |
-| Apply to new rows, no y/n prompt | `python apply.py --yes` |
-| Apply to only a few | `python apply.py --yes --limit 3` |
-| Apply to one specific link (or several) | `python apply.py "PASTE_LINK_HERE"` |
-| Retry ones parked as retry_later (like BDO) | `python apply.py --yes --retry` |
-| Open the tracker | `open tracker.csv` |
-| Stop a run | Ctrl+C (if stuck, Ctrl+\ or close the window) |
-
-Close the tracker in Excel before running anything, or the script can't save to it.
-
-### Several people (profiles)
-Each person has their own folder in `profiles/` (their profile.yaml, secrets.env, tracker, Workday accounts, browser logins, resume, logs). Add `--profile NAME` to any command:
-
-| What you want | Command |
-|---|---|
-| Add a new person | `python new_profile.py maria` |
-| Move the old single-person files into a profile (once) | `python new_profile.py NAME --from-root` |
-| Find jobs for one person | `python find_jobs.py --profile maria` |
-| Find jobs for everyone (one search, each tracker gets the new rows) | `python find_jobs.py --profile all` |
-| Apply for one person | `python apply.py --profile maria --yes` |
-| Open their tracker | `open profiles/maria/tracker.csv` |
-
-With only one folder in `profiles/` you can leave `--profile` out. Two different people can run at the same time in two Terminal windows, since each has their own browser. The same person can't run twice at once.
-
-The old single-person layout in the repo root remains supported through January 14, 2027. From January 15, when no profile folder exists, `apply.py` and `find_jobs.py` ask you to migrate first. Run `python migrate.py --name NAME` to copy the root data into `profiles/NAME/`; the root profile and tracker remain in place, and Programs and Scholarships records are copied while the original rows remain. `python new_profile.py NAME --from-root` is also available to move those files.
-
-New person checklist (`new_profile.py` prints it too):
-1. Fill in `profiles/NAME/profile.yaml`.
-2. Put their Gmail app password and a Workday password in `profiles/NAME/secrets.env`.
-3. Put their resume.pdf / transcript.pdf in `profiles/NAME/`.
-4. First apply run opens a fresh browser: they sign in to LinkedIn there once.
-
-The root `secrets.env` only holds shared keys (APIFY_TOKEN, FIRECRAWL_API_KEY). Email and Workday passwords are only read from the person's own folder, never from the root file or the shell, so one person's logins never end up in another person's run.
-
-**Privacy:** whoever owns this Mac can read every profile folder, including profile email app passwords and LinkedIn logins. Only keep profiles here for people who are OK with that; otherwise, they should clone the repo on their own computer. An app password can read the whole inbox, so its owner can revoke it any time at myaccount.google.com/apppasswords. `run.log` and `debug_fields.json` hold profile answers (address, GPA, EEO answers): ask before sending them to anyone, Claude included. Each profile can also have its own `firms.yaml` to change its searches.
-
-### While it runs
-- It stops at every **review page**. Check the page and decide whether to click Submit yourself, then press **Enter** in Terminal to move on.
-- If it says it **couldn't fill something**, fill it in the browser and **don't click Next**. Press Enter and it continues.
-- **CAPTCHAs** are always yours to do.
-- **If you submit one yourself during any pause**, press Enter (or Continue) as usual: if a confirmation page is open in any tab, the job is marked **submitted** and the run goes on. If it isn't noticed, press **I submitted it** on the web app's pause card instead (in Terminal: type `submitted` and press Enter).
-- Email codes are read from Gmail automatically.
-
----
-
-## 3. Files you fill in
-
-### profile.yaml: applicant details and answers
-To start, copy the template, then fill it in:
-```
-cp profile.example.yaml profile.yaml
-open -e profile.yaml
-```
-
-| Field | What to put |
-|---|---|
-| first_name, last_name, email, phone | The applicant's information. The email is used for new accounts |
-| address1, city, county, state, postal_code, country | The applicant's home address |
-| school, major, degree | e.g. "Hudson New Brunswick", "Finance", "Bachelor". Include the campus: dropdowns list Hudson Camden, Newark and New Brunswick separately, and plain "Hudson" is left for you to pick |
-| school_fallback | Optional. Used only in school dropdowns when `school` isn't listed, e.g. "Hudson" takes the first Hudson option |
-| grad_year, grad_month | Graduation date, e.g. 2028 and "May" |
-| gpa, major_gpa | e.g. "3.6". Leave major_gpa blank to reuse gpa |
-| relocate | "Yes" or "No" |
-| resume_path | The applicant's resume file name. Put the PDF in this folder |
-| transcript_path | The applicant's transcript file name, same folder. Blank if none |
-| cover_letter_path | Optional, same folder |
-| resume_alt_paths, transcript_alt_paths, cover_letter_alt_paths | Optional lists of other versions, e.g. ["resume.docx", "resume_small.pdf"]. When an upload box says "PDF only" or "1MB max" and the main file doesn't fit, the first one that fits is used. If none fits, the run pauses for a manual upload |
-| accept_terms | true = ticks "I agree / I certify" boxes. The applicant is the one certifying |
-| linkedin_share_profile | true = shares the applicant's LinkedIn profile when applying, false = doesn't |
-| linkedin_url | The applicant's LinkedIn profile link, for "LinkedIn profile" boxes |
-| greeting | Optional. An extra Overview headline only this person sees, e.g. `greeting: "You got this."` (one line or a list of up to 5) |
-| phone_country | Country for phone code dropdowns. Default "United States" |
-| work_history (optional) | For "list your past employers" boxes. Blank = "Please see attached resume." |
-| middle_name, pronouns, minor | Optional. Blank = those boxes are left alone |
-| class_year | Optional. Year in school for "class standing" dropdowns, e.g. "Junior" |
-| honors, coursework, skills | Optional. Typed into boxes with those labels, e.g. "Excel, Python, Bloomberg". A box that takes several values (a multi-select list, or a "type and press Enter" tag box) gets one entry per item; `languages` and `locations_ranked` work the same way |
-| sat_score, act_score | Optional. Only fill these if the applicant wants scores shared |
-| locations_ranked | Optional list, best first, e.g. ["New York, NY", "Jersey City, NJ"]. Text boxes get all of them, dropdowns the first |
-| available_from | Optional. Internship start date for "available start date" boxes, e.g. "06/01/2027" |
-| citizenship_status | Optional. For "citizenship status" dropdowns, e.g. "U.S. Citizen". Sponsorship questions still use `answers:` |
-
-**answers:** dropdown, radio and button questions. Each one is a `match` (words to look for in the question) and an `answer` (words in the option to pick). The first match wins, so order matters (keep sponsorship above authorized). The applicant should check:
-- Sponsorship: No. Authorized to work: Yes
-- Background and conduct questions: No
-- Gender, race, Hispanic, veteran: "not wish" (decline to answer). Change these if the applicant wants to answer.
-
-**text_answers:** same idea, but for typed boxes like salary expectations.
-
-**firm_limits (optional):** the most applications to send to one firm, written as `"Firm name": 4`. A tracker firm counts when its name starts with that name, so "Example Bank & Co. LLC" counts for "Example Bank". Sent means submitted, submitted? or check, or flagged interviewing. Once a firm is at its limit, `apply.py` skips its other jobs and writes why in the notes. A link you pass yourself still goes ahead, with a warning.
-
-**essays (optional):** your own pre-written answers for essay boxes ("Why are you interested in...", "Tell us about yourself"). Each one has `keywords` (every word must be in the question) or a `match` regex, an `answer`, and an optional `short` version for tight limits. Answers are cut to the box's word or character limit, ending on a full sentence. They also go into rich-text editor boxes (the ones with a formatting toolbar). Once at least one essay is set, an essay box with no match pauses the run so you can write it yourself. `essays: []` = essay boxes are left for you, as before.
-
-**checkbox_answers (optional):** for "select all that apply" questions. The built-in defaults are:
-- Type of employment: Summer / Internship
-- Days available: every day
-
-Rules in the YAML file need exact formatting: two spaces before `- match`, four before `answer`, and quotes around the text.
-
-### secrets.env: passwords and keys
-Open it with `open -e secrets.env`.
-
-| Key | What it is | Needed? |
-|---|---|---|
-| EMAIL_APP_PASSWORD | Gmail app password for the profile's email (Google Account > Security > 2-Step Verification > App passwords). 16 letters | Yes, for auto codes |
-| WORKDAY_PASSWORD | One password the script uses for every Workday account it creates | Yes, for Workday sites |
-| ICIMS_PASSWORD | One password the script uses for iCIMS accounts; a company password in Profile > Accounts overrides it | Yes, for iCIMS sites |
-| APIFY_TOKEN | From apify.com > Settings > Integrations. Powers the LinkedIn search | Yes, for find_jobs |
-| FIRECRAWL_API_KEY | Only if you add careers_page firms in firms.yaml | Optional |
-
-Never share this file.
-
-### Optional Gmail and Outlook connections
-
-In the web app, open Settings > Email connections to connect an inbox for read-only job email suggestions. Gmail accounts must be added as test users while the shared OAuth app remains in Google's Testing mode. Google Testing refresh tokens expire after seven days. HandsOff warns when about two days remain, then shows **Reconnect** after expiry. If a Gmail connection is older than the age tracking, its expiry can be unknown; reconnect it if a scan cannot refresh access. Outlook connections do not have this seven-day warning.
-
-### firms.yaml: what to search for
-- **search_queries:** the LinkedIn searches. Add or remove lines like `"2027 summer analyst restructuring"`.
-- **locations:** e.g. `["New York", "NJ"]`. Leave `[]` for anywhere.
-- **date_posted:** day, week or month.
-- **apify_build (optional):** pin the LinkedIn scraper to an Apify build ID. Omit it to use the actor's default build.
-- **apify_max_usd_per_run (optional):** skip LinkedIn searches if their maximum estimated cost would pass this dollar limit.
-- **apify_max_usd_per_month (optional):** cap LinkedIn search cost for the current UTC month. HandsOff records estimated reservations and actual result costs in `DATA_ROOT/apify_spend.json`; a failed search keeps its reservation because its cost is unknown. `--estimate` shows searches skipped by either cap.
-- **apify_price_per_1000 (optional):** cost per 1,000 results for the estimate and both caps. The default is $0.40. Set it to the price for your Apify plan.
-- **LinkedIn result shape check:** if more than half of a search's results are missing a title, company, link or posting date, HandsOff skips that search instead of adding malformed rows.
-- **firms (optional):** add a firm's careers link to check it directly every run.
-  `firms.watchlist.yaml` has 27 checked boards (Blackstone, KKR, Houlihan Lokey, Apollo...) ready to copy in. `ATS_MAP.md` says which firms can't be read directly and come in through LinkedIn instead.
-
-#### Adding firms from the watchlist (step by step)
-`firms.watchlist.yaml` has 27 checked boards (Blackstone, KKR, Houlihan Lokey, Apollo...). Nothing in it runs until you copy it into a person's own file.
-1. Give the profile its own search file if needed: `cp firms.yaml profiles/NAME/firms.yaml`. A per-profile file takes precedence. In a source checkout, the shared root `firms.yaml` is used when no profile file exists. In the Mac beta, HandsOff copies the shared `firms.yaml` into its data folder on first use and keeps that copy across app source updates; it does not replace an existing copy.
-2. Open `firms.watchlist.yaml` and copy the firms you want (the `- name:` line plus the lines under it) into the `firms:` list of `profiles/NAME/firms.yaml`. Keep the two-space indent.
-3. Firms marked `# big` (CIBC, KeyBank, Howden...) list every job they have worldwide. Keep their `queries:` line, or add one like `queries: ["2027 summer", "intern"]`. Without it they hit `workday_max_results` and print a NOTE.
-4. Check the plan without spending anything: `python find_jobs.py --profile NAME --estimate`.
-5. Run it: `python find_jobs.py --profile NAME`. New jobs land in that person's tracker as `new`.
-
-Example `profiles/NAME/firms.yaml` firms list:
-```yaml
-firms:
-  - name: Blackstone
-    workday: https://blackstone.wd1.myworkdayjobs.com/en-US/Blackstone_Campus_Careers
-  - name: CIBC                      # big
-    workday: https://cibc.wd3.myworkdayjobs.com/search
-    queries: ["2027 summer", "intern"]
-```
-A firm that isn't on the watchlist and isn't Workday, Greenhouse or Lever (see `ATS_MAP.md`) still comes in through the LinkedIn `search_queries`, or add it as `careers_page:` (needs FIRECRAWL_API_KEY). `--profile all` searches once per distinct firms.yaml, so people who share a file don't double the cost.
-
----
-
-## 4. The tracker (tracker.csv)
-
-Open it with `open tracker.csv`. Every job is one row, and the **status** column says where it stands.
-
-| Status | Meaning |
-|---|---|
-| new | Not tried yet. `apply.py` picks these up |
-| reviewed | Got to the review page. The applicant decides whether to submit |
-| submitted? | Workday: the review page was gone after the pause, so the applicant may have clicked Submit. Check the firm's site |
-| submitted | Submitted: with --auto-submit, or by you during a pause (the notes column says so) |
-| check | Workday: clicked Submit but saw no confirmation (only with --auto-submit). Check the firm's site |
-| manual | LinkedIn Easy Apply. Do it by hand |
-| retry_later | Site blocked it for now (e.g. too many code attempts). Run with --retry later |
-| error: stuck | Ran out of steps before reaching a review page. run.log says where |
-| skipped / error | Skipped, or something broke. The notes column says why |
-
-To redo a job, change its status back to `new` and save.
-
-### Job systems (optional)
-Label each job with the system its application runs on, so you can pick which to run or test:
-
-    python ats_backfill.py                          # dry run: counts for every person, writes nothing
-    python ats_backfill.py --profile NAME --apply   # adds the ats column (keeps a copy of the tracker first)
-
-Then each job in the web app shows its job system and how far that system has been run for real (**Tested to review**, **Partial** or **Untested**), and Applications can filter and sort by it. A LinkedIn job is a guess from the firm's name (ATS_MAP.md), or **Unknown**, until a run reaches the company's site. A tracker without the column works as before.
-
-## Web app extras
-
-These are all in the web app (`python web.py`). Everything here is optional, runs on your own computer and never submits anything.
-
-**Theme.** Settings > Appearance: System (follows your computer, the default), Light or Dark. The whole app changes, sidebar included. The link in the sidebar flips between light and dark in one click.
-
-**This week card.** The sidebar shows how many applications you sent this week against a weekly goal (Settings > Weekly goal, 1 to 50, default 5), your day streak, and what comes next: the next job to apply to, "Running now", or "Needs you". If something closes this week it says so.
-
-**Overview pipeline and charts.** The pipeline shows counts for To apply, At review (or Needs review when approval is on), Submitted, and Interviewing; click a stage to open its Applications filter. The charts can be collapsed to bring the job list higher on screen. Expand them to see 12-week sent/found trends and the status breakdown; click a legend row to open that Applications filter. A "sent" date is the day HandsOff first saw the job as sent. Jobs imported from a sheet, or already sent before this feature existed, use the date they were found instead. Dates are kept in `profiles/NAME/status_history.json` on your computer. Your first real send gets confetti (and a note at 10, 25 and 50 sent). Turn it off in Settings > Celebrations.
-
-**Firm logos.** HandsOff looks for each firm's own site icon by default and shows it when available; otherwise, every job keeps a small tile with the firm's letters (Goldman Sachs is GS). Settings > Firm logos lets you turn icon lookups off. When on, HandsOff contacts only the firm's website for its icon, with no cookies and no profile details; the firm can see your internet address asked for the icon. No logo service is used. Icons are saved in `logo-cache/` (not uploaded to GitHub).
-
-**Bulk actions.** Tick jobs on Applications, then Skip, Mark sent or Retry later. Mark sent asks for a second click. A message offers Undo for 8 seconds. Not available during a run, and jobs already sent can't be skipped or retried this way.
-
-**Saved views.** Above the table, "+ Save this view" keeps the current tab, search and sort under a name (up to 12). The three starter views are "Front office to apply", "Needs a hand" and "Sent". Views live in this browser only, so each computer has its own.
-
-**Export CSV.** Applications > Export CSV saves this view or every job as a spreadsheet file named `handsoff-NAME-DATE.csv`. It opens in Excel or Sheets. Cells that start with `=`, `+`, `-` or `@` get a leading `'` so a posting title can't run as a formula.
-
-**Programs (tracking only).** The Programs tab tracks fellowships, ambassador roles, insight, accelerator, leadership and diversity programs, plus internships you apply to by hand. Nothing on it is ever auto-applied. Each profile keeps two CSVs in `profiles/NAME/programs/` (never uploaded to GitHub), with exactly these 13 columns in this order: `name, organization, type, url, application_platform, deadline, eligibility, paid, hours_per_week, notes, status, source_url, priority`. Load them with `python import_programs.py --profile NAME --kind program FILE.csv` (and `--kind internship` for the internships file; `--dry-run` checks without saving), or with Re-import on the tab. A wrong header rejects the whole file; bad rows are listed with the reason and the rest still import. Running it again updates rows by organization + name and keeps your own My status, notes and submitted date. A row that drops out of the file is kept and marked "Not in latest CSV"; a row moved to the other file keeps your status. Rows show in the file's own order, so pin urgent ones at the top; tick "Sort: priority first" to sort by priority, then the soonest deadline. A link saved in Programs is never auto-applied: `apply.py` refuses it, even with `--yes`. Imported rows are stored in `data/programs.db` (not uploaded). Sample files: `tests/fixtures/programs/`.
-
-**Desktop alerts.** Settings > Desktop alerts: press Turn on, and allow notifications when the browser asks. You get an alert when a run needs you, when a run finishes, and when a job is closing soon, but only while the tab is hidden or the window isn't in front. Pick which kinds you want. If you blocked them, allow notifications for 127.0.0.1 in your browser's site settings (in Chrome or Edge, click the icon left of the address and set Notifications to Allow). On Mac, also check System Settings > Notifications lets your browser show alerts; on Windows, check Focus assist isn't hiding them.
-
-**Retry.** "Retry N" on Overview and Applications (and "Try again" in a job's menu) reruns jobs with status error or retry_later, up to 25 at a time, oldest first. It asks first, opens Chrome and stops at each review page. Needs a hand jobs (manual), "submitted?" and "check" are never included, because they may already be sent or need you.
-
-**Closing dates.** When a posting says "apply by" or "application deadline", HandsOff saves the date when it finds the job. A relative tag such as "Closes in 3 days" shows on the row, amber within 7 days and red within 2. Most postings have no date, and then nothing shows. Set or change one yourself from a job's menu > Set closing date (yours is never overwritten). Overview has a Closing soon card, and you get one reminder a day if something closes within 3 days.
-
-**Application details.** Use the information button at the end of a job row to open its detail drawer. It includes status, posting link, closing date, notes, and a local timeline of status changes made in this browser.
-
-**Command palette and focus mode.** Press `Ctrl/Cmd+K` to jump to a screen, open Settings, change theme, or switch focus mode. Focus mode hides the sidebar while keeping the top controls and an Exit focus button available. `/` still focuses job search.
-
-**Compact rows and Settings.** Choose Compact rows above the Applications list, or in Settings > Workflow, to fit more jobs on screen. Settings categories filter Appearance, Workflow, and Alerts, and the Save/Close buttons stay visible while you scroll.
-
-**Live run progress.** The Live run page shows a four-step progress rail and highlights when the automation is active, finished, or waiting for you. The top bar shows the time of the last tracker or run activity.
-
-**Keyboard shortcuts.** Press `?` anywhere to see them. They do nothing while you type in a box.
-
-| Key | Does |
-|---|---|
-| `?` | Show the shortcut sheet |
-| `/` or Ctrl/Cmd+K | Search jobs |
-| `t` | Switch light and dark |
-| `g` then `o` / `a` / `d` / `r` / `p` | Go to Overview / Applications / Discover jobs / Live run / Profile |
-| `Ctrl/Cmd+K` | Open the command palette |
-| `j` / `k` | Next / previous job |
-| `x` | Tick the job |
-| `o` or Enter | Open the posting |
-| `m` | Open the job's menu |
-| `n` | Add or edit the note |
-| `i` | Mark or unmark interviewing |
-| `1` to `7` | Switch tab |
-| `c` | Continue a paused run (never submits) |
-| Esc | Close menus and dialogs |
-
----
-
----
-
-## 5. Setting up another profile (one-time cleanup)
-For an existing source checkout, run `python new_profile.py NAME --from-root` to keep the old setup in its own folder, then `python new_profile.py NAME` and follow the checklist in section 2. The new profile starts with no logins, no Workday accounts and an empty tracker, so run `python find_jobs.py --profile NAME` for a fresh list.
-
-## If it stops on something new
-Look at `debug_fields.json`. It's a snapshot of the page where it stopped, so send that file along with a screenshot when asking for a fix.
-
----
-
-## 6. Sharing the code with other people (GitHub)
-
-The code lives in a private GitHub repo. Each person's info, passwords, resume, logins and tracker stay on their own laptop.
-`.gitignore` keeps these off GitHub: the whole profiles/ folder, secrets.env, profile.yaml, accounts.json, browser-profile/, every PDF/Word file, tracker files, run.log, debug_fields.json, venv/.
-
-### Owner: first-time upload (once)
-1. On github.com: **New repository** → name `autoapply` → **Private** → don't add a README → Create.
-2. In Terminal:
-```
-cd ~/Desktop/autoapply
-git init
-git add .
-git status
-```
-3. Check the `git status` list. It must NOT show profiles/, secrets.env, profile.yaml, any .pdf, tracker.csv or browser-profile. If it does, stop and ask.
-4. Then (replace YOUR-USERNAME):
-```
-git commit -m "First upload"
-git branch -M main
-git remote add origin https://github.com/YOUR-USERNAME/autoapply.git
-git push -u origin main
-```
-If it asks for a password, GitHub needs a **personal access token**, not your password: github.com → Settings → Developer settings → Personal access tokens → Tokens (classic) → Generate, tick **repo**. Paste it as the password. (Or run `brew install gh`, then `gh auth login`, which handles this for you.)
-5. Add people: repo → **Settings → Collaborators → Add people** → their GitHub username.
-
-### New person: set up (once)
-```
-cd ~/Desktop
-git clone https://github.com/OWNER-USERNAME/autoapply.git
-cd autoapply
 python3 -m venv venv
 source venv/bin/activate
 pip install -r requirements.txt
 playwright install chromium
-python new_profile.py THEIR_NAME
 ```
-Then follow the checklist it prints (profile.yaml, secrets.env, resume and transcript in `profiles/THEIR_NAME/`). Put the shared APIFY_TOKEN in the root `secrets.env`.
 
-### Everyday
-| What | Command |
+On Windows, open Command Prompt in the checkout and run:
+
+```bat
+py -3 -m venv venv
+venv\Scripts\activate
+python -m pip install -r requirements.txt
+playwright install chromium
+```
+
+There is no native Windows app. On Mac, double-click `start.command`; on Windows, double-click `start.bat`. Both start the local web app. You can also run `python web.py` from the activated environment. The dashboard is at `http://127.0.0.1:8765`.
+
+### Create a profile
+
+Create one profile for each person. Replace `NAME` with a short lowercase folder name:
+
+```sh
+python new_profile.py NAME
+```
+
+Fill in `profiles/NAME/profile.yaml`, add that person's resume and transcript PDFs to `profiles/NAME/`, and put personal passwords in `profiles/NAME/secrets.env`. The script prints a checklist. The first application run opens a fresh browser profile for that person to sign in to any sites they use.
+
+Different profiles keep separate trackers, browser sign-ins, passwords, and notes. Add `--profile NAME` to commands that accept a profile. `find_jobs.py --profile all` searches once per distinct search configuration and adds results to each profile's tracker.
+
+## Profiles, answers, and privacy
+
+`profile.example.yaml` lists supported fields. Common entries include name and contact details, school, major, degree, GPA, graduation date, resume and transcript file names, work history, and optional answers. Put the files named in the profile in that profile's folder. Only provide information the applicant wants to share. `accept_terms: true` lets the automation check certification boxes, so use it only when the applicant agrees to those terms.
+
+In `profile.yaml`:
+
+- `answers` holds dropdown, radio, and button rules; the first matching rule wins, so order matters.
+- `text_answers` holds answers for text boxes.
+- `essays` holds saved answers for longer prompts, optionally with keywords or a pattern and a shorter version. An essay prompt without a matching saved answer pauses for you.
+- `never_answer` lists questions that should always pause. Some sensitive question types are left for you unless the profile has a specific rule for them.
+- `firm_limits` can cap how many submitted or interview-tracked jobs count for a firm.
+
+On supported non-Workday forms, saved text can use `{firm}`, `{desk}`, `{location}`, and `{title}` placeholders, and `resumes_by_desk` can choose among resume files. Workday does not currently use those two options.
+
+Use **Profile & answers** in the web app to edit rules and essays, reorder them, and test rules against common questions. The source file remains available for editing. Keep GPA and other answers current and check them on each review page.
+
+Personal keys such as `WORKDAY_PASSWORD`, `ICIMS_PASSWORD`, and `EMAIL_*` belong in the person's `secrets.env`, not the shared root file. The root `secrets.env` is for shared service keys such as `APIFY_TOKEN` and optional `FIRECRAWL_API_KEY`. On a Mac with keychain support, passwords saved in Settings can be stored in the macOS keychain; shared search keys remain in the root file. Never commit secrets or profile files.
+
+Profiles and application files are local to the computer. The Mac beta and source checkout have separate data. Whoever can access the computer account can access its local profiles. Check logs and debug snapshots for personal details before sharing them.
+
+## Search for jobs
+
+Run a cost preview before a LinkedIn search:
+
+```sh
+python find_jobs.py --estimate
+python find_jobs.py --profile NAME
+```
+
+`firms.yaml` controls LinkedIn search phrases, locations, and optional direct company career pages. Add a per-profile `profiles/NAME/firms.yaml` to customize searches for that person. `firms.watchlist.yaml` contains example career pages to copy. `ATS_MAP.md` describes known employer application systems. A direct `careers_page` source needs `FIRECRAWL_API_KEY`. LinkedIn searches use Apify and may incur charges; the estimate calls no search service. Optional per-run and monthly search spending caps are available in `firms.yaml`.
+
+Search results are filtered for the configured season and role types before they are added to `profiles/NAME/tracker.csv`. Check the company and posting before applying; listings can be stale or misclassified. `python tracker_review.py --profile NAME` reports likely duplicates and previously sent applications without changing anything. Add `--apply` only after reviewing its proposed changes; it makes a backup first.
+
+## Applications and review safeguards
+
+The web app provides Overview, Applications, Discover jobs, and Live run screens. The command-line equivalents are:
+
+| Task | Command |
 |---|---|
-| Get everyone's latest fixes | Nothing to do: HandsOff updates itself each time it opens (see below) |
-| Share a fix you made | `git add .` → `git commit -m "what you fixed"` → `git push` |
-| See what you changed | `git status` |
+| Find postings | `python find_jobs.py --profile NAME` |
+| Apply to new tracker rows, at most 25 | `python apply.py --profile NAME --yes` |
+| Limit a run | `python apply.py --profile NAME --yes --limit 3` |
+| Retry `retry_later` rows | `python apply.py --profile NAME --yes --retry` |
+| Open a specific posting | `python apply.py --profile NAME "JOB_URL"` |
+| Open the tracker | `open profiles/NAME/tracker.csv` on Mac |
 
-**Automatic updates.** Each time HandsOff opens (HandsOff.app, start.command, start.bat or `python web.py`), it gets the newest version from GitHub first, installs any new packages it needs, then starts. While it's open it checks every 30 minutes and shows "A new version of HandsOff is ready" with an **Update and restart** button (not during a run). Your profiles, trackers, passwords and resumes are never part of an update and are never touched.
-If this copy was left on a test branch, it switches back to main by itself (the test branch stays on the computer). It skips the update, says why, and starts the version you have when: there's no internet; you changed one of HandsOff's own files (it names them); this copy has its own saved commits; or the test branch has commits main doesn't have yet. Working on a branch on purpose: create an empty file named `.stay-on-branch` in the folder (`touch .stay-on-branch`; it's never uploaded) and HandsOff stays on your branch, or turn updates off completely with `HANDSOFF_NO_UPDATE=1 python web.py`. To update by hand: `python updater.py` (`--check` only looks). Copies from before auto-update: see "Had HandsOff before it updated itself?" in README.md.
+`--yes` skips the terminal confirmation prompt; it does not mean submit the application. By default, the run pauses at the site's review page. Check the answers and decide whether to submit on the site yourself, then continue the run. CAPTCHA, verification-code, and unanswered-field steps also need you. Easy Apply postings are marked for manual handling. The web app does not submit applications. The CLI has an explicit `--auto-submit` option that can submit applications on supported flows; do not use it unless you intend that.
 
-If `git pull` says there's a conflict, don't guess: send a screenshot.
-Before every `git push`, glance at `git status` to make sure no personal file slipped in.
+The tracker status describes what happened:
 
-## LinkedIn pacing (R6)
-To keep your LinkedIn account safe, HandsOff opens LinkedIn job pages slowly: a random 20 to 60 second wait before each one (not before the first of a run), at most 40 per day, and none between 23:00 and 07:00 in batch and retry runs. A job that is held back keeps its status and gets a short note, and the next run picks it up. Company-site jobs are not affected. Links you pass yourself are never refused, they only get the wait and a warning.
+| Status | Meaning |
+|---|---|
+| `new` | Not tried yet |
+| `reviewed` | Reached a review page; you decide whether to submit |
+| `submitted` | Submitted manually during a pause or with explicit `--auto-submit` |
+| `submitted?` | A Workday review page disappeared after a pause; check the employer's site |
+| `check` | Explicit auto-submit clicked Submit but could not confirm the result |
+| `manual` | Complete this application by hand |
+| `retry_later` | The site blocked or deferred the attempt |
+| `review` / `ineligible` | Held for your approval or eligibility review when approval rules are on |
+| `skipped` / `error` | Skipped or stopped; see the notes column |
 
-Keys in profile.yaml (all optional):
-- `linkedin_pacing: true` (`false` turns it all off)
-- `linkedin_daily_cap: 40` (`0` = no cap; counted per local day in `profiles/<name>/pacing.json`)
-- `linkedin_gap_seconds: [20, 60]` (min, max, max 600)
-- `linkedin_night: "23:00-07:00"` (`""` = no night window)
+Close the tracker in Excel or Numbers before a run so the app can save it. Change a row back to `new` if you want to retry it.
 
-To turn it off, set `linkedin_pacing: false`.
+Optional safeguards include:
 
-## Questions HandsOff always leaves to you (R1)
-HandsOff never makes up an answer to these: criminal history, disability, salary or pay expectations, and relatives or family who work at the firm.
-It fills the rest of the page, then pauses once and lists them with the reason. Answer them in the browser, don't click Next or Submit, and press Continue.
-If you write a rule about the subject in `answers:` (for example `match: "salary"`), HandsOff uses it. A broad rule like "have you ever" does not count.
-To add your own never-answer questions, put regexes under `never_answer:` in profile.yaml. These always pause, even if a rule matches.
-To let a subject be answered by rules again, list it under `allow_auto:` (criminal, disability, salary, relatives).
-A wrong pattern or name is refused with a clear message before the run starts. This works with `profile_answers_first` on or off.
+- `require_approval` to hold discovered jobs for review before they can run.
+- LinkedIn pacing settings such as `linkedin_gap_seconds`, `linkedin_daily_cap`, and `linkedin_night`; batch and retry runs observe them.
+- `quiet_hours` and `daily_application_cap` for batch and retry runs.
+- `--queue N` or the web app's **Fill first, review after** switch to fill several applications to their review pages, then inspect them one at a time. Urgent pauses still stop immediately; queue size is 1 to 10, and Workday and Easy Apply use their normal flow.
+- `confidence_outlines: true` to show confidence colors for filled fields at a review pause.
 
-## Live picture of the browser (R24)
+These settings do not replace checking the site, answers, eligibility, or certification language yourself.
 
-In Live run, a small card shows a recent picture of the browser page, for when Chrome is behind other windows. The run takes the picture right before every pause, so while it waits for you the card shows the page that needs you. Click it to see it larger. While a password box is on the page, the card says so and shows no picture.
+## Programs, scholarships, firms, and calendar
 
-- The picture is a file in your own folder (`live.jpg`, `live.json`), removed when the run ends. It is never in a problem report and never uploaded.
-- Settings > "Show a live picture of the browser" hides the card in this browser.
-- `live_thumbnail: false` in profile.yaml stops the run from taking pictures at all.
-- Workday applications don't take pictures yet.
+These screens are for tracking. Their records are separate from the job tracker, and they are never auto-applied to.
 
-## Pause timer, quiet hours and a daily cap (R7)
+### Programs
 
-- The Live run screen shows how long the run has been waiting for you at a pause ("Waiting 12 min"). It updates every 30 seconds and survives a page reload.
-- `quiet_hours: "23:00-07:00"` in profile.yaml: batch and retry runs start no new application in that window. The one in progress finishes.
-- `daily_application_cap: 20`: batch and retry runs stop after that many applications started in a local day (`0` = no cap).
-- When either one applies, the run ends with a line like `Stopped: Daily application cap reached (20) 2026-11-29`. Jobs not reached keep their status.
-- Links you pass by hand only get a warning. These keys are separate from `linkedin_pacing`: turning that off does not turn them off.
+Programs tracks fellowships, insight and leadership programs, and internships you apply to by hand. Import CSV files with the exact 13-column header:
 
-## Placeholders in saved answers (R10)
-In `essays:` and `text_answers:` you can write `{firm}`, `{desk}`, `{location}` and `{title}`. Each application fills them from that job, for example `I want to join {firm}'s {desk} team in {location}.`
-The text is filled first and cut to the box's length afterwards, so a long firm name can make HandsOff use the `short` version.
-To type a real brace, write `{{` or `}}`. This only applies to an answer that has a placeholder; any other answer is typed exactly as written.
-If the job has no value (say no desk) or the name is unknown (like `{salary}`), the box stays empty and the run pauses once and lists it. Dropdown and radio `answers:` never use placeholders. Workday applications do not fill them yet.
+`name, organization, type, url, application_platform, deadline, eligibility, paid, hours_per_week, notes, status, source_url, priority`
 
-## A resume per desk (R16)
-If you keep one resume per kind of job, list them in profile.yaml:
-```yaml
-resumes_by_desk:
-  "IB|investment banking": resume-ib.pdf
-  "S&T|sales|trading": resume-st.pdf
+```sh
+python import_programs.py profiles/NAME/programs/programs.csv --profile NAME --kind program --dry-run
+python import_programs.py profiles/NAME/programs/programs.csv --profile NAME --kind program
 ```
-Each pattern is a regex, any case. For each application the first pattern that matches the job's desk wins, else the first that matches its title; no match uses `resume_path`. Put the files in your profile folder (or give a full path). If the site's box doesn't take that file (PDF only, size limit), the next file in `resume_path` and `resume_alt_paths` is tried. A missing file is noted in the log and `resume_path` is used. The Health check lists each file. Workday applications do not use this yet.
 
-## Fill first, review after (R20)
-`python apply.py --yes --queue 5` fills up to 5 applications to their review page first, each in its own browser tab, without stopping between them. Then it brings each tab to the front, one by one, for you to check. HandsOff never clicks Submit.
+Use `--kind internship` for the internship file. Re-import updates the imported fields while keeping your own status and notes. Imports are stored in the local `data/programs.db`, not `tracker.csv`. A URL in Programs is not an application command; apply on the sponsor's site and update your tracking status.
 
-- N is 1 to 10. Only for batch and `--retry` runs, and not with `--auto-submit`.
-- Pauses that need you right away (CAPTCHA, emailed code, fields it can't answer) still happen at once.
-- Workday and LinkedIn Easy Apply rows run the normal way, in place.
-- A review page that expired while waiting is reloaded once; if the form is gone the row becomes `retry_later`.
-- If HandsOff closes mid-queue, rows not yet reviewed keep their status and get a note.
-- In the web app, Applications has a switch, "Fill first, review after" (off by default, remembered per browser). When it is on, the apply buttons start the run with `--queue 5`. The Live run strip reads "Filling 2 of 5", then "Review 1 of 4", and a "Queued" list at each pause shows which applications wait. Runs for links you pick by hand ignore the switch.
+### Scholarships
 
-## Confidence colors on the review page (R15)
-Off by default. Put `confidence_outlines: true` in profile.yaml and, at a review page, each field HandsOff filled gets a colored outline: green = sure (your own answer), amber = check (a built-in rule), red = guess. A small legend sits in the bottom right corner. The same levels as the "What I filled" sheet. The outlines are removed before anything is clicked and when you press Enter. Only review pages are painted; Workday is not wired yet.
+Scholarships can be imported from a CSV or discovered from Scholarship America. A scholarship is added to your list only after you accept it from the review queue. Discovery runs only when you ask; it is not scheduled. It normally checks open and opening-soon pages, with a daily request cap. A dry run reports the crawl plan and request use without fetching scholarship pages.
 
-## Disk use (R13)
-Settings > Disk use shows how much space HandsOff uses: your data folder and, in the Mac app, its app versions, Python environments, browsers and logs. It only shows sizes; nothing is deleted from the page. The Mac app removes old browser builds on its own once no kept version needs them. If an update needs a big download, the launcher window offers "Start the current version now, update next time".
+```sh
+python discover_scholarships.py --profile NAME run --dry-run
+python discover_scholarships.py --profile NAME run
+python discover_scholarships.py --profile NAME queue
+python discover_scholarships.py --profile NAME show ID
+python discover_scholarships.py --profile NAME accept ID
+python discover_scholarships.py --profile NAME reject ID
+python discover_scholarships.py --profile NAME ignore ID
+```
 
-## What's new card (R18)
-After HandsOff updates, the Overview shows "What's new since you last opened HandsOff": up to 10 titles of the changes merged since the version this browser last saw, and "and N more" when there are more. Click Dismiss to hide it. The first time you open HandsOff nothing is shown. The list holds titles only, no descriptions or names. Which version you last saw is kept in this browser.
+Use `--include-closed` to put closed pages in the queue, and `--only N` to limit pages fetched in one run. `reject` can be shown again if the page reopens; `ignore` suppresses it. You can inspect saved HTML offline with `discover_scholarships.py parse FILE.html`.
 
-## Passwords in the keychain (R12)
-On a Mac, the Gmail app password, Workday password and iCIMS passwords (shared and per company) you save in HandsOff go into the macOS keychain instead of `profiles/NAME/secrets.env`. If a profile still has them in plain text, Settings > Passwords lists which ones (never the values) and "Move my passwords to the keychain" moves them: each is copied, read back, and only then removed from the file. The Doctor screen warns while any are left in the file. Without a keychain (some Linux setups) nothing changes: passwords stay in secrets.env. Shared keys (APIFY_TOKEN, FIRECRAWL_API_KEY) always stay in the root secrets.env. The keychain doesn't move with your files to a new Mac; set the passwords again there.
+For manual scholarship lists, `import_scholarships.py FILE.csv --profile NAME --dry-run` checks a CSV before import. The header is exactly:
 
-## Editing question rules and essays (R2)
-Profile & answers > Question rules lets you add, change, delete and reorder your answers without editing the file: dropdown and Yes/No rules, text box answers, and a "Never answer" list of patterns that always pause for you. The first pattern that matches a question wins, so order matters; use the arrow buttons to move a rule. At the top, "Common questions" shows how many everyday questions get an answer and lists the rest, each with an "Add a rule" button that fills in a pattern for you. The Essays tab does the same for saved essay answers (keywords or a pattern, the answer, and an optional short version). Saving keeps the comments in profile.yaml and a backup copy, refuses a broken pattern (it tells you which row), and waits while a run is going. Edit file still shows the whole file.
+`organization, name, cycle_year, url, source_url, award_min, award_max, award_type, renewable, need_based, recommendations, eligibility, notes, deadline, status, priority, last_verified`
 
-## Blank fields before a batch (R8)
-On Applications, next to the Apply buttons, HandsOff may say "3 fields the next jobs usually ask for are blank: phone, gpa, available from". It looks at the forms it has filled before for the same job systems as your next 10 jobs and names the profile fields those forms asked for that your profile leaves blank. It shows names only, never values, and never stops a run. "Fix in Profile" opens your details. Nothing shows until HandsOff has seen at least one form.
+Export with `python import_scholarships.py --profile NAME --export OUT.csv`; add `--with-mine` to include your status, notes, submitted dates, and flagged rows. Scholarship records are kept in their own tables in `data/programs.db`, not in the job tracker. Apply on the scholarship provider's site yourself.
 
-## Firms (R21)
-The Firms screen lists every firm in your tracker and Programs. Pick one to see its jobs and their status, its programs, and your own notes: contacts (name, role, how you met), interview dates and free notes. Notes are saved in `profiles/NAME/firm_notes.json` on this computer only. They are never in a problem report, and you can save them while a run is going.
-## Move to a new Mac (R19)
-Settings > Move to a new Mac saves this profile (profile.yaml, tracker, resume and other files, notes) in one encrypted file, up to 85 MB, using a passphrase you choose (8 characters or more). Chrome sign-ins stay behind. Passwords kept in the keychain are only included if you tick "Include passwords from the keychain"; passwords still in the profile's `secrets.env` are part of the encrypted profile copy. On the new Mac, open HandsOff, go to the same place, choose the file and type the passphrase. It never overwrites a profile that already exists; give it a new name instead. A wrong passphrase changes nothing. From Terminal: `python move_mac.py export NAME OUT.handsoff [--include-passwords]` and `python move_mac.py import FILE.handsoff [--as NEW_NAME]`.
+### Firms and Calendar
 
-## Calendar (R22)
-The Calendar screen shows a month of dates in one place: closing dates of jobs you haven't sent yet, Programs deadlines, and the interview dates you saved on the Firms screen. Use the arrow buttons or PageUp / PageDown to change the month, and Today to come back. Export .ics downloads the same dates for Apple Calendar, Google Calendar or Outlook; importing it again updates the events instead of adding copies.
+The Firms screen groups firms found in your tracker and Programs. You can keep local contacts, notes, and interview dates for each firm. The Calendar screen combines unsent job closing dates, Programs deadlines, and interview dates recorded on Firms. Use its month controls or export an `.ics` file for a calendar app.
+
+## Settings and optional tools
+
+- **Email connections:** Optional Gmail or Outlook access can suggest likely interview, deadline, follow-up, or materials-request messages. It is read-only: HandsOff does not send, delete, or mark messages as read. Suggestions stay local until you accept them. Provider setup and access prompts are shown in Settings.
+- **Email verification codes:** To read a verification code from an inbox during an application, configure the profile's email address and IMAP settings in `secrets.env`. Gmail commonly uses an App Password. If not configured or the code is not found, HandsOff pauses for you to enter it.
+- **Keychain:** On supported Macs, use Settings > Passwords to move personal plain-text passwords into the macOS keychain. The move copies and verifies each secret before removing it from the file. Keychain entries do not move with the profile to a new Mac.
+- **New season:** `python new_season.py --profile NAME --year YEAR` previews a season rollover. Add `--apply` to archive the old tracker and update season settings. If `firms.yaml` is shared, HandsOff asks before changing it for every profile.
+- **Disk use:** Settings > Disk use reports storage; it does not delete files.
+- **Move a profile to another Mac:** Settings > Move to a new Mac creates an encrypted `.handsoff` file using a passphrase you choose. Browser sign-ins stay behind. Keychain passwords are included only if you choose to include them; passwords still in `secrets.env` are part of the encrypted profile. Import does not overwrite an existing profile. See [move commands](#move-a-profile-with-the-cli).
+- **Appearance and workflow:** Theme, compact rows, saved views, keyboard shortcuts, alerts, focus mode, and local export options are optional. Settings and the `?` shortcut sheet describe the available controls.
+
+## Move a profile with the CLI
+
+```sh
+python move_mac.py export NAME NAME.handsoff
+python move_mac.py export NAME NAME.handsoff --include-passwords
+python move_mac.py import NAME.handsoff --as NEW_NAME
+```
+
+The passphrase is requested interactively and is not put on the command line. Choose at least eight characters. An encrypted profile file can be up to 85 MB. Browser sign-ins are not included. `--include-passwords` includes keychain passwords; plain-text secrets in the profile are already part of the encrypted file. Import under a new profile name if that profile already exists.
+
+The move file contains the selected profile folder. It does not include the shared Programs and Scholarships database or Scholarship America discovery queue, so those records are not transferred by this feature.
+
+## Move from the old root layout
+
+The legacy single-person layout is supported through **January 14, 2027**. From January 15, 2027, if there is no profile folder, create one before running job commands.
+
+For a copy that preserves the old root files, run:
+
+```sh
+python migrate.py --name NAME
+```
+
+This copies the old profile into `profiles/NAME/`, including Programs and Scholarships records. It leaves the old root profile and tracker in place.
+
+Migration carries accepted Programs and Scholarships list records, but not the Scholarship America discovery queue or its crawl history.
+
+To move the old root files into a new profile instead, use this before the cutoff:
+
+```sh
+python new_profile.py NAME --from-root
+```
+
+That moves the root profile files, tracker, account/browser files, documents, and personal keys from root `secrets.env` into the new profile. Shared keys remain in root `secrets.env`. Use one migration path, not both on the same data.
+
+## Troubleshooting
+
+- If the tracker will not save, close it in Excel or Numbers and try again.
+- If an application pauses, follow the message in Live run or the terminal. Fill any missing field yourself, then continue without clicking Next or Submit unless you intend to proceed on the employer's site.
+- If a form keeps stopping on a question, review the question rules in Profile & answers. Do not add a rule unless the applicant's answer is certain.
+- If a run fails, inspect the notes column and, when needed, `profiles/NAME/run.log` and `profiles/NAME/debug_fields.json`. These can contain personal answers; review them before sharing.
+- If the browser is already open for a profile, wait for that person's run to finish before starting another. Different profiles can run separately.
+
+For project context and implementation details, see [CLAUDE.md](CLAUDE.md). For Mac release details, see [docs/mac-beta-distribution.md](docs/mac-beta-distribution.md).

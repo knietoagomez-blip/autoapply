@@ -63,6 +63,8 @@ ROUTES = {  # (method, path) -> "module.function"
     ("POST", "/api/move/export"): "move_mac.handle_export",  # R19
     ("GET", "/api/move/download"): "move_mac.handle_download",  # R19
     ("POST", "/api/move/import"): "move_mac.handle_import",  # R19
+    ("GET", "/api/calendar"): "calendar_feed.handle_get",  # R22
+    ("GET", "/api/calendar.ics"): "calendar_feed.handle_ics",  # R22
 }
 
 

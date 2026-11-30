@@ -405,3 +405,6 @@ Profile & answers > Question rules lets you add, change, delete and reorder your
 
 ## Blank fields before a batch (R8)
 On Applications, next to the Apply buttons, HandsOff may say "3 fields the next jobs usually ask for are blank: phone, gpa, available from". It looks at the forms it has filled before for the same job systems as your next 10 jobs and names the profile fields those forms asked for that your profile leaves blank. It shows names only, never values, and never stops a run. "Fix in Profile" opens your details. Nothing shows until HandsOff has seen at least one form.
+
+## Firms (R21)
+The Firms screen lists every firm in your tracker and Programs. Pick one to see its jobs and their status, its programs, and your own notes: contacts (name, role, how you met), interview dates and free notes. Notes are saved in `profiles/NAME/firm_notes.json` on this computer only. They are never in a problem report, and you can save them while a run is going.

@@ -108,6 +108,10 @@ def read_secret_names(name):
                 continue
             if v.strip().strip("'\""):
                 have[k] = True
+    if name != ROOT_NAME:  # R12: personal keys kept in the keychain (names only, never values)
+        import secret_store
+        for k in secret_store.names(name):
+            have[k] = True
     for k in ("APIFY_TOKEN", "FIRECRAWL_API_KEY"):
         if os.environ.get(k):
             have[k] = True
@@ -283,6 +287,16 @@ def save_secret(name, key, value):
         raise ValueError("Enter one line of text.")
     personal = {"EMAIL_APP_PASSWORD", "EMAIL_ADDRESS", "EMAIL_IMAP_HOST", "WORKDAY_PASSWORD", "ICIMS_PASSWORD"}
     target = (folder(name) / "secrets.env") if name != ROOT_NAME and key in personal else DATA_ROOT / "secrets.env"
+    if name != ROOT_NAME and key in personal:  # R12: the keychain when there is one; the plain line goes
+        import secret_store
+        if secret_store.available():
+            if value and not secret_store.set(name, key, value):
+                pass  # keychain refused it: keep it in secrets.env as before
+            else:
+                if not value:
+                    secret_store.delete(name, key)
+                secret_store.drop_lines(target, [key])
+                return {key: bool(value)}
     target.parent.mkdir(parents=True, exist_ok=True)
     old = target.read_text(encoding="utf-8").splitlines() if target.exists() else []
     kept = [line for line in old if line.split("=", 1)[0].strip().removeprefix("export ").strip() != key]
@@ -763,7 +777,10 @@ class Handler(BaseHTTPRequestHandler):
 
     def _ext(self, method, path, name, args):
         """A route from webext.ROUTES: a dict goes out as JSON, a webext.Raw as it is."""
-        out = webext.dispatch(_Web(), method, path, name, args)
+        try:
+            out = webext.dispatch(_Web(), method, path, name, args)
+        except webext.Conflict as e:  # R2
+            return self._send(409, {"error": str(e)})
         if isinstance(out, webext.Raw):
             return self._send(200, out.data, out.ctype, out.headers)
         return self._send(200, out)

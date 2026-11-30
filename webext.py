@@ -5,7 +5,8 @@ own module instead of editing do_GET / do_POST. A handler is called as fn(web, n
   web  = the web module (web.folder, web.tracker_file, web.LOCK, web.check_idle, web.needs_approval...)
   name = the person's profile name
   args = the JSON body (POST) or the parsed query dict (GET, values are lists)
-and returns a dict (sent as JSON) or a Raw (sent as is). ValueError gives a 400, KeyError a 404.
+and returns a dict (sent as JSON) or a Raw (sent as is). ValueError gives a 400, KeyError a 404,
+Conflict (a ValueError) a 409.
 """
 import importlib
 
@@ -47,10 +48,20 @@ ROUTES = {  # (method, path) -> "module.function"
     ("GET", "/api/queue"): "queue_view.handle_get",  # R20
     ("GET", "/api/disk"): "disk.handle_get",  # R13
     ("GET", "/api/whatsnew"): "release_notes.handle_get",  # R18
+    ("GET", "/api/secrets/move"): "secret_store.handle_get",  # R12
+    ("POST", "/api/secrets/move"): "secret_store.handle_post",  # R12
+    ("GET", "/api/profile/rules"): "profile_edit.handle_get",  # R2
+    ("POST", "/api/profile/rules"): "profile_edit.handle_rules",  # R2
+    ("POST", "/api/profile/essays"): "profile_edit.handle_essays",  # R2
+    ("GET", "/api/profile/coverage"): "profile_edit.handle_coverage",  # R2
     ("GET", "/api/scholarships"): "scholarships.handle_list",  # tracking only
     ("POST", "/api/scholarships/annotate"): "scholarships.handle_annotate",
     ("POST", "/api/scholarships/import"): "scholarships.handle_import",
 }
+
+
+class Conflict(ValueError):
+    """Raise from a handler for a 409 (a run is going, or the file changed since the page loaded)."""
 
 
 class Raw:

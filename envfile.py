@@ -4,7 +4,9 @@ from pathlib import Path
 
 
 def load_secrets(path="secrets.env", skip=()):
+    """skip: key names to leave out, or a function key -> True to leave it out (R12)."""
     p = Path(path)
+    leave = skip if callable(skip) else (lambda k: k in skip)
     if not p.exists():
         return
     for line in p.read_text(encoding="utf-8").splitlines():
@@ -13,7 +15,7 @@ def load_secrets(path="secrets.env", skip=()):
             continue
         k, v = line.split("=", 1)
         k, v = k.strip(), v.strip().strip("'\"")
-        if k in skip:
+        if leave(k):
             continue
         if k and v:  # file wins over anything exported earlier
             os.environ[k] = v

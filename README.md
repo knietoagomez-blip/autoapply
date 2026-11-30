@@ -70,6 +70,9 @@ Each applicant has their own folder in `profiles/` with their profile, secrets, 
 
 Personal keys (`EMAIL_*`, `WORKDAY_PASSWORD`, `ICIMS_PASSWORD`) are only read from the person's own `secrets.env`, never from the root file or the shell, so they can't leak between people. Two different people can run at the same time; the same person can't run twice at once (their browser profile would be in use).
 
+## Move a profile to a new Mac
+Settings > Move to a new Mac exports one profile as an encrypted `.handsoff` file (up to 85 MB). Choose a passphrase of at least eight characters. Browser sign-ins stay behind. Keychain passwords are included only when you select **Include passwords from the keychain**; passwords still in that profile's `secrets.env` are part of the encrypted copy. Import it in Settings on the new Mac. HandsOff won't overwrite an existing profile; choose a new name instead. See [START_HERE.md](START_HERE.md#move-to-a-new-mac-r19) for the Terminal commands.
+
 ## Use
 **Easiest: the web app.**
 ```

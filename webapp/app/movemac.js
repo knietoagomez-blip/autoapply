@@ -26,9 +26,10 @@ HO.on("settings-open",()=>{
       const href=`/api/move/download?file=${encodeURIComponent(j.file)}&person=${encodeURIComponent(S.person)}&token=${encodeURIComponent(TOKEN)}`;
       out.innerHTML=`Ready${j.passwords?`, with ${j.passwords} password${j.passwords===1?"":"s"}`:""}. <a class="btn small" download href="${href}" id="moveDownload">Download ${esc(j.file)}</a>`}
     catch(err){out.textContent=err.message}
-    finally{btn.disabled=false;p1.value="";p2.value=""}};
+    finally{btn.disabled=false;p1.value="";p2.value="";document.getElementById("moveExpPw").checked=false}};
   im.onsubmit=async e=>{e.preventDefault();const out=document.getElementById("moveImpOut"),f=document.getElementById("moveImpFile").files[0],pass=document.getElementById("moveImpPass");
     if(!f){out.textContent="Choose a .handsoff file.";return}
+    if(f.size>85*1024*1024){out.textContent="The move file is too large (up to 85 MB).";return}
     const btn=im.querySelector("button");btn.disabled=true;out.textContent="Importing…";
     try{const data=b64(await f.arrayBuffer());
       const j=await api("/api/move/import",{data,passphrase:pass.value,new_name:document.getElementById("moveImpName").value.trim()});

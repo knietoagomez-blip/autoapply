@@ -37,6 +37,8 @@ For a short path from installation to first run, see [the setup steps](START_HER
 
 Search and form support varies by employer and application system. Some pages still need you to complete a step manually. HandsOff is not a guarantee that a posting is current or that an application is complete.
 
+Tracker status names are `new`, `reviewed`, `submitted`, `submitted?`, `check`, `manual`, `skipped`, `error`, and `retry_later`. When `require_approval` is on, `review` and `ineligible` are also used. See the [status guide](START_HERE.md#the-tracker-status-describes-what-happened) for what each means.
+
 ## Review and privacy
 
 Normal runs pause before the final application submission so you can review the site and decide. The web app does not submit applications. The command-line tool has an explicit `--auto-submit` option; it can submit where supported, so do not use that option unless you intend it.

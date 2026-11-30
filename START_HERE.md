@@ -99,13 +99,15 @@ The tracker status describes what happened:
 |---|---|
 | `new` | Not tried yet |
 | `reviewed` | Reached a review page; you decide whether to submit |
-| `submitted` | Submitted manually during a pause or with explicit `--auto-submit` |
-| `submitted?` | A Workday review page disappeared after a pause; check the employer's site |
-| `check` | Explicit auto-submit clicked Submit but could not confirm the result |
+| `submitted` | Submission was confirmed after you submitted during a pause or used CLI `--auto-submit` |
+| `submitted?` | A Workday review page disappeared after a pause; submission may have occurred, so check the employer's site |
+| `check` | CLI `--auto-submit` clicked Submit but could not confirm the result |
 | `manual` | Complete this application by hand |
-| `retry_later` | The site blocked or deferred the attempt |
-| `review` / `ineligible` | Held for your approval or eligibility review when approval rules are on |
-| `skipped` / `error` | Skipped or stopped; see the notes column |
+| `skipped` | The job was skipped; check the notes column for why |
+| `error` | The run stopped with an error; check the notes column |
+| `retry_later` | The site blocked or deferred the attempt; use `--retry` to try these rows again |
+| `review` | Waiting for your approval before applying; only used when `require_approval` is on |
+| `ineligible` | Marked ineligible during approval review; only used when `require_approval` is on |
 
 Close the tracker in Excel or Numbers before a run so the app can save it. Change a row back to `new` if you want to retry it.
 

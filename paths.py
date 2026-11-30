@@ -6,7 +6,7 @@ Each applicant gets a folder:  profiles/<name>/
 
 Pick the person with  --profile NAME  (or AUTOAPPLY_PROFILE=NAME).
 With exactly one folder in profiles/ you can leave it out.
-With no profiles/ folder at all, the old layout (files in the repo root) still works.
+The old root layout is supported through Jan 14, 2027; afterward move it with `python migrate.py --name NAME`.
 """
 import os
 import shutil
@@ -14,6 +14,7 @@ import sys
 from pathlib import Path
 
 import yaml
+import profile_layout
 
 ROOT = Path(__file__).resolve().parent
 # Packaged builds keep mutable applicant data outside the replaceable app bundle. In a
@@ -63,9 +64,12 @@ def _arg_profile(argv):
 
 
 def list_profiles():
-    if not PROFILES.is_dir():
-        return []
-    return sorted(p.name for p in PROFILES.iterdir() if p.is_dir() and (p / "profile.yaml").exists())
+    return profile_layout.profiles(DATA_ROOT)
+
+
+def require_profiles(data_root=None, today=None, allow_empty=False):
+    """Fail before a CLI command reads settings or opens a tracker without a supported profile."""
+    return profile_layout.require_profiles(data_root or DATA_ROOT, today=today, allow_empty=allow_empty)
 
 
 def _pick(argv=None):
@@ -89,6 +93,9 @@ class Person:
     """All file locations for one applicant (name=None means the old root layout)."""
 
     def __init__(self, name):
+        if name is None and not profile_layout.legacy_allowed():
+            print(profile_layout.ROOT_MIGRATION_MESSAGE, file=sys.stderr)
+            raise SystemExit(2)
         self.name = name
         self.dir = PROFILES / name if name else DATA_ROOT
         d = self.dir
@@ -182,10 +189,16 @@ class Person:
 
 
 _SCRIPT = Path(sys.argv[0]).name
-NAME = None if _SCRIPT == "new_profile.py" else _pick()
+_NO_PROFILES_AFTER_CUTOFF = not list_profiles() and not profile_layout.legacy_allowed()
+NAME = None if _SCRIPT == "new_profile.py" or _NO_PROFILES_AFTER_CUTOFF else _pick()
 if NAME == "all" and _SCRIPT != "find_jobs.py":
     raise SystemExit("--profile all only works with find_jobs.py. Apply runs one person at a time.")
-if NAME == "all":
+if _SCRIPT == "new_profile.py" or _NO_PROFILES_AFTER_CUTOFF:
+    # Setup and guarded CLI entry points must not create Person(None), which would
+    # activate the root layout or copy shared settings before their own checks run.
+    ACTIVE = None
+    EVERYONE = []
+elif NAME == "all":
     ACTIVE = None  # find_jobs.py --profile all handles each person itself
     EVERYONE = [Person(n) for n in list_profiles()]
 else:

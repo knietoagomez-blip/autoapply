@@ -63,6 +63,8 @@ Each person has their own folder in `profiles/` (their profile.yaml, secrets.env
 
 With only one folder in `profiles/` you can leave `--profile` out. Two different people can run at the same time in two Terminal windows, since each has their own browser. The same person can't run twice at once.
 
+The old single-person layout in the repo root remains supported through January 14, 2027. From January 15, when no profile folder exists, `apply.py` and `find_jobs.py` ask you to migrate first. Run `python migrate.py --name NAME` to copy the root data into `profiles/NAME/`; the root profile and tracker remain in place, and Programs and Scholarships records are copied while the original rows remain. `python new_profile.py NAME --from-root` is also available to move those files.
+
 New person checklist (`new_profile.py` prints it too):
 1. Fill in `profiles/NAME/profile.yaml`.
 2. Put their Gmail app password and a Workday password in `profiles/NAME/secrets.env`.
@@ -405,3 +407,11 @@ Profile & answers > Question rules lets you add, change, delete and reorder your
 
 ## Blank fields before a batch (R8)
 On Applications, next to the Apply buttons, HandsOff may say "3 fields the next jobs usually ask for are blank: phone, gpa, available from". It looks at the forms it has filled before for the same job systems as your next 10 jobs and names the profile fields those forms asked for that your profile leaves blank. It shows names only, never values, and never stops a run. "Fix in Profile" opens your details. Nothing shows until HandsOff has seen at least one form.
+
+## Firms (R21)
+The Firms screen lists every firm in your tracker and Programs. Pick one to see its jobs and their status, its programs, and your own notes: contacts (name, role, how you met), interview dates and free notes. Notes are saved in `profiles/NAME/firm_notes.json` on this computer only. They are never in a problem report, and you can save them while a run is going.
+## Move to a new Mac (R19)
+Settings > Move to a new Mac saves this profile (profile.yaml, tracker, resume and other files, notes) in one encrypted file, up to 85 MB, using a passphrase you choose (8 characters or more). Chrome sign-ins stay behind. Passwords kept in the keychain are only included if you tick "Include passwords from the keychain"; passwords still in the profile's `secrets.env` are part of the encrypted profile copy. On the new Mac, open HandsOff, go to the same place, choose the file and type the passphrase. It never overwrites a profile that already exists; give it a new name instead. A wrong passphrase changes nothing. From Terminal: `python move_mac.py export NAME OUT.handsoff [--include-passwords]` and `python move_mac.py import FILE.handsoff [--as NEW_NAME]`.
+
+## Calendar (R22)
+The Calendar screen shows a month of dates in one place: closing dates of jobs you haven't sent yet, Programs deadlines, and the interview dates you saved on the Firms screen. Use the arrow buttons or PageUp / PageDown to change the month, and Today to come back. Export .ics downloads the same dates for Apple Calendar, Google Calendar or Outlook; importing it again updates the events instead of adding copies.

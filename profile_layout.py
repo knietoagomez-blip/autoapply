@@ -15,7 +15,7 @@ CREATE_PROFILE_MESSAGE = "No profiles yet. Create one first: python new_profile.
 
 
 def profiles(data_root):
-    """Return valid profile folder names, excluding symlinked folders and profile files."""
+    """Return named profile folders with a profile marker, excluding symlinked folders/files."""
     base = Path(data_root).expanduser() / "profiles"
     try:
         entries = list(base.iterdir())
@@ -24,7 +24,7 @@ def profiles(data_root):
     return sorted(p.name for p in entries
                   if p.name != "all" and PROFILE_NAME.fullmatch(p.name)
                   and p.is_dir() and not p.is_symlink()
-                  and (p / "profile.yaml").is_file() and not (p / "profile.yaml").is_symlink())
+                  and (p / "profile.yaml").exists() and not (p / "profile.yaml").is_symlink())
 
 
 def root_layout_present(data_root):

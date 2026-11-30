@@ -16,6 +16,7 @@ import filled
 import learn
 import manual_submit
 import paths
+import placeholders
 import profile_fields
 
 ACCOUNTS = paths.ACTIVE.accounts  # one file per person: Workday tenants they already have an account on
@@ -2247,7 +2248,7 @@ def fill_dropdowns(page, rules, skip=None, relocate="Yes"):
             if skip and ("dropdown", b.get_attribute("id")) in skip:
                 continue  # already dealt with from the profile
             question = b.evaluate(QUESTION_JS)
-            if JOB["location"] is not None and COMMUTE.search(question):
+            if JOB["location"] is not None and COMMUTE.search(question) and not answers.pause_kind(question, rules):
                 fill_commute_dropdown(page, b, question, relocate)
                 continue
             ans = answer_for(question, rules)
@@ -2290,10 +2291,18 @@ def fill_commute_dropdown(page, button, question, relocate):
                 is_required(button))
 
 
+def without_options(question, labels):
+    """Without a legend, a radio group's text includes the option labels: take them out."""
+    for text in labels:
+        question = question.replace(text.strip(), " ") if text.strip() else question
+    return question
+
+
 def fill_radios(page, rules, relocate="Yes", record=False):
     """record: list what gets ticked in "What I filled". Off for generic.py, which keeps its own list."""
     for g in page.evaluate(RADIO_JS):
-        if JOB["location"] is not None and COMMUTE.search(g["q"]):
+        if JOB["location"] is not None and COMMUTE.search(g["q"]) \
+                and not answers.pause_kind(without_options(g["q"], g["labels"]), rules):
             kind, choose = commute_answer(g["q"], relocate)
             wanted = choose(g["labels"]) if kind else None
             if wanted is None:
@@ -2303,9 +2312,7 @@ def fill_radios(page, rules, relocate="Yes", record=False):
                 note(plain_question(g["q"], g["labels"]), wanted.strip(), "radio", "fallback:commute")
             continue
         if isinstance(rules, answers.ProfileFirst):
-            asked = g["q"]  # without a legend this text includes the option labels: take them out
-            for text in g["labels"]:
-                asked = asked.replace(text.strip(), " ") if text.strip() else asked
+            asked = without_options(g["q"], g["labels"])
             if answers.needs_person(asked, rules):
                 answers.hold(asked)
                 continue
@@ -2610,7 +2617,8 @@ def fill_prompts(page, rules, tried, sources=None):
         todo = None
         for g in page.evaluate(PROMPT_JS):
             if not g["chosen"] and (g["n"], g["q"]) not in tried and ("prompt-id", g.get("id")) not in tried:
-                by_list = bool(sources) and bool(SOURCE_QUESTION.search(g["q"]))
+                by_list = bool(sources) and bool(SOURCE_QUESTION.search(g["q"])) \
+                    and not answers.pause_kind(g["q"], rules)
                 ans = sources if by_list else answer_for(g["q"], rules)
                 if ans:
                     todo = (g, ans, pick_source if by_list else pick_prompt)
@@ -2683,7 +2691,7 @@ TYPED_BOXES_JS = r"""() => [...document.querySelectorAll('input, textarea')]
 def fill_guarded_text(page, profile, rules):
     """Typed previously-applied / referral boxes: filled only from a text_answers rule about that
     subject, otherwise held for the person. Does nothing unless profile_answers_first is on."""
-    if not isinstance(rules, answers.ProfileFirst):
+    if not answers.profile_first(rules):
         return
     typed = answers.build([], profile.get("text_answers", []))
     for found in page.evaluate(TYPED_BOXES_JS):
@@ -2736,6 +2744,14 @@ def fill_extra_text(page, profile, tried):
         mark = ("extra", key, found["key"])
         if not value or key == "middle_name" or mark in tried or answers.guarded(found["q"]):
             continue
+        question = " ".join(found["q"].split())
+        kind = answers.pause_kind(question, answers.settings(profile))
+        if kind:  # like generic.pause_gate: only the person's own rule about the subject may answer
+            value = answers.own_answer(question, list(profile.get("text_answers") or [])
+                                       + list(profile.get("answers") or []), kind)
+            if value is None or placeholders.has(value):  # Workday doesn't fill {firm} and the like yet
+                answers.hold(question, kind)
+                continue
         tried.add(mark)
         try:
             box = page.locator(f'[data-aa-extra="{found["n"]}"]')
@@ -2786,6 +2802,10 @@ def fill_date_questions(page, profile, tried):
         d, has_day = stated_date(question, profile)
         mark = ("date question", question, page.url, signature(page))
         if d is None or mark in tried:
+            continue
+        kind = answers.pause_kind(question, answers.settings(profile))
+        if kind:
+            answers.hold(question, kind)
             continue
         tried.add(mark)
         field = page.locator(f'[data-aa-date-q="{found["n"]}"]')
@@ -2925,7 +2945,8 @@ def run_steps(page, url, profile, auto_submit):
 
 
 def application_steps(page, url, profile, auto_submit):
-    rules = profile_fields.add_rules(rules_for(profile), profile)
+    # the guard goes outermost: add_rules builds a new list. R1: some subjects are only ever the person's own answer
+    rules = answers.guard(profile_fields.add_rules(rules_for(profile), profile), profile)
     start_application(page, url)
     authenticate(page, profile, tenant_of(url), url)
     JOB["learn"] = bool(JOB.get("sheet"))  # signed in: from here on, hand-picked answers may be suggested

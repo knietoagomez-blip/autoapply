@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8"?><?xml-stylesheet type="text/xsl" href="//scholarshipamerica.org/main-sitemap.xsl"?>
+<urlset xmlns:image="http://www.google.com/schemas/sitemap-image/1.1" xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
+	<url>
+		<loc>https://scholarshipamerica.org/scholarship/example-open/</loc>
+		<lastmod>2026-11-01T12:00:00+00:00</lastmod>
+		<image:image><image:loc>https://scholarshipamerica.org/wp-content/uploads/example.jpg</image:loc></image:image>
+	</url>
+	<url>
+		<loc>https://scholarshipamerica.org/scholarship/example-closed/</loc>
+		<lastmod>2026-11-01T12:00:00+00:00</lastmod>
+	</url>
+	<url><loc>https://scholarshipamerica.org/about/</loc><lastmod>2026-11-01T12:00:00+00:00</lastmod></url>
+	<url><loc>https://example.com/scholarship/elsewhere/</loc></url>
+	<url><loc>https://scholarshipamerica.org/scholarship/with-query/?id=1</loc></url>
+</urlset>

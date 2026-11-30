@@ -37,7 +37,7 @@ For a short path from installation to first run, see [the setup steps](START_HER
 
 Search and form support varies by employer and application system. Some pages still need you to complete a step manually. HandsOff is not a guarantee that a posting is current or that an application is complete.
 
-Tracker status names are `new`, `reviewed`, `submitted`, `submitted?`, `check`, `manual`, `skipped`, `error`, and `retry_later`. When `require_approval` is on, `review` and `ineligible` are also used. See the [status guide](START_HERE.md#the-tracker-status-describes-what-happened) for what each means.
+Tracker status names are `new`, `reviewed`, `submitted`, `submitted?`, `check`, `manual`, `skipped`, `error`, and `retry_later`. When `require_approval` is on, `review` and `ineligible` are also used. See [Applications and review safeguards](START_HERE.md#applications-and-review-safeguards) for what each means.
 
 ## Review and privacy
 

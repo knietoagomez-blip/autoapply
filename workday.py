@@ -14,6 +14,7 @@ import dates
 import file_limits
 import filled
 import learn
+import live_thumb
 import manual_submit
 import paths
 import placeholders
@@ -332,6 +333,8 @@ def pause(page, msg):
     before = learn_before(page)
     save_sheet(page)
     dump_page(page, msg)
+    # the run waits in input() from here on, so this is the picture of the page that needs the person
+    live_thumb.snap(page, paths.ACTIVE.dir, force=True)
     ask_human(msg)  # nothing around this: SubmittedByHand and a stop go straight up
     learn_after(page, before)
 
@@ -2987,6 +2990,7 @@ def application_steps(page, url, profile, auto_submit):
     steps_seen = set()
     for _ in range(15):
         page.wait_for_timeout(2000)
+        live_thumb.snap(page, paths.ACTIVE.dir)  # throttled; refuses while a password box shows; never raises
         check_too_many(page)
         if is_code_page(page):
             handle_code_page(page, profile)

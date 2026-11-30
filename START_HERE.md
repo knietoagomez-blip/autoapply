@@ -47,7 +47,7 @@ Different profiles keep separate trackers, browser sign-ins, passwords, and note
 
 ## Profiles, answers, and privacy
 
-`profile.example.yaml` lists supported fields. Common entries include name and contact details, school, major, degree, GPA, graduation date, resume and transcript file names, work history, and optional answers. Put the files named in the profile in that profile's folder. Only provide information the applicant wants to share. `accept_terms: true` lets the automation check certification boxes, so use it only when the applicant agrees to those terms.
+[`profile.example.yaml`](profile.example.yaml) is the complete reference for supported profile fields and their meanings. Common entries include name and contact details, school, major, degree, GPA, graduation date, resume and transcript file names, work history, and optional answers. Put the files named in the profile in that profile's folder. Only provide information the applicant wants to share. `accept_terms: true` lets the automation check certification boxes, so use it only when the applicant agrees to those terms.
 
 In `profile.yaml`:
 
@@ -164,7 +164,7 @@ The Firms screen groups firms found in your tracker and Programs. You can keep l
 
 ## Settings and optional tools
 
-- **Email connections:** Optional Gmail or Outlook access can suggest likely interview, deadline, follow-up, or materials-request messages. It is read-only: HandsOff does not send, delete, or mark messages as read. Suggestions stay local until you accept them. Provider setup and access prompts are shown in Settings.
+- **Email connections:** Optional Gmail or Outlook access can suggest likely interview, deadline, follow-up, or materials-request messages. It is read-only: HandsOff does not send, delete, or mark messages as read. Suggestions stay local until you accept them. In Settings > Email connections, choose **Connect** for Gmail. For Outlook, choose **Setup**, enter a public OAuth client ID from a desktop/public-client app registration, add the redirect URI `http://127.0.0.1:8765/oauth/email/callback`, and grant delegated `Mail.Read`. Replace `8765` if the app uses another port. On a source checkout, Gmail also needs the shared OAuth client's `HANDSOFF_GOOGLE_CLIENT_SECRET` supplied by the project maintainer; the Mac beta includes its configured credential. Each person authorizes their own inbox. If the shared Google OAuth consent screen is in Testing mode, only accounts listed as test users can connect and refresh tokens expire after seven days; Settings shows an expiry and offers Reconnect after expiration. Check with the project maintainer for the current consent-screen setup.
 - **Email verification codes:** To read a verification code from an inbox during an application, configure the profile's email address and IMAP settings in `secrets.env`. Gmail commonly uses an App Password. If not configured or the code is not found, HandsOff pauses for you to enter it.
 - **Keychain:** On supported Macs, use Settings > Passwords to move personal plain-text passwords into the macOS keychain. The move copies and verifies each secret before removing it from the file. Keychain entries do not move with the profile to a new Mac.
 - **New season:** `python new_season.py --profile NAME --year YEAR` previews a season rollover. Add `--apply` to archive the old tracker and update season settings. If `firms.yaml` is shared, HandsOff asks before changing it for every profile.

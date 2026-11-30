@@ -103,6 +103,14 @@ def get(person, key):
         return None
 
 
+def get_checked(person, key):
+    """Like get(), but surface backend read errors to a caller that must not overwrite unknown data."""
+    kr = _backend()
+    if kr is None or not _ok_person(person) or not is_personal(key):
+        return None
+    return kr.get_password(SERVICE, _account(person, key)) or None
+
+
 def set(person, key, value):  # noqa: A001 (spec name)
     """Store a personal key. True when the keychain has it afterwards; False = caller keeps the file."""
     kr = _backend()

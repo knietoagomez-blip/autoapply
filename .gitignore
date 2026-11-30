@@ -72,3 +72,6 @@ filled_fields/
 
 # R21: per-person firm contacts and notes
 firm_notes.json
+# R19: encrypted move-to-a-new-Mac files
+/exports/
+*.handsoff

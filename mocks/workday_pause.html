@@ -1,0 +1,40 @@
+<!doctype html><html><head><meta charset="utf-8"></head><body><main><h1>Application Questions</h1>
+<div data-automation-id="formField-salary"><label>What are your salary expectations?*</label>
+  <button type="button" id="salary" aria-haspopup="listbox" data-options="Negotiable|Under 50k|Over 50k">Select One</button></div>
+<fieldset><legend>Have you ever been convicted of a felony?*</legend>
+  <input type="radio" name="crime" id="crime-yes"><label for="crime-yes">Yes</label>
+  <input type="radio" name="crime" id="crime-no"><label for="crime-no">No</label></fieldset>
+<fieldset><legend>Do you have any relatives currently employed by Example Bank?*</legend>
+  <input type="radio" name="rel" id="rel-yes"><label for="rel-yes">Yes</label>
+  <input type="radio" name="rel" id="rel-no"><label for="rel-no">No</label></fieldset>
+<div data-automation-id="formField-visa"><label>Will you require visa sponsorship?*</label>
+  <button type="button" id="visa" aria-haspopup="listbox" data-options="Yes|No">Select One</button></div>
+<div data-automation-id="formField-widgets"><label>Do you enjoy building widgets?*</label>
+  <button type="button" id="widgets" aria-haspopup="listbox" data-options="Yes|No">Select One</button></div>
+<fieldset><legend>Are you willing to travel?*</legend>
+  <input type="radio" name="travel" id="travel-yes"><label for="travel-yes">Yes</label>
+  <input type="radio" name="travel" id="travel-no"><label for="travel-no">No</label></fieldset>
+<div data-automation-id="formField-commute"><label>Are you located within commuting distance of this office?*</label>
+  <button type="button" id="commute" aria-haspopup="listbox" data-options="Yes|No">Select One</button></div>
+<div data-automation-id="formField-grad"><label>When do you expect to graduate?</label>
+  <input type="text" data-automation-id="dateSectionMonth-input" id="gm" aria-label="Month"><input type="text" data-automation-id="dateSectionYear-input" id="gy" aria-label="Year"></div>
+<div data-automation-id="formField-pronouns"><label for="pronouns">Pronouns</label><input id="pronouns" type="text"></div>
+<div data-automation-id="formField-ref"><label for="referral">If you were referred, who referred you?</label><input id="referral" type="text"></div>
+<button type="button" data-automation-id="pageFooterNextButton">Submit</button>
+</main>
+<script>
+document.querySelectorAll('button[data-options]').forEach(b => b.addEventListener('click', () => {
+  document.querySelectorAll('[role=listbox]').forEach(l => l.remove());
+  const list = document.createElement('div');
+  list.setAttribute('role', 'listbox'); list.id = b.id + '-list';
+  b.setAttribute('aria-controls', list.id);
+  b.dataset.options.split('|').forEach(t => {
+    const o = document.createElement('div'); o.setAttribute('role', 'option'); o.textContent = t;
+    o.addEventListener('click', () => { b.textContent = t; list.remove(); });
+    list.appendChild(o);
+  });
+  document.body.appendChild(list);
+}));
+document.addEventListener('keydown', e => { if (e.key === 'Escape') document.querySelectorAll('[role=listbox]').forEach(l => l.remove()); });
+document.querySelector('[data-automation-id=pageFooterNextButton]').addEventListener('click', () => document.body.dataset.submitted = '1');
+</script></body></html>

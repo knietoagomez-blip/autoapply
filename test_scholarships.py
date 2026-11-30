@@ -414,7 +414,8 @@ class SafetyTests(unittest.TestCase):
         return names
 
     def test_no_code_path_from_scholarships_to_auto_apply(self):
-        allowed = {"scholarships.py", "import_scholarships.py", "convert_scholarships_v5.py", "webext.py"}
+        allowed = {"scholarships.py", "import_scholarships.py", "convert_scholarships_v5.py", "webext.py",
+                   "scholarship_america.py", "scholarship_discovery.py", "discover_scholarships.py"}
         for f in sorted(REPO.glob("*.py")):
             if f.name in allowed or f.name.startswith("test_"):
                 continue

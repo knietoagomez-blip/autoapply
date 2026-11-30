@@ -6,6 +6,7 @@ from pathlib import Path
 
 from playwright.sync_api import sync_playwright
 
+import answers
 import filled
 import generic
 import gpa_cutoff
@@ -32,7 +33,7 @@ def rule_sets(**extra):
         profile = dict(BASE, profile_answers_first=first, **extra)
         yield profile, generic.rules_for(profile)
     profile = dict(BASE, **extra)  # Workday's own list, as application_steps builds it
-    yield profile, gpa_cutoff.attach(profile_fields.add_rules(workday.rules_for(profile), profile), profile)
+    yield profile, answers.guard(profile_fields.add_rules(workday.rules_for(profile), profile), profile)
 
 
 class Cutoffs(unittest.TestCase):
@@ -107,6 +108,17 @@ class Cutoffs(unittest.TestCase):
     def test_typed_text_rules_keep_the_number(self):
         text_rules = [{"match": "gpa", "answer": "3.54"}]
         self.assertEqual(workday.answer_for("Is your GPA above 3.0?", text_rules), "3.54")
+
+    def test_workday_application_guard_keeps_never_answer_ahead_of_gpa(self):
+        question = "Is your GPA above 3.0?"
+        for profile_first in (False, True):
+            profile = {"gpa": "3.9", "profile_answers_first": profile_first,
+                       "never_answer": [r"GPA above"],
+                       "answers": [{"match": r"GPA", "answer": "Yes"}]}
+            rules = workday.application_rules(profile)
+            with self.subTest(profile_answers_first=profile_first):
+                self.assertIsNone(workday.answer_for(question, rules))
+                self.assertIsNone(filled.which_rule(question, rules, profile))
 
     def test_what_i_filled_names_the_gpa(self):
         for profile, rules in rule_sets():

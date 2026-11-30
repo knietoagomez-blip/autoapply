@@ -1,11 +1,13 @@
 """T7: emailed verification codes and "too many attempts" in the Workday flow, on mock pages.
 No inbox, no real site: fetch_code is replaced, or run with no app password. Run: python test_workday_codes.py"""
+import tempfile
 import os
 import unittest
 from unittest.mock import patch
 
 from playwright.sync_api import sync_playwright
 
+from pathlib import Path
 import workday
 
 CLICK = "onclick=\"document.body.dataset.clicked = (document.body.dataset.clicked || '') + this.id + ';'\""
@@ -24,6 +26,15 @@ SIGN_IN = f"""<input data-automation-id="email" type="text"><input data-automati
 <button data-automation-id="signInSubmitButton" onclick="document.body.insertAdjacentHTML('afterbegin',
 '<p role=alert>You have made too many attempts. Try again in 15 minutes.</p>')">Sign In</button>"""
 PAUSE_MSG = "Enter the verification code"
+
+
+def setUpModule():
+    """Nothing these tests write (live picture, filled sheet) goes into a real profile folder."""
+    folder = tempfile.TemporaryDirectory()
+    unittest.addModuleCleanup(folder.cleanup)
+    moved = patch.object(workday.paths.ACTIVE, "dir", Path(folder.name))
+    moved.start()
+    unittest.addModuleCleanup(moved.stop)
 
 
 class WorkdayCodes(unittest.TestCase):

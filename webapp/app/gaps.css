@@ -1,0 +1,3 @@
+/* R8: blank profile fields note next to the Apply buttons. */
+.gaps-note{display:flex;align-items:center;gap:10px;flex-wrap:wrap;flex-basis:100%;padding:8px 12px;border:1px solid color-mix(in srgb,var(--warn) 30%,var(--line));border-radius:10px;background:var(--warn-soft);color:var(--ink);font-size:.92em}
+.gaps-note code{font-size:.95em;color:var(--warn)}

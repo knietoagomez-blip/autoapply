@@ -401,7 +401,7 @@ class RouteTests(Base):
             page.evaluate("""() => {
               const proto=File.prototype, descriptor=Object.getOwnPropertyDescriptor(proto,'size');
               Object.defineProperty(proto,'size',{configurable:true,get(){return 85*1024*1024+1}});
-              window._restoreFileSize=()=>Object.defineProperty(proto,'size',descriptor);
+              window._restoreFileSize=()=>descriptor?Object.defineProperty(proto,'size',descriptor):delete proto.size;
             }""")
             page.locator("#moveImpPass").fill(PASS)
             page.locator("#moveImport button").click()

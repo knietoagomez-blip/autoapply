@@ -16,6 +16,8 @@ does). allow_auto switches a built-in category off. With the setting off the rul
 """
 import re
 
+import gpa_cutoff
+
 
 def enabled(profile):
     value = (profile or {}).get("profile_answers_first")
@@ -214,7 +216,7 @@ def guard(rules, profile):
         out = Classic(list(rules))
         out.own = frozenset(id(r) for r in (profile.get("answers") or []))
     out.never, out.allow = never, allow
-    return out
+    return gpa_cutoff.attach(out, profile)
 
 
 def build(builtins, profile_rules):
@@ -230,7 +232,12 @@ def _hit(pattern, text):
 
 def find(question, rules):
     """The rule that answers this question, or None. ProfileFirst: the profile-first order. Classic: the
-    plain first match, except for the always-pause subjects."""
+    plain first match, except for the always-pause subjects. A Yes/No GPA cutoff question is answered
+    from the GPA before any rule."""
+    if not pause_kind(question, rules):
+        cut = gpa_cutoff.rule(question, rules)
+        if cut:
+            return cut
     if isinstance(rules, Classic):
         kind = pause_kind(question, rules)
         if kind == "never_answer":

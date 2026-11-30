@@ -119,6 +119,8 @@ Optional safeguards include:
 
 These settings do not replace checking the site, answers, eligibility, or certification language yourself.
 
+For Workday applications, Live run also shows sign-in and form-step progress. When `live_thumbnail` is enabled, it can show a recent page picture; the picture stays hidden while a password field is visible. Clear GPA cutoff questions use `gpa` or `major_gpa` from the profile, with strict comparisons for “above” and inclusive comparisons for “at least”; `never_answer` still takes priority, and unclear questions are left for you. The **What's empty?** required-fields list is available for generic form snapshots; Workday's separate debug dump does not currently populate that list.
+
 ## Programs, scholarships, firms, and calendar
 
 These screens are for tracking. Their records are separate from the job tracker, and they are never auto-applied to.

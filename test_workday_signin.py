@@ -48,6 +48,15 @@ showForm(OUTCOME.start || 'signin');
 </script>"""
 
 
+def setUpModule():
+    """Nothing these tests write (live picture, filled sheet) goes into a real profile folder."""
+    folder = tempfile.TemporaryDirectory()
+    unittest.addModuleCleanup(folder.cleanup)
+    moved = patch.object(workday.paths.ACTIVE, "dir", Path(folder.name))
+    moved.start()
+    unittest.addModuleCleanup(moved.stop)
+
+
 class WorkdaySignIn(unittest.TestCase):
     @classmethod
     def setUpClass(cls):

@@ -10,6 +10,8 @@ class WorkdayTests(unittest.TestCase):
             patch.object(workday, "start_application"),
             patch.object(workday, "authenticate"),
             patch.object(workday, "fill_page"),
+            # the live picture reads the clock too, and one test here counts out the clock's values
+            patch.object(workday.live_thumb, "snap"),
         ):
             return workday.run_steps(page, "https://example.com/job", {}, False)
 

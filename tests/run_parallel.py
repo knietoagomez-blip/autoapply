@@ -8,7 +8,9 @@ Each file gets a fresh Python (like running it alone), so one file's imports or 
 leak into another. Longest files start first, using tests/timings.json from earlier runs (new
 files count as slow so they start early). A file slower than --split-over seconds is split into
 one process per test class (tests inside a class keep their order and setUpClass), so one long
-file doesn't set the total time. A part's output is printed in one block when it ends.
+file doesn't set the total time. The browser timing benchmark test_web_load_time.py runs after
+the parallel pool drains so other browser tests can't distort its measurement. A part's output
+is printed in one block when it ends.
 Exit code 1 if any file failed or timed out. --write-timings saves this run's times.
 """
 import argparse
@@ -89,20 +91,32 @@ def main(argv=None):
     units.sort(key=lambda u: -u[0])
     print(f"{len(files)} test files as {len(units)} parts, {a.jobs} at a time", flush=True)
 
+    # R25 measures browser startup time; competing Playwright processes make the result
+    # describe test-runner contention rather than the app's startup. Keep the same unittest
+    # process and assertions, but run this file after all parallel test processes finish.
+    parallel_units = [u for u in units if u[1] != "test_web_load_time.py"]
+    exclusive_units = [u for u in units if u[1] == "test_web_load_time.py"]
     t0 = time.monotonic()
     results = []
+
+    def record(result):
+        name, target, code, out, secs = result
+        results.append((name, code, secs))
+        mark = "ok" if code == 0 else ("TIMEOUT" if code == -1 else "FAILED")
+        print(f"\n===== {target}: {mark} ({secs:.0f}s)", flush=True)
+        if code != 0 or os.environ.get("RUN_PARALLEL_VERBOSE"):
+            print(out, flush=True)
+        else:
+            tail = [l for l in out.strip().splitlines() if l.startswith(("Ran ", "OK"))]
+            print("  " + " | ".join(tail), flush=True)
+
     with ThreadPoolExecutor(max_workers=a.jobs) as pool:
-        futs = [pool.submit(run_one, n, t, a.timeout) for _, n, t in units]
+        futs = [pool.submit(run_one, n, t, a.timeout) for _, n, t in parallel_units]
         for fut in as_completed(futs):
-            name, target, code, out, secs = fut.result()
-            results.append((name, code, secs))
-            mark = "ok" if code == 0 else ("TIMEOUT" if code == -1 else "FAILED")
-            print(f"\n===== {target}: {mark} ({secs:.0f}s)", flush=True)
-            if code != 0 or os.environ.get("RUN_PARALLEL_VERBOSE"):
-                print(out, flush=True)
-            else:
-                tail = [l for l in out.strip().splitlines() if l.startswith(("Ran ", "OK"))]
-                print("  " + " | ".join(tail), flush=True)
+            record(fut.result())
+
+    for _, name, target in exclusive_units:
+        record(run_one(name, target, a.timeout))
 
     bad = sorted({n for n, c, _ in results if c != 0})
     print(f"\n{len(results)} parts in {time.monotonic() - t0:.0f}s, {len(bad)} failed", flush=True)

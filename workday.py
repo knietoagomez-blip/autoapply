@@ -13,6 +13,7 @@ import answers
 import dates
 import file_limits
 import filled
+import gpa_cutoff
 import learn
 import live_thumb
 import manual_submit
@@ -898,6 +899,9 @@ def answer_for(question, rules):
     if isinstance(rules, answers.ProfileFirst):
         rule = answers.find(question, rules)
         return None if rule is None else str(rule["answer"])
+    cut = gpa_cutoff.rule(question, rules)
+    if cut:
+        return cut["answer"]
     for r in rules:
         if re.search(r["match"], question, re.I | re.M):
             return str(r["answer"])
@@ -3175,9 +3179,13 @@ def report_filling(page, seen):
     progress.emit("filling", number or max(len(seen), 1), total)
 
 
+def application_rules(profile):
+    """Build the Workday application rules with the never-answer guard outermost."""
+    return answers.guard(profile_fields.add_rules(rules_for(profile), profile), profile)
+
+
 def application_steps(page, url, profile, auto_submit):
-    # the guard goes outermost: add_rules builds a new list. R1: some subjects are only ever the person's own answer
-    rules = answers.guard(profile_fields.add_rules(rules_for(profile), profile), profile)
+    rules = application_rules(profile)
     start_application(page, url)
     progress.emit("signing_in")
     authenticate(page, profile, tenant_of(url), url)

@@ -209,6 +209,11 @@ def which_rule(label, rules, profile=None, origin=None):
         profile_first = isinstance(rules, answers.ProfileFirst)
     except ImportError:
         answers, profile_first = None, False
+    if not origin:
+        import gpa_cutoff
+        cut = gpa_cutoff.rule(label, rules)
+        if cut and not (profile_first and answers.pause_kind(label, rules)):
+            return Match("profile:gpa", cut["answer"])
     if profile_first and isinstance(rules, answers.Classic):
         rule = answers.find(label, rules)  # same first match as answer_for (R1: always-pause subjects answered only by own rules)
         if rule is None:

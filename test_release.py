@@ -877,7 +877,10 @@ class LauncherSteps(BootstrapBase):
             if self.ping():
                 break
             time.sleep(0.1)
-        time.sleep(0.5)  # current is written just after the port answers
+        for _ in range(300):  # current is written just after the port answers
+            if self.read("current") == v1:
+                break
+            time.sleep(0.1)
         code, out = self.launch_fail()
         self.assertEqual(code, 0, out)
         lines = protocol(out)

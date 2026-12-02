@@ -5,7 +5,7 @@ const commands=()=>[
   {name:"Open Applications",keys:"G A",run:()=>go("apps")},
   {name:"Discover jobs",keys:"G D",run:()=>go("discover")},
   {name:"Open Live run",keys:"G R",run:()=>go("run")},
-  {name:"Open Profile & answers",keys:"G P",run:()=>go("profile")},
+  {name:"Open Profile",keys:"G P",run:()=>go("profile")},
   {name:"Search applications",keys:"/",run:()=>{go("apps");setTimeout(()=>document.getElementById("q")?.focus(),0)}},
   {name:"Toggle focus mode",keys:"F",run:()=>HO.focus?.toggle()},
   {name:"Switch light / dark theme",keys:"T",run:()=>HO.theme?.toggle()},

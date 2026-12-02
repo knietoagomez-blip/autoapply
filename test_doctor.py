@@ -299,7 +299,7 @@ class Page(Sand):
     def test_screen_after_profile_runs_once_and_shows_fixes_and_dot(self):
         page = self.open()
         names = [n.split("\n")[0] for n in page.locator("#nav button").all_inner_texts()]
-        self.assertEqual(names[names.index("Profile & answers") + 1], "Health check")
+        self.assertEqual(names[names.index("Profile") + 1], "Health check")
         calls = []
         page.on("request", lambda r: calls.append(r.url) if "/api/doctor" in r.url else None)
         page.locator('#nav [data-s="doctor"]').click()
@@ -321,7 +321,7 @@ class Page(Sand):
         page = self.open()
         page.locator('#nav [data-s="doctor"]').click()
         page.locator('[data-check="profile.basics"] [data-drgo]').click()
-        page.get_by_role("heading", name="Profile").first.wait_for()
+        page.locator(".pc-hero").wait_for()
         self.assertEqual(page.locator('#nav [data-s="profile"].on').count(), 1)
 
 

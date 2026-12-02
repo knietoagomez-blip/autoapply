@@ -508,7 +508,7 @@ def insert_entries(raw, block, items, top=False):
         comment = ("  #" + head.split("#", 1)[1].rstrip("\n")) if "#" in head else ""
         lines[start] = f"{block}:{comment}\n"
     elif inline:
-        raise ValueError(f"{block}: in profile.yaml is written on one line. Open Profile & answers and put one rule per line, then save again.")
+        raise ValueError(f"{block}: in profile.yaml is written on one line. Open Profile and put one rule per line, then save again.")
     indent = 2
     for l in lines[start + 1:end]:
         m = re.match(r"(\s*)-\s", l)
@@ -544,7 +544,7 @@ def _check_result(before, raw, todo):
         ok = (after.get(block) or []) == top + list(before.get(block) or []) + end
     if not ok:
         raise ValueError("Not saved. HandsOff couldn't add these answers to profile.yaml safely. "
-                         "Add them in Profile & answers instead.")
+                         "Add them in Profile instead.")
 
 
 def _view(web, name):
@@ -632,11 +632,11 @@ def handle_save(web, name, args):
             prof = yaml.safe_load(raw) or {}
             first = answers.enabled(prof)
         except (yaml.YAMLError, ValueError, AttributeError):
-            raise ValueError("Not saved. profile.yaml has a mistake. Fix it in Profile & answers first.")
+            raise ValueError("Not saved. profile.yaml has a mistake. Fix it in Profile first.")
         for item in todo:
             if item["kind"] == "override" and item["block"] == "answers" and item.get("old_source") == "builtin" and not first:
                 raise ValueError(f"Not saved. HandsOff's own answer for \"{item['label'][:60]}\" comes first. "
-                                 "Turn on profile_answers_first in Profile & answers to change it.")
+                                 "Turn on profile_answers_first in Profile to change it.")
         for block in BLOCKS:
             for top in (False, True):
                 group = [i for i in todo if i["block"] == block and bool(i["kind"] == "override" or (block == "essays" and i.get("old_answer"))) == top]

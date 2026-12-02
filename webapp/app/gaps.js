@@ -19,5 +19,5 @@ HO.slot("apps-actions",()=>{
 },30);
 HO.on("tracker",()=>load(false));
 HO.on("person",()=>{gaps=null;forPerson=null;sig="";load(true)});
-document.addEventListener("click",e=>{if(e.target.closest&&e.target.closest("[data-gaps-fix]")){S.ptab="basics";go("profile")}});
+document.addEventListener("click",e=>{if(e.target.closest&&e.target.closest("[data-gaps-fix]")){ProfileCard.open("all")}});
 })();

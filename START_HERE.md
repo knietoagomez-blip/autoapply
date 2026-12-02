@@ -59,7 +59,7 @@ In `profile.yaml`:
 
 On supported non-Workday forms, saved text can use `{firm}`, `{desk}`, `{location}`, and `{title}` placeholders, and `resumes_by_desk` can choose among resume files. Workday does not currently use those two options.
 
-Use **Profile & answers** in the web app to edit rules and essays, reorder them, and test rules against common questions. The source file remains available for editing. Keep GPA and other answers current and check them on each review page.
+Use **Profile** in the web app to edit rules and essays, reorder them, and test rules against common questions. The source file remains available for editing. Keep GPA and other answers current and check them on each review page.
 
 Personal keys such as `WORKDAY_PASSWORD`, `ICIMS_PASSWORD`, and `EMAIL_*` belong in the person's `secrets.env`, not the shared root file. The root `secrets.env` is for shared service keys such as `APIFY_TOKEN` and optional `FIRECRAWL_API_KEY`. On a Mac with keychain support, passwords saved in Settings can be stored in the macOS keychain; shared search keys remain in the root file. Never commit secrets or profile files.
 
@@ -214,7 +214,7 @@ That moves the root profile files, tracker, account/browser files, documents, an
 
 - If the tracker will not save, close it in Excel or Numbers and try again.
 - If an application pauses, follow the message in Live run or the terminal. Fill any missing field yourself, then continue without clicking Next or Submit unless you intend to proceed on the employer's site.
-- If a form keeps stopping on a question, review the question rules in Profile & answers. Do not add a rule unless the applicant's answer is certain.
+- If a form keeps stopping on a question, review the question rules in Profile. Do not add a rule unless the applicant's answer is certain.
 - If a run fails, inspect the notes column and, when needed, `profiles/NAME/run.log` and `profiles/NAME/debug_fields.json`. These can contain personal answers; review them before sharing.
 - If the browser is already open for a profile, wait for that person's run to finish before starting another. Different profiles can run separately.
 

@@ -34,7 +34,7 @@
     ["g a","Applications","Go to",goTo("apps")],
     ["g d","Discover jobs","Go to",goTo("discover")],
     ["g r","Live run","Go to",goTo("run")],
-    ["g p","Profile and answers","Go to",goTo("profile")],
+    ["g p","Profile","Go to",goTo("profile")],
     ["j","Next job","Jobs",()=>move(1)],
     ["k","Previous job","Jobs",()=>move(-1)],
     ["x","Tick or untick the job","Jobs",onRow(click("input[data-u]"))],

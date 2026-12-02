@@ -146,6 +146,31 @@ class Packaging(unittest.TestCase):
         self.assertFalse([n for n in names if "/test_" in n or n.startswith("handsoff/mac/")
                           or "profiles/" in n or "release_keys" in n or n.endswith(".env")])
 
+    def test_app_icon_ships_in_update_zip(self):
+        # Updates never replace the bundle's .icns; the app shows this copy in the Dock instead.
+        with tempfile.TemporaryDirectory() as tmp:
+            out = Path(tmp) / "s.zip"
+            subprocess.run([sys.executable, str(RELEASE / "package_source.py"), str(out)],
+                           check=True, capture_output=True)
+            self.assertIn("handsoff/webapp/app-icon.png", zipfile.ZipFile(out).namelist())
+        swift = (RELEASE / "HandsOffApp.swift").read_text()
+        self.assertIn('webapp/app-icon.png', swift)
+        self.assertIn('NSApp.applicationIconImage', swift)
+        self.assertIn('APP_ICON', (ROOT / "mac" / "make_icon.py").read_text())
+
+    def test_app_icon_matches_bundle_icon(self):
+        try:
+            from PIL import Image, ImageChops
+        except ImportError:
+            self.skipTest("Pillow not installed")
+        small = Image.open(ROOT / "webapp" / "app-icon.png").convert("RGBA")
+        self.assertEqual(small.size, (512, 512))
+        big = Image.open(ROOT / "mac" / "icon.png").convert("RGBA").resize((512, 512), Image.LANCZOS)
+        diff = ImageChops.difference(small, big).getbbox()
+        if diff:
+            stat = max(ImageChops.difference(small, big).getextrema(), key=lambda e: e[1])[1]
+            self.assertLess(stat, 8, "webapp/app-icon.png is stale: run python mac/make_icon.py")
+
     def test_requirements_pinned(self):
         lines = [l.strip() for l in (ROOT / "requirements.txt").read_text().splitlines()]
         reqs = [l for l in lines if l and not l.startswith("#")]

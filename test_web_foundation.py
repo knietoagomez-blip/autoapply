@@ -9,8 +9,8 @@ from playwright.sync_api import sync_playwright
 import csvstore
 from test_approval import Base, REPO, row, echo_page_problems
 
-JS_NAMES = "theme sidebar charts celebrate logos bulk views export notify retry deadlines keys settings accounts details runconsole density focus palette ats programs email learn report howitworks doctor filled migrate runsummary followup location version season thumb firstrun queue disk whatsnew secrets-move profileform profilecard scholarships gaps firms movemac calendar".split()
-CSS_NAMES = "theme sidebar charts celebrate logos bulk views notify retry deadlines keys settings accounts details runconsole density focus palette visual ats programs email learn report doctor howitworks filled migrate runsummary followup location version season thumb firstrun queue disk whatsnew secrets-move profileform profilecard scholarships gaps firms movemac calendar".split()
+JS_NAMES = "theme sidebar charts celebrate logos bulk views export notify retry deadlines keys settings accounts details runconsole density focus palette ats programs email learn report howitworks doctor filled migrate runsummary followup location version season thumb firstrun queue whatsnew secrets-move profileform profilecard scholarships gaps firms movemac calendar".split()
+CSS_NAMES = "theme sidebar charts celebrate logos bulk views notify retry deadlines keys settings accounts details runconsole density focus palette visual ats programs email learn report doctor howitworks filled migrate runsummary followup location version season thumb firstrun queue whatsnew secrets-move profileform profilecard scholarships gaps firms movemac calendar".split()
 SLOTS = ["side-card", "overview-actions", "overview-after-stats", "overview-side", "apps-actions", "apps-above-table",
          "row-lead", "row-badges", "row-menu", "help", "settings", "discover-empty", "run-empty"]
 
@@ -176,7 +176,7 @@ class HookTests(Base):
         page.locator("#settings").click()
         self.assertIn("Appearance", page.locator("#settingsBody").inner_text())  # the others' slots still show
         self.assertNotIn("boom", page.locator("#settingsBody").inner_text())
-        self.assertIn("Desktop alerts", page.locator("#settingsBody").inner_text())  # chunk E fills the slot
+        self.assertIn("Desktop alerts", page.locator("#settingsBody").text_content())  # chunk E fills the slot
         self.assertEqual(page.locator("tbody tr").count(), 2)
         self.assertEqual(self.errors, [])
         self.assertTrue(any("boom" in m for m in self.logs))  # logged, not swallowed silently
@@ -209,8 +209,8 @@ class HookTests(Base):
         page.wait_for_function("__ev.some(e=>e[0]==='run-end')")
         page.locator("#settings").click()
         self.assertTrue(any(e[0] == "settings-open" for e in ev()))
-        page.locator("#setSave").click()
-        self.assertTrue(any(e[0] == "settings-save" for e in ev()))
+        page.locator("#setClose").click()  # every setting saves on change; closing marks the end
+        page.wait_for_function("__ev.some(e=>e[0]==='settings-save')")  # the dialog's close event is queued
         self.assertTrue(page.locator("#settingsDlg").evaluate("d=>!d.open"))
         self.assertEqual(self.errors, [])
 

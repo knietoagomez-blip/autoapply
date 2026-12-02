@@ -66,7 +66,7 @@ class ThemeTests(ThemeBase):
     def test_dark_choice_darkens_the_sidebar_and_survives_reload(self):
         page = self.open(scheme="light")
         page.locator("#settings").click()
-        page.locator('input[name="themeMode"][value="dark"]').check()
+        page.locator('input[name="themeMode"][value="dark"]').check(force=True)
         self.assertEqual((self.theme(page), self.side_bg(page)), ("dark", DARK_SIDE))
         self.assertEqual(page.evaluate("localStorage.getItem('aa_theme')"), "dark")
         page.reload()
@@ -81,7 +81,7 @@ class ThemeTests(ThemeBase):
         self.assertEqual(self.theme(page), "dark")
         page.locator("#settings").click()
         self.assertTrue(page.locator('input[name="themeMode"][value="dark"]').is_checked())
-        page.locator('input[name="themeMode"][value="system"]').check()
+        page.locator('input[name="themeMode"][value="system"]').check(force=True)
         self.assertEqual(self.theme(page), "light")
         self.assertIsNone(page.evaluate("localStorage.getItem('aa_theme')"))
 
@@ -173,7 +173,7 @@ class WeekCardTests(ThemeBase):
     def test_goal_setting_changes_the_card_and_is_per_person(self):
         page = self.open(history={"u1": job("2027-01-13")})
         self.card(page)
-        page.locator("#settings").click()
+        page.evaluate("openSettings('Goals & runs')")
         page.locator("#goalIn").fill("3")
         page.locator("#goalIn").dispatch_event("change")
         self.assertIn("of 3 sent", page.locator("#weekCard").inner_text())

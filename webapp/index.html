@@ -59,7 +59,6 @@ const HO = {
 <script src="/app/thumb.js"></script>
 <script src="/app/firstrun.js"></script>
 <script src="/app/queue.js"></script>
-<script src="/app/disk.js"></script>
 <script src="/app/whatsnew.js"></script>
 <script src="/app/secrets-move.js"></script>
 <script src="/app/profileform.js"></script>
@@ -412,7 +411,6 @@ dialog.note::backdrop{-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px
 <link rel="stylesheet" href="/app/thumb.css">
 <link rel="stylesheet" href="/app/firstrun.css">
 <link rel="stylesheet" href="/app/queue.css">
-<link rel="stylesheet" href="/app/disk.css">
 <link rel="stylesheet" href="/app/whatsnew.css">
 <link rel="stylesheet" href="/app/secrets-move.css">
 <link rel="stylesheet" href="/app/profileform.css">
@@ -451,9 +449,10 @@ dialog.note::backdrop{-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px
   </div></main>
 </div>
 <div class="toast" id="toast"></div>
-<dialog class="note wide" id="settingsDlg" aria-labelledby="setTitle"><h2 id="setTitle">Settings</h2>
-  <div id="settingsBody"></div>
-  <div class="row" style="margin-top:16px"><button class="btn" id="setClose">Close</button><button class="btn primary" id="setSave">Save</button></div></dialog>
+<dialog class="note setwin" id="settingsDlg" aria-labelledby="setTitle">
+  <div class="sw-side"><h2 id="setTitle">Settings</h2><input type="search" class="sw-find" id="setFind" placeholder="Search settings" aria-label="Search settings" autocomplete="off"><nav id="setNav" aria-label="Settings sections"></nav></div>
+  <div class="sw-main"><div class="sw-head"><h3 id="setSection" aria-live="polite">Settings</h3><button type="button" class="sw-x" id="setClose" aria-label="Close settings">×</button></div>
+  <div id="settingsBody"></div></div></dialog>
 <dialog class="note wide" id="importDlg" aria-labelledby="impTitle"><h2 id="impTitle">Import my sheet</h2>
   <div class="s">A .csv or .xlsx of jobs you already applied to. Rejected and ghosted ones are left out. Nothing changes until you press Import, and a copy of the tracker is kept first.</div>
   <input type="file" id="impFile" accept=".csv,.xlsx,.xlsm,text/csv" style="margin-top:14px" aria-label="Spreadsheet file">
@@ -1082,13 +1081,13 @@ function render(){
   HO.emit("render",S.screen);
 }
 /* ---------- settings dialog: features add fieldsets through the "settings" slot ---------- */
-function openSettings(){
+function openSettings(section){
   $("#settingsBody").innerHTML=HO.fill("settings")||'<p class="s">Nothing to set yet.</p>';
-  $("#settingsDlg").showModal();HO.emit("settings-open");
+  $("#settingsDlg").showModal();HO.emit("settings-open",typeof section==="string"?section:undefined);
 }
-$("#settings").onclick=openSettings;
+$("#settings").onclick=()=>openSettings();
 $("#setClose").onclick=()=>$("#settingsDlg").close();
-$("#setSave").onclick=()=>{$("#settingsDlg").close();HO.emit("settings-save")};
+$("#settingsDlg").addEventListener("close",()=>HO.emit("settings-save"));  // every setting saves when it changes; this marks the end
 /* sent dates from /api/history, cached until the tracker or the person changes */
 HO.history=()=>HO._h||(HO._h=api("/api/history").catch(e=>{HO._h=null;throw e}));
 HO.on("tracker",()=>{HO._h=null});HO.on("person",()=>{HO._h=null});

@@ -5,6 +5,19 @@ private let port = 8765
 private let supportDir = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
     .appendingPathComponent("HandsOff", isDirectory: true)
 
+/// The Dock icon follows the installed version: updates replace only the source in versions/<sha>, never
+/// this bundle's HandsOff.icns, so a recolored icon would otherwise wait for a new DMG. Uses
+/// versions/<current>/webapp/app-icon.png when it exists; else the bundle icon stays.
+@MainActor func applyInstalledIcon() {
+    let file = supportDir.appendingPathComponent("current")
+    guard let text = try? String(contentsOf: file, encoding: .utf8) else { return }
+    let sha = text.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+    guard sha.count == 64, sha.allSatisfy({ $0.isHexDigit }) else { return }
+    let png = supportDir.appendingPathComponent("versions/\(sha)/webapp/app-icon.png")
+    guard let image = NSImage(contentsOf: png), image.isValid else { return }
+    NSApp.applicationIconImage = image
+}
+
 /// What /api/ping says (contract 1). nil = nothing answered, or not HandsOff, or an older web.py
 /// without /api/ping.
 struct Ping {
@@ -234,6 +247,7 @@ final class Bootstrap: ObservableObject {
             updatedTo = words.count >= 3 ? words[2] : nil
         case "@@ready":
             readyVersion = words.count >= 2 ? words[1] : ""
+            applyInstalledIcon()
             failedReason = nil
             deferOffer = nil
         case "@@failed":
@@ -398,7 +412,10 @@ struct ContentView: View {
             }
         }
         .padding(20).frame(minWidth: 520, minHeight: 460)
-        .onAppear { bootstrap.start() }
+        .onAppear {
+            applyInstalledIcon()
+            bootstrap.start()
+        }
     }
 }
 

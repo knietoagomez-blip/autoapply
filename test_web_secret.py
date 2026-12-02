@@ -117,7 +117,7 @@ class SecretDialogTests(Base):
         self.assert_value_not_in_page(page, "kc-dialog-test-1")
 
         env.write_text("EMAIL_APP_PASSWORD=plain-move-test-2\n", encoding="utf-8")
-        page.evaluate("openSettings()")
+        page.evaluate("openSettings('Passwords')")
         text = page.locator("#secMoveText")
         text.filter(has_text="EMAIL_APP_PASSWORD").wait_for()
         self.assert_value_not_in_page(page, "plain-move-test-2")

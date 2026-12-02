@@ -3,7 +3,9 @@
 The artwork is repainted in the Brutal Denim colors below (pale page tile, ink cloud, denim arrows), with no
 outline, using the same cloud / burst masks as the web app logo (make_logo.masks).
 
-Writes mac/icon.png + mac/HandsOff.icns (Mac app, macOS rounded tile) and webapp/favicon.png (web app tab).
+Writes mac/icon.png + mac/HandsOff.icns (Mac app, macOS rounded tile), webapp/favicon.png (web app tab) and
+webapp/app-icon.png (512 px copy of the app icon: it ships in the update zip, and the Mac beta app shows it in
+the Dock while running, since an update never replaces the installed app bundle or its .icns).
 Only needed after changing the artwork; install_mac_app.command uses the committed .icns.
 Needs Pillow: pip install pillow
 """
@@ -17,6 +19,7 @@ from make_logo import masks
 HERE = Path(__file__).resolve().parent
 SRC = HERE / "icon-source.png"
 FAVICON = HERE.parent / "webapp" / "favicon.png"
+APP_ICON = HERE.parent / "webapp" / "app-icon.png"
 S = 1024
 # Brutal Denim: light-theme page, ink and button colors from webapp/app/theme.css
 BG, CLOUD, BURST = "#eef1f5", "#141c27", "#33598f"
@@ -62,4 +65,5 @@ if __name__ == "__main__":
     app.save(HERE / "icon.png")
     app.save(HERE / "HandsOff.icns", sizes=[(16, 16), (32, 32), (64, 64), (128, 128), (256, 256), (512, 512), (1024, 1024)])
     fav.save(FAVICON)
-    print("wrote", HERE / "icon.png", HERE / "HandsOff.icns", "and", FAVICON)
+    app.resize((512, 512), Image.LANCZOS).save(APP_ICON, optimize=True)
+    print("wrote", HERE / "icon.png", HERE / "HandsOff.icns", FAVICON, "and", APP_ICON)

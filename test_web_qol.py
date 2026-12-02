@@ -75,7 +75,7 @@ class QolTests(Base):
         page.locator(".density-toggle").click()
         self.assertTrue(page.locator("html").evaluate("e=>e.classList.contains('compact-rows')"))
         page.locator("#settings").click()
-        page.locator(".settings-tab[data-section='Alerts']").click()
+        page.locator("[data-set-nav='Notifications']").click()
         self.assertTrue(page.locator("#alertsSet").is_visible())
         self.assertTrue(page.locator("#themeSet").is_hidden())
         self.assertEqual(self.errors, [])

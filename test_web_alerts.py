@@ -124,7 +124,7 @@ class Alerts(Page):
 
     def test_settings_fieldset_saves_choices(self):
         w, page = self.open([row("A", "new")])
-        page.locator("#settings").click()
+        page.evaluate("openSettings('Notifications')")
         self.assertEqual(page.locator("#alertsSet [data-alert]").count(), 4)
         self.assertTrue(page.locator('[data-alert="deadline"]').is_checked())
         page.locator('[data-alert="run-end"]').uncheck()

@@ -30,7 +30,7 @@ class WebSeason(Base):
         page.on("pageerror", lambda err: errors.append(str(err)))
         page.goto(web.base)
         page.locator("#nav").wait_for()
-        page.evaluate("()=>openSettings()")
+        page.evaluate("()=>openSettings('Recruiting season')")
         page.locator("#seasonYear").fill("2028")
         return box, web, page, errors
 

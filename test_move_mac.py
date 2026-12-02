@@ -382,7 +382,7 @@ class RouteTests(Base):
             errors = []
             page.on("pageerror", lambda e: errors.append(str(e)))
             page.goto(w.base)
-            page.evaluate("openSettings()")
+            page.evaluate("openSettings('Move to a new Mac')")
             page.locator("#moveExpPass").fill(PASS)
             page.locator("#moveExpPass2").fill(PASS + "x")
             page.locator("#moveExport button").click()

@@ -1,7 +1,7 @@
 /* Overview charts: applications over time + status breakdown. Tokens only, so both themes work. */
 .chart-suite{border:1px solid var(--glass-line);border-radius:var(--radius);overflow:hidden;background:linear-gradient(110deg,color-mix(in srgb,var(--panel) 84%,var(--info) 16%),var(--panel))}
 .chart-suite-head{display:flex;justify-content:space-between;align-items:center;gap:14px;padding:13px 18px}
-.chart-suite-head>div{display:flex;align-items:baseline;gap:12px;flex-wrap:wrap}.chart-suite-summary{font:11px var(--f-mono);color:var(--muted)}
+.chart-suite-head>div{display:flex;align-items:baseline;gap:12px;flex-wrap:wrap}.chart-suite-summary{font:12px var(--f-mono);color:var(--muted)}.chart-suite-summary b{font-weight:700;font-size:14px;color:var(--ink)}
 .chart-toggle{display:inline-flex;align-items:center;gap:10px;background:transparent;border:1px solid var(--line);color:var(--ink);border-radius:9px;padding:7px 11px;font-size:12px;cursor:pointer}
 .chart-toggle:hover{border-color:var(--accent);color:var(--accent)}.chart-toggle span{font:14px var(--f-mono);color:var(--accent)}
 .chart-content[hidden]{display:none}.chart-content.open{animation:chartIn .22s var(--ease) both}

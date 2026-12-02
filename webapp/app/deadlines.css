@@ -5,9 +5,4 @@
 .dl-bad{background:var(--bad-soft);color:var(--bad);border-color:color-mix(in srgb,var(--bad) 25%,transparent)}
 .dl-past{background:transparent;color:var(--muted);border-color:var(--line)}
 .dl-warn-t{color:var(--warn)}.dl-bad-t{color:var(--bad)}
-.dlcard .dlrow{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 0;border-top:1px solid var(--line)}
-.dlcard .eyebrow{margin-bottom:6px}
-.dlcard .dlrow:first-of-type{border-top:0}
-.dlcard .dlinfo{min-width:0}
-.dlcard .t{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .dllabel{display:flex;flex-direction:column;gap:6px;margin:16px 0;font-size:13px;color:var(--muted)}

@@ -215,33 +215,41 @@ class PageTests(Base):
         self.assertEqual(self.box_.rows()[0]["closes"], "")
         self.assertEqual(self.errors, [])
 
-    def test_closing_soon_card_order_and_hidden_when_empty(self):
+    def closing_tab(self, page):
+        page.locator('#nav [data-s="apps"]').click()
+        page.locator("tbody tr").first.wait_for()
+        return page.locator(".tabsbar [data-f='closing']")
+
+    def test_closing_soon_is_an_applications_tab_not_an_overview_card(self):
         page = self.open(self.rows())
-        card = page.locator(".dlcard")
-        card.wait_for()
-        names = [t.strip() for t in card.locator(".dlrow .t").all_inner_texts()]
-        # within 14 days, unsent, soonest first, at most 5
-        self.assertEqual(names, ["Role Today", "Role Tomorrow", "Role Two", "Role Five", "Role Ten"])
-        self.assertIn("today", card.locator(".dlrow .s").first.inner_text())
-        self.assertIn("in 5 days", card.locator(".dlrow .s").nth(3).inner_text())
-        self.assertEqual(card.locator("button[disabled]").count(), 0)
-        page2 = self.open([row("A", "new"), row("B", "new", closes="2027-03-01")])
-        self.assertEqual(page2.locator(".dlcard").count(), 0)
+        page.locator("#view .hero").wait_for()
+        self.assertEqual(page.locator(".dlcard").count(), 0)
+        tab = self.closing_tab(page)
+        # within 14 days, unsent, not past
+        self.assertEqual(tab.locator(".c").inner_text(), "5")
+        tab.click()
+        page.wait_for_function("S.filter==='closing'")
+        got = sorted(r.locator(".s").first.inner_text().split(" · ")[0] for r in page.locator("tbody tr").all())
+        self.assertEqual(got, ["Five", "Ten", "Today", "Tomorrow", "Two"])
+        self.assertEqual(self.errors, [])
 
-    def test_the_card_caps_at_five(self):
+    def test_no_tab_without_dates_soon(self):
+        page = self.open([row("A", "new"), row("B", "new", closes="2027-03-01")])
+        self.assertEqual(self.closing_tab(page).count(), 0)
+
+    def test_the_tab_is_not_capped(self):
         page = self.open([row(f"F{i}", "new", closes=f"2026-12-0{i + 2}") for i in range(7)])
-        page.locator(".dlcard").wait_for()
-        self.assertEqual(page.locator(".dlcard .dlrow").count(), 5)
+        self.assertEqual(self.closing_tab(page).locator(".c").inner_text(), "7")
 
-    def test_the_card_apply_button_is_off_during_a_run(self):
-        page = self.open([row("A", "new", closes="2026-12-03")])
-        page.locator(".dlcard").wait_for()
-        page.evaluate("S.run={kind:'apply',done:false,results:[],pause:null};render()")
-        self.assertTrue(page.locator(".dlcard button").is_disabled())
+    def test_sidebar_line_opens_the_tab(self):
+        page = self.open(self.rows())
+        page.locator("#weekCard [data-f='closing']").click()
+        page.wait_for_function("S.screen==='apps'&&S.filter==='closing'")
+        self.assertEqual(page.locator("tbody tr").count(), 5)
 
     def test_published_for_the_sidebar_card(self):
         page = self.open(self.rows())
-        page.locator(".dlcard").wait_for()
+        page.wait_for_function("HO.data.closingSoon.length>0")
         got = page.evaluate("HO.data.closingSoon.map(r=>r.firm)")
         self.assertEqual(got, ["Today", "Tomorrow", "Two", "Five"])  # next 7 days, unsent
 
@@ -270,7 +278,7 @@ class PageTests(Base):
         page = self.open([row("A", "new"), row("B", "new")])
         self.badges(page)
         self.assertEqual(page.locator(".pill.dl").count(), 0)
-        self.assertEqual(page.locator(".dlcard").count(), 0)
+        self.assertEqual(page.locator(".tabsbar [data-f='closing']").count(), 0)
         self.assertEqual(self.errors, [])
 
     def test_screenshots(self):
@@ -280,22 +288,13 @@ class PageTests(Base):
             self.skipTest("set DEADLINES_SHOTS to a folder to save screenshots")
         for theme in ("dark", "light"):
             page = self.open(self.rows(), theme=theme)
-            page.locator(".dlcard").wait_for()
+            self.closing_tab(page).click()
             page.wait_for_timeout(1200)  # entrance animation
-            page.locator(".dlcard").scroll_into_view_if_needed()
             page.screenshot(path=f"{out}/f-closing-soon-{theme}.png")
-            self.badges(page)
-            page.wait_for_timeout(1200)
-            page.screenshot(path=f"{out}/f-badges-{theme}.png")
             page.locator("tbody tr", has_text="Role Ten").locator("summary").click()
             page.locator("details.more[open] [data-dl]").click()
             page.wait_for_timeout(400)
             page.screenshot(path=f"{out}/f-dialog-{theme}.png")
-        page = self.open(self.rows(), viewport={"width": 390, "height": 844})
-        page.locator(".dlcard").wait_for()
-        page.wait_for_timeout(1200)
-        page.locator(".dlcard").scroll_into_view_if_needed()
-        page.screenshot(path=f"{out}/f-closing-soon-phone.png")
 
 if __name__ == "__main__":
     unittest.main()

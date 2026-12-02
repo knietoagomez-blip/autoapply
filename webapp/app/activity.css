@@ -1,4 +1,0 @@
-.activity-pulse{display:flex;align-items:center;gap:8px;color:var(--muted);padding:0 10px;white-space:nowrap}
-.activity-pulse>i{width:7px;height:7px;border-radius:50%;background:var(--ok);box-shadow:0 0 10px color-mix(in srgb,var(--ok) 60%,transparent)}
-.activity-pulse span{display:flex;flex-direction:column;line-height:1.15}.activity-pulse b{font-size:10px;font-weight:500;color:var(--ink)}.activity-pulse small{font:9px var(--f-mono);color:var(--muted);margin-top:3px}
-@media(max-width:850px){.activity-pulse{display:none}}

@@ -1,4 +1,4 @@
-"""QOL interactions: command palette, pipeline, compact list, and the application detail drawer."""
+"""QOL interactions: command palette, Overview layout, compact list, and the application detail drawer."""
 from playwright.sync_api import sync_playwright
 
 from test_approval import Base, row, echo_page_problems
@@ -27,17 +27,18 @@ class QolTests(Base):
         page.locator("#view .hero").wait_for()
         return page
 
-    def test_pipeline_filters_and_charts_collapse_by_default(self):
+    def test_charts_collapse_by_default_and_no_pipeline_or_activity_text(self):
         page = self.open([row("A", "new", "2026-11-26T10:00:00-05:00"), row("B", "reviewed"), row("C", "submitted")])
-        self.assertEqual(page.locator(".pipeline-stage").count(), 4)
+        self.assertEqual(page.locator(".pipeline").count(), 0)
+        self.assertEqual(page.locator("#activityText").count(), 0)
+        self.assertEqual(page.locator(".upnext").count(), 0)  # idle: no Up next card
         self.assertTrue(page.locator("#chartContent").is_hidden())
-        self.assertTrue(page.locator("#activityText").is_visible())
+        self.assertNotIn("Signals", page.locator(".chart-suite-head").inner_text())
+        self.assertEqual(page.locator(".chart-suite-summary b").count(), 1)
         page.locator(".chart-toggle").click()
         self.assertTrue(page.locator("#weeklyChart").is_visible())
         page.locator(".chart-toggle").click()
-        page.locator(".pipeline-stage[data-f='new']").click()
-        self.assertEqual(page.evaluate("[S.screen,S.filter]"), ["apps", "new"])
-        self.assertEqual(page.locator("tbody tr").count(), 1, page.evaluate("({screen:S.screen,filter:S.filter,q:S.q,rows:S.rows.map(r=>r.status),view:document.querySelector('#view').innerText})"))
+        self.assertTrue(page.locator("#chartContent").is_hidden())
         self.assertEqual(self.errors, [])
 
     def test_command_palette_and_focus_mode(self):

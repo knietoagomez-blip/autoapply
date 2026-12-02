@@ -1,18 +1,19 @@
-/* Theme: dark and light for the whole app (sidebar included), coral accent, mono headings. Edit these tokens to change the look. */
+/* Theme: Brutal Denim (Dec 2026), dark and light for the whole app (sidebar included). Denim accent, ink outlines, offset shadows.
+   Edit these tokens to change the look; the outline rules at the end of this file use the same colors. */
 :root{
-  --bg:#131216; --panel:#1a191e; --panel2:#211f25; --line:#2d2b32; --ink:#ece9e4; --muted:#9b97a1;
-  --accent:#e2706a; --accent-soft:#3a2224; --on-accent:#fff7f5; --accent-ink:#171315;
-  --side:#17161a; --side-ink:#ece9e4; --side-muted:#9b97a1; --side-line:#2a282f; --side-on:#2a2024; --side-accent:#ef837b;
-  --side-card:#1f1d23; --side-menu:#1f1d23; --side-hover:rgba(255,255,255,.05); --side-hot-ink:#1a1214;
+  --bg:#121416; --panel:#1d1f20; --panel2:#252728; --line:#414345; --ink:#f3f4f6; --muted:#b9bec7;
+  --accent:#8fb0e0; --accent-soft:#2f363f; --on-accent:#0b0b0c; --accent-ink:#0b0b0c;
+  --side:#0e0f10; --side-ink:#f1f1f3; --side-muted:#a5a5ad; --side-line:#212223; --side-on:#282f3a; --side-accent:#8fb0e0;
+  --side-card:#1a1b1c; --side-menu:#1d1f20; --side-hover:rgba(255,255,255,.05); --side-hot-ink:#0b0b0c;
   --info:#b4a8f2; --info-soft:#28243d; --warn:#e7b562; --warn-soft:#382d18; --ok:#7fd0a1; --ok-soft:#183026;
-  --bad:#f08d87; --bad-soft:#3b1f22; --grey:#a8a4ad; --grey-soft:#26252b;
+  --bad:#f08d87; --bad-soft:#3b1f22; --grey:#a8a4ad; --grey-soft:#252728;
   --okcard:#142a23; --okline:#2c6a52; --badcard:#261a1d; --badline:#58303a;
-  --code:#24222a; --radius:14px;
-  --brand-coral:#e8736b; --brand-ink:var(--side-ink);
+  --code:#262829; --radius:14px;
+  --brand-coral:#8fb0e0; --brand-ink:#f1f1f3;
   /* glass + motion */
   --glass:color-mix(in srgb,var(--panel) 68%,transparent); --glass2:color-mix(in srgb,var(--panel2) 58%,transparent);
   --glass-line:color-mix(in srgb,var(--ink) 9%,transparent); --glass-hi:rgba(255,255,255,.06);
-  --glow1:rgba(226,112,106,.13); --glow2:rgba(140,120,230,.09);
+  --glow1:#8fb0e01c; --glow2:#ffffff05;
   --ease:cubic-bezier(.2,.8,.2,1); --spring:cubic-bezier(.34,1.56,.64,1);
   --f-wordmark:"HandsOff Brand","Montserrat","Poppins","Avenir Next","Helvetica Neue",system-ui,sans-serif;
   --f-brand:"Newsreader", Georgia, serif;
@@ -21,20 +22,30 @@
   color-scheme:dark;
 }
 :root[data-theme="light"]{
-  --bg:#f7f4ee; --panel:#fffdf9; --panel2:#f6f1e9; --line:#e4ddd2; --ink:#2b2722; --muted:#6f675d;
-  --accent:#a63d2f; --accent-soft:#f6e3dc; --on-accent:#ffffff; --accent-ink:#ffffff;
-  --side:#efebe3; --side-ink:#2b2722; --side-muted:#675f55; --side-line:#e0d9ce; --side-on:#e9dbd1; --side-accent:#a63d2f;
-  --side-card:#e6e5d8; --side-menu:#fbf9f5; --side-hover:rgba(0,0,0,.04); --side-hot-ink:#ffffff;
+  --bg:#eef1f5; --panel:#ffffff; --panel2:#f4f6f8; --line:#adb1b7; --ink:#141c27; --muted:#515861;
+  --accent:#33598f; --accent-soft:#dee4ed; --on-accent:#ffffff; --accent-ink:#ffffff;
+  --side:#eef1f5; --side-ink:#141c27; --side-muted:#555c65; --side-line:#c2c6cc; --side-on:#dce6f4; --side-accent:#33598f;
+  --side-card:#e1e4e9; --side-menu:#ffffff; --side-hover:rgba(0,0,0,.05); --side-hot-ink:#ffffff;
   --info:#5a4bb0; --info-soft:#ebe7fa; --warn:#8f5a0e; --warn-soft:#f8ead2; --ok:#2f6b45; --ok-soft:#e0eee3;
-  --bad:#9e2a3a; --bad-soft:#f6dfe2; --grey:#6f675d; --grey-soft:#efebe3;
+  --bad:#9e2a3a; --bad-soft:#f6dfe2; --grey:#6f675d; --grey-soft:#f4f6f8;
   --okcard:#e8f2ea; --okline:#a9cdb3; --badcard:#f8e8e8; --badline:#e3b9bd;
-  --code:#f1ece3; --brand-coral:#a63d2f; color-scheme:light;
+  --code:#f4f6f8; --brand-coral:#33598f; color-scheme:light;
   --glass:color-mix(in srgb,var(--panel) 72%,transparent); --glass2:color-mix(in srgb,var(--panel2) 62%,transparent);
   --glass-line:color-mix(in srgb,var(--ink) 10%,transparent); --glass-hi:rgba(255,255,255,.7);
-  --glow1:rgba(226,112,106,.12); --glow2:rgba(140,120,230,.08);
+  --glow1:#33598f18; --glow2:#00000000; --brand-ink:#141c27;
 }
 /* the light "selected nav" highlight is a white sheen; on the dark sidebar it would glare */
 :root:not([data-theme="light"]) nav button.on{box-shadow:none}
 :root:not([data-theme="light"]) .who .menu{box-shadow:0 8px 28px var(--shadow-strong)}
 .themeopt{display:flex;align-items:center;gap:8px;padding:5px 0;cursor:pointer}
 .themeopt .s{color:var(--muted);font-size:12.5px}
+
+/* Brutal Denim: solid ink outlines and offset shadows on cards and buttons, bold button text. */
+.cheer h4{font-family:var(--f-body)!important;font-weight:600!important;letter-spacing:-.02em}
+:root[data-theme="light"] .panel,:root[data-theme="light"] .stat,:root[data-theme="light"] .btn,:root[data-theme="light"] .ibtn{border:1.5px solid var(--ink)!important;box-shadow:3px 3px 0 var(--ink)!important;background-image:none!important}
+:root[data-theme="light"] .btn.primary,:root[data-theme="light"] .bar.hot{background:var(--accent)!important;color:var(--on-accent)!important;font-weight:600!important}
+:root[data-theme="light"] .btn:not(.primary){background:#fff!important;color:var(--ink)!important}
+:root[data-theme="light"] nav button.on{background:var(--side-on)!important;color:var(--ink)!important;border:1.5px solid var(--ink)!important;box-shadow:2px 2px 0 var(--ink)!important}
+:root[data-theme="light"] .stat .k,:root[data-theme="light"] .stat .n{color:var(--ink)!important}
+:root:not([data-theme="light"]) .panel,:root:not([data-theme="light"]) .stat,:root:not([data-theme="light"]) .btn,:root:not([data-theme="light"]) .ibtn{border:1.5px solid #d5d9e0!important;box-shadow:3px 3px 0 #576a85!important;background-image:none!important}
+:root:not([data-theme="light"]) .btn.primary,:root:not([data-theme="light"]) .bar.hot{background:var(--accent)!important;color:#0d0f12!important;font-weight:600!important}

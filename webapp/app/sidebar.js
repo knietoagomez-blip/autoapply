@@ -46,7 +46,7 @@
         <div class="wksub">${st?(st.streak?`${st.streak}-day streak`:"Start a streak today."):"&nbsp;"}</div></div></div>
       ${st?`<div class="wkdots" aria-hidden="true">${st.dots.map(x=>`<i class="${x?"on":""}"></i>`).join("")}</div>`:""}
       ${nextLine()}
-      ${soon?`<button class="wknext" data-s="apps" data-f="all"><span class="k">${soon} closing this week</span><span class="v">See them</span></button>`:""}</div>`;
+      ${soon?`<button class="wknext" data-s="apps" data-f="closing"><span class="k">${soon} closing this week</span><span class="v">See them</span></button>`:""}</div>`;
   },20);
   HO.slot("settings",()=>`<fieldset id="goalSet"><legend>Weekly goal</legend>
     <label class="themeopt">Applications to send each week <input type="number" id="goalIn" min="1" max="50" step="1" value="${goal()}" style="width:70px"></label>

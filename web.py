@@ -166,6 +166,7 @@ def profile_info(name):
                                             "degree_full", "grad_year", "gpa", "state", "linkedin_url", "accept_terms")}
     return {"raw": raw, "error": err, "basics": basics, "files": files, "greetings": greetings(prof),
             "answers": prof.get("answers") or [], "text_answers": prof.get("text_answers") or [],
+            "essayCount": len(prof.get("essays") or []) if isinstance(prof.get("essays"), list) else 0,
             "secrets": read_secret_names(name), **({"profileFirst": True} if profile_first(prof) else {})}
 
 

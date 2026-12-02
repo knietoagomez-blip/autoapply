@@ -1,0 +1,35 @@
+/* How it works (Dec 2, option A). Colors come from the theme tokens; .panel already carries the Brutal Denim outline and shadow. */
+:root[data-theme="light"]{--hiw-edge:var(--ink);--hiw-shadow:var(--ink)}
+:root:not([data-theme="light"]){--hiw-edge:#d5d9e0;--hiw-shadow:#576a85}
+.hiw{display:flex;flex-direction:column;gap:20px}
+.hiw h3{margin:0;font-family:var(--f-body);font-size:17px;font-weight:700;letter-spacing:0}
+.hiw p,.hiw .sub{margin:6px 0 0;color:var(--muted);font-size:14.5px;line-height:1.55;max-width:none}
+.hiw-hero{padding:0!important;overflow:hidden}
+.hiw-cover{padding:32px 32px 28px;position:relative;border-bottom:1.5px solid var(--hiw-edge);color:var(--on-accent);background:linear-gradient(120deg,var(--accent) 0%,color-mix(in srgb,var(--accent) 60%,var(--panel)) 65%,var(--accent-soft) 100%)}
+.hiw-cover::after{content:"";position:absolute;inset:0;opacity:.55;pointer-events:none;background-image:radial-gradient(color-mix(in srgb,var(--on-accent) 22%,transparent) 1.2px,transparent 1.3px);background-size:16px 16px}
+.hiw-cover>*{position:relative;z-index:1}
+.hiw-lbl{font-size:11.5px;letter-spacing:.08em;text-transform:uppercase;font-weight:700;opacity:.85}
+.hiw-cover h1{font-family:var(--f-wordmark);font-weight:800;font-size:clamp(26px,3.4vw,38px);letter-spacing:-.015em;line-height:1.1;margin:8px 0 0;color:inherit}
+.hiw-cover p{color:inherit;opacity:.92;font-size:16px;max-width:620px;margin-top:10px}
+.hiw-track{list-style:none;margin:0;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));padding:28px 26px 26px}
+.hiw-step{padding:0 14px;position:relative;min-width:0}
+.hiw-step::before{content:"";position:absolute;top:22px;left:58px;right:-14px;border-top:2px dashed var(--line)}
+.hiw-step:last-child::before{display:none}
+.hiw-num{width:44px;height:44px;border-radius:50%;display:grid;place-items:center;font:800 18px var(--f-wordmark);background:var(--panel);color:var(--ink);border:2px solid var(--hiw-edge);box-shadow:2px 2px 0 var(--hiw-shadow);position:relative;z-index:1}
+.hiw-step.you .hiw-num{background:var(--accent);color:var(--on-accent)}
+.hiw-step h3{margin-top:16px}
+.hiw-who{display:inline-flex;margin-top:12px;font-size:12.5px;font-weight:600;padding:3px 10px;border-radius:99px;background:var(--panel2);border:1px solid var(--line);color:var(--ink)}
+.hiw-step.you .hiw-who{background:var(--accent);color:var(--on-accent);border-color:var(--accent)}
+.hiw-h{font-family:var(--f-wordmark);font-weight:800;font-size:20px;margin:6px 0 -6px;letter-spacing:0}
+.hiw-cards{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:20px}
+.hiw-prom{display:flex;gap:16px;align-items:flex-start}
+.hiw-ic{width:44px;height:44px;border-radius:12px;display:grid;place-items:center;flex:none;background:var(--accent-soft);color:var(--accent);border:1.5px solid var(--hiw-edge)}
+.hiw-ic svg{width:22px;height:22px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.hiw-help>.panel{display:flex;flex-direction:column;min-width:0}
+.hiw-help>.panel>h3{margin-top:14px}
+.hiw-help>.panel>.sub{margin-bottom:16px}
+.hiw-help>.panel>.row,.hiw-help>.panel>.btn{margin-top:auto}
+.hiw-help>.panel>.btn{align-self:flex-start}
+@media (max-width:1100px){.hiw-track{grid-template-columns:repeat(2,minmax(0,1fr));row-gap:26px}.hiw-step:nth-child(2)::before{display:none}}
+@media (max-width:980px){.hiw-cards{grid-template-columns:minmax(0,1fr)}}
+@media (max-width:600px){.hiw-cover{padding:24px 18px 22px}.hiw-track{grid-template-columns:minmax(0,1fr);padding:22px 12px}.hiw-step::before{display:none}}

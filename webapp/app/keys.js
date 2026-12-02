@@ -107,7 +107,7 @@
   /* keep the focused job through re-renders and clear it when the person changes */
   HO.on("render",()=>{paint();const b=document.getElementById("keysOpen");if(b)b.onclick=openSheet});
   HO.on("person",()=>{K.url="";paint()});
-  HO.slot("help",()=>`<div class="panel"><h3>Keyboard shortcuts</h3>
+  HO.slot("help",()=>`<div class="panel">${typeof HowItWorks!=="undefined"?HowItWorks.icon("keys"):""}<h3>Keyboard shortcuts</h3>
     <p class="sub">Press <kbd class="kkey">?</kbd> anywhere to see every shortcut. Use <kbd class="kkey">j</kbd> and <kbd class="kkey">k</kbd> to move through jobs, and <kbd class="kkey">g</kbd> then a letter to go to a screen.</p>
     <div class="row"><button class="btn" id="keysOpen">Show shortcuts</button></div></div>`);
 })();

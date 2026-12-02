@@ -1,4 +1,4 @@
-/* T41: closing dates. Badges, "Set closing date", the Closing soon card, HO.data.closingSoon and one reminder a day.
+/* T41: closing dates. Badges, "Set closing date", the Closing soon tab on Applications, HO.data.closingSoon and one reminder a day.
    Only registers with HO at load; everything else runs later from slots and events. */
 (()=>{
 const MN=["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
@@ -11,7 +11,6 @@ const daysTo=s=>Math.round((utc(s)-utc(todayStr()))/86400000);
 const short=s=>`${MN[+s.slice(5,7)-1]} ${+s.slice(8,10)}`;
 /* a job still open to the person: not sent, not skipped */
 const open=r=>ok(r.closes)&&!SENT.includes(r.status)&&!GONE.includes(r.status);
-const inDays=n=>n<=0?"today":n===1?"tomorrow":`in ${n} days`;
 const byDate=(a,b)=>a.closes.localeCompare(b.closes);
 const within=n=>(S.rows||[]).filter(r=>open(r)&&daysTo(r.closes)>=0&&daysTo(r.closes)<=n).sort(byDate);
 
@@ -27,14 +26,8 @@ HO.slot("row-badges",({row:r})=>{
 
 HO.slot("row-menu",({row:r})=>`<button data-dl="${esc(r.url)}">${ok(r.closes)?"Change closing date":"Set closing date"} ${ic("pen","width:15px;height:15px")}</button>`,40);
 
-HO.slot("overview-side",()=>{
-  const list=within(14).slice(0,5);
-  if(!list.length)return "";
-  return `<div class="panel dlcard"><div class="eyebrow">Closing soon</div>${list.map(r=>{const n=daysTo(r.closes);
-    return `<div class="dlrow"><div class="dlinfo"><div class="t">${esc(r.title||"(no title)")}</div>
-      <div class="s">${esc(r.firm||"")} · <span class="${n<=2?"dl-bad-t":n<=7?"dl-warn-t":""}">${inDays(n)}</span></div></div>
-      <button class="btn" data-dlapply="${esc(r.url)}" ${running()||applyBlocked(r)?"disabled":""}>Apply</button></div>`}).join("")}</div>`;
-},40);
+/* Applications tab: unsent jobs that close within 14 days. Only shown while one exists (or it is the open tab). */
+HO.tab("closing","Closing soon",r=>open(r)&&daysTo(r.closes)>=0&&daysTo(r.closes)<=14);
 
 function dialog(){
   let d=document.getElementById("dlDlg");
@@ -61,7 +54,6 @@ function editDate(url){
 
 HO.on("render",()=>{
   document.querySelectorAll("[data-dl]").forEach(b=>b.onclick=()=>editDate(b.dataset.dl));
-  document.querySelectorAll("[data-dlapply]").forEach(b=>b.onclick=()=>begin("/api/apply",{urls:[b.dataset.dlapply]}));
 });
 
 /* one reminder a day per person, for jobs that close within 3 days */
@@ -72,7 +64,7 @@ function remind(){
   localSet(key,day);
   const firms=[...new Set(list.map(r=>r.firm).filter(Boolean))].slice(0,3).join(", ");
   const last=list[list.length-1].closes;
-  HO.notify("deadline",`${list.length} posting${list.length>1?"s":""} close soon`,`${firms}: by ${short(last)}`,{screen:"apps"});
+  HO.notify("deadline",`${list.length} posting${list.length>1?"s":""} close soon`,`${firms}: by ${short(last)}`,{screen:"apps",filter:"closing"});
 }
 HO.on("tracker",()=>{HO.data.closingSoon=within(7);remind()});
 })();

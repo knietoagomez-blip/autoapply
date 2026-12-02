@@ -7,7 +7,7 @@ from playwright.sync_api import sync_playwright
 
 from test_approval import Base, row
 
-DARK_SIDE, LIGHT_SIDE = "rgb(23, 22, 26)", "rgb(239, 235, 227)"
+DARK_SIDE, LIGHT_SIDE = "rgb(14, 15, 16)", "rgb(238, 241, 245)"
 
 
 WED = datetime(2027, 1, 13, 12, 0, 0)  # a Wednesday
@@ -106,7 +106,7 @@ class ThemeTests(ThemeBase):
         page.locator(".who > summary").click()
         menu = page.locator(".who .menu").evaluate("e=>getComputedStyle(e).backgroundColor")
         card = page.locator("#cheer").evaluate("e=>getComputedStyle(e).backgroundColor")
-        self.assertEqual((menu, card), ("rgb(31, 29, 35)", "rgb(31, 29, 35)"))
+        self.assertEqual((menu, card), ("rgb(29, 31, 32)", "rgb(26, 27, 28)"))
 
 
 class ContrastTests(unittest.TestCase):
@@ -219,7 +219,7 @@ class WeekCardTests(ThemeBase):
         dark = page.locator("#sideCard").evaluate("e=>getComputedStyle(e).backgroundColor")
         page.locator("#theme").click()
         light = page.locator("#sideCard").evaluate("e=>getComputedStyle(e).backgroundColor")
-        self.assertEqual((dark, light), ("rgb(31, 29, 35)", "rgb(230, 229, 216)"))
+        self.assertEqual((dark, light), ("rgb(26, 27, 28)", "rgb(225, 228, 233)"))
 
 
 if __name__ == "__main__":

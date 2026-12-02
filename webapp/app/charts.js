@@ -76,7 +76,7 @@ function charts(){
   const w=weekData(),sent=w.reduce((a,x)=>a+x.sent,0)+0;
   const any=ch.data&&Object.values(ch.data.jobs||{}).some(j=>j.sent);
   const open=chartOpen();
-  return `<section class="chart-suite"><div class="chart-suite-head"><div><span class="eyebrow">Signals</span><span class="chart-suite-summary">${sent} sent in the last ${WEEKS} weeks</span></div>
+  return `<section class="chart-suite"><div class="chart-suite-head"><div><span class="chart-suite-summary"><b>${sent}</b> sent in the last ${WEEKS} weeks</span></div>
    <button class="chart-toggle" type="button" aria-expanded="${open}" aria-controls="chartContent">${open?"Hide charts":"Show charts"}<span aria-hidden="true">${open?"−":"+"}</span></button></div>
    <div id="chartContent" class="chart-content${open?" open":""}" ${open?"":"hidden"}><div class="charts"><div class="panel chart-card" id="weeklyChart"><span class="eyebrow">Last ${WEEKS} weeks</span><h2>Applications over time</h2>
     <div class="chart-legend-line"><span><i class="sent"></i>Sent</span><span><i class="found"></i>Found</span></div>

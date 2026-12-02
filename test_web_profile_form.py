@@ -79,6 +79,9 @@ class ProfileFormTests(Base):
         page.locator('[data-pf-add="answers"]').click()
         page.locator('[data-pf-f="answers:2:match"]').fill("(broken")
         page.locator('[data-pf-f="answers:2:answer"]').fill("Yes")
+        # on a slow machine the startup "person" event can arrive now; it must not throw the edit away
+        page.evaluate("HO.emit('person', S.person)")
+        self.assertEqual(page.locator('[data-pf-f="answers:2:match"]').input_value(), "(broken")
         page.locator("[data-pf-save]").click()
         page.locator("#pfStatus", has_text="broken pattern").wait_for()
         self.assertIn("line 8", page.locator("#pfStatus").inner_text())

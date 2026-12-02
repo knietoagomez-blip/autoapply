@@ -3,7 +3,7 @@
 Read this first. It replaces a long chat where the system was built.
 
 ## Name
-The app is **HandsOff** (renamed from AutoApply, Nov 27, 2026). Use HandsOff in every user-facing text. Unchanged on purpose: the repo and folder name `autoapply`, Python module names, the `AUTOAPPLY_PROFILE` / `AUTOAPPLY_PORT` environment variables and the `data-autoapply-*` page markers in generic.py. Icon artwork: mac/icon-source.png; `python mac/make_icon.py` repaints it in the Brutal Denim colors (pale tile, ink cloud, denim arrows, no outline) and rebuilds mac/HandsOff.icns, mac/icon.png and webapp/favicon.png.
+The app is **HandsOff** (renamed from AutoApply, Nov 27, 2026). Use HandsOff in every user-facing text. Unchanged on purpose: the repo and folder name `autoapply`, Python module names, the `AUTOAPPLY_PROFILE` / `AUTOAPPLY_PORT` environment variables and the `data-autoapply-*` page markers in generic.py. Icon artwork: mac/icon-source.png; `python mac/make_icon.py` repaints it in the Brutal Denim colors (pale tile, ink cloud, denim arrows, no outline) and rebuilds mac/HandsOff.icns, mac/icon.png, webapp/favicon.png and webapp/app-icon.png (512 px; ships in the update zip, and the Mac beta app sets it as the Dock icon while running, because updates never replace the bundle .icns: Finder/Launchpad change only with a new DMG).
 
 ## What this is
 A Python + Playwright system that finds **Summer 2027 paid front-office / middle-office finance internships** (IB, S&T, PE, corp dev, banks, AM, credit...) and fills supported forms in a visible browser. Normal runs stop at the review page; the web app never passes `--auto-submit`. Anyone can use it with their own local profile.

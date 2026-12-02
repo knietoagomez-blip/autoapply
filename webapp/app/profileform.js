@@ -84,6 +84,8 @@ window.ProfileForm=(()=>{
       if(d.pfSave)save(d.pfSave.split(","));
     });
   }
-  HO.on("person",()=>{data=null;cov=null;person=null;draft=null;if(S.ptab==="rules"||S.ptab==="essays")load()});
+  // The page also emits "person" once at startup, after the tracker and profile load; that can land after the
+  // rules tab already loaded (and was edited), so only a real switch to someone else resets the form.
+  HO.on("person",()=>{if(data&&person===S.person)return;data=null;cov=null;person=null;draft=null;if(S.ptab==="rules"||S.ptab==="essays")load()});
   return {load,rules,essays,bind,dirty:()=>!!(data&&draft&&changed(["answers","text_answers","never_answer","essays"]))};
 })();

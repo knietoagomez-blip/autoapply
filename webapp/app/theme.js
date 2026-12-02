@@ -25,7 +25,7 @@
   paint();
   HO.slot("settings",()=>`<fieldset id="themeSet"><legend>Appearance</legend>
     ${[["system","System","Match this computer"],["light","Light",""],["dark","Dark",""]].map(([v,l,h])=>
-      `<label class="themeopt"><input type="radio" name="themeMode" value="${v}" ${mode===v?"checked":""}> ${l}${h?` <span class="s">${h}</span>`:""}</label>`).join("")}
+      `<label class="themeopt"><input type="radio" name="themeMode" value="${v}" ${mode===v?"checked":""}><i class="tprev t-${v}" aria-hidden="true"></i> ${l}${h?` <span class="s">${h}</span>`:""}</label>`).join("")}
   </fieldset>`,10);
   document.addEventListener("DOMContentLoaded",()=>{  // the core script (ic, $) has run by now
     paint();

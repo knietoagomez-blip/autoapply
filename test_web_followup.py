@@ -89,7 +89,7 @@ class FollowupTests(Base):
 
     def test_setting_defaults_to_14_and_changes_threshold(self):
         page = self.open([row("old", "submitted")], {"old": (10, False)})
-        page.locator("#settings").click()
+        page.evaluate("openSettings('Notifications')")
         self.assertEqual(page.locator("#followupDays").input_value(), "14")
         page.locator("#followupDays").fill("7")
         page.locator("#followupDays").dispatch_event("change")

@@ -16,6 +16,7 @@ Exit code 1 if any file failed or timed out. --write-timings saves this run's ti
 import argparse
 import json
 import os
+os.environ.setdefault("HANDSOFF_NO_WIKIPEDIA", "1")  # tests never look firms up on Wikipedia
 import subprocess
 import sys
 import time

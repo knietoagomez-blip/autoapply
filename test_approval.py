@@ -20,6 +20,8 @@ import urllib.error
 import urllib.request
 from pathlib import Path
 
+os.environ.setdefault("HANDSOFF_NO_WIKIPEDIA", "1")  # firm_info.py: page tests never look firms up online
+
 import csvstore
 
 REPO = Path(__file__).resolve().parent

@@ -14,7 +14,7 @@
 .cal-n{font-size:.85em;color:var(--muted)}
 .cal-today .cal-n{color:var(--accent);font-weight:600}
 .cal-ev{font-size:.78em;padding:1px 5px;border-radius:6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;border-left:3px solid currentColor}
-.cal-closes{color:var(--warn)}.cal-ev.cal-closes{background:var(--warn-soft)}
+.cal-followup{color:var(--warn)}.cal-ev.cal-followup{background:var(--warn-soft)}
 .cal-deadline{color:var(--info)}.cal-ev.cal-deadline{background:var(--info-soft)}
 .cal-interview{color:var(--ok)}.cal-ev.cal-interview{background:var(--ok-soft)}
 .cal-dot{display:inline-block;width:9px;height:9px;border-radius:50%;background:currentColor}

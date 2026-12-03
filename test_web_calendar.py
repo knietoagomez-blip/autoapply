@@ -57,7 +57,7 @@ class CalendarScreenTests(Base):
         page.locator("#calTitle", has_text=self.title(nxt)).wait_for()
         self.assertTrue(page.locator('[data-cal="1"]').evaluate("el => el === document.activeElement"))
         self.assertEqual(page.locator(".cal-grid .cal-ev").count(), 2)
-        self.assertIn("Closes: Example Capital", page.locator(".cal-list").inner_text())
+        self.assertIn("Deadline: Example Capital", page.locator(".cal-list").inner_text())
         self.assertIn("Superday", page.locator(".cal-list").inner_text())
         page.locator("#calPanel").focus()
         page.keyboard.press("PageDown")

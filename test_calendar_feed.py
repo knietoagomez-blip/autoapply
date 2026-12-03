@@ -67,7 +67,9 @@ class EventTests(Base):
         self.b = self.box([row("Example Capital", "new", closes="2027-01-15"), row("Sent Co", "submitted", closes="2027-01-16"),
                            row("No Date", "new", closes="soon"), row("Bad Date", "new", closes="2027-02-30")])
         self.w = self.web(self.b)
-        firm_notes.save(self.b.person, "Example Capital", {"interviews": [{"date": "2027-01-20", "note": "Superday"}]})
+        firm_notes.save(self.b.person, "Example Capital", {"interviews": [{"date": "2027-01-20", "note": "Superday"}],
+                                                           "contacts": [{"name": "Pat", "follow_up": "2027-01-22"},
+                                                                        {"name": "Sam"}]})
         progs = [{"organization": "Example Bank", "name": "Insight Day", "kind": "program", "deadline": "2027-01-10",
                   "my_status": "not_started", "url": "https://example.test/p"},
                  {"organization": "Done Bank", "name": "Fellowship", "kind": "program", "deadline": "2027-01-11",
@@ -81,11 +83,15 @@ class EventTests(Base):
         status, out = self.w.call("/api/calendar")
         self.assertEqual(status, 200)
         got = [(e["date"], e["kind"]) for e in out["events"]]
-        self.assertEqual(got, [("2027-01-10", "deadline"), ("2027-01-15", "closes"), ("2027-01-20", "interview")])
+        # T11: job closing dates are "deadline" too; T3: contact follow-ups
+        self.assertEqual(got, [("2027-01-10", "deadline"), ("2027-01-15", "deadline"), ("2027-01-20", "interview"),
+                               ("2027-01-22", "followup")])
+        self.assertEqual(out["events"][1]["title"], "Deadline: Example Capital Role Example Capital")
         self.assertIn("Superday", out["events"][2]["title"])
+        self.assertEqual(out["events"][3]["title"], "Follow up: Pat (Example Capital)")
         again = self.w.call("/api/calendar")[1]
         self.assertEqual([e["uid"] for e in again["events"]], [e["uid"] for e in out["events"]])
-        self.assertEqual(len({e["uid"] for e in out["events"]}), 3)
+        self.assertEqual(len({e["uid"] for e in out["events"]}), 4)
 
     def test_program_events_read_the_real_programs_database(self):
         self.program_patch.stop()
@@ -108,7 +114,7 @@ class EventTests(Base):
             self.assertTrue(r.headers["Content-Type"].startswith("text/calendar"))
             self.assertIn("attachment", r.headers["Content-Disposition"])
             body = r.read().decode("utf-8")
-        self.assertEqual(len(re.findall("BEGIN:VEVENT", body)), 3)
+        self.assertEqual(len(re.findall("BEGIN:VEVENT", body)), 4)
 
 
 if __name__ == "__main__":

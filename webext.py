@@ -61,6 +61,8 @@ ROUTES = {  # (method, path) -> "module.function"
     ("GET", "/api/firms"): "firm_notes.handle_list",  # R21
     ("POST", "/api/firms/annotate"): "firm_notes.handle_annotate",  # R21
     ("GET", "/api/firms/contacts"): "firm_notes.handle_contacts",  # contact count per tracker firm
+    ("GET", "/api/firm-info"): "firm_info.handle_get",  # T16: description + website from Wikipedia
+    ("POST", "/api/firm-info"): "firm_info.handle_post",
     ("GET", "/api/prefs"): "prefs.handle_get",  # roles the person wants most (good fits)
     ("POST", "/api/prefs"): "prefs.handle_post",
     ("POST", "/api/move/export"): "move_mac.handle_export",  # R19

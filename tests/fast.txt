@@ -10,3 +10,5 @@ test_stdin_peek
 test_tracker_review
 test_watchlist
 test_workday
+test_firm_info
+test_outreach

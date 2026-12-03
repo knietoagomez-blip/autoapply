@@ -166,7 +166,9 @@ Export with `python import_scholarships.py --profile NAME --export OUT.csv`; add
 
 ### Firms and Calendar
 
-The Firms screen groups firms found in your tracker and Programs. You can keep local contacts, notes, and interview dates for each firm. The Calendar screen combines unsent job closing dates, Programs deadlines, and interview dates recorded on Firms. Use its month controls or export an `.ics` file for a calendar app.
+The Firms screen groups firms found in your tracker and Programs, each with its logo. With no firm picked it shows a summary: totals, the firms with the most jobs, your next interviews, and contacts to follow up with this week. For each firm you can keep local contacts (with an optional follow-up date), notes, and interview dates. A short description of the firm and its website come from Wikipedia (only the firm's name is sent; answers are cached on this computer); **Edit** replaces it with your own text, or **Add a description** when Wikipedia has no company page. The same description appears in the job details (ⓘ) panel. Set `HANDSOFF_NO_WIKIPEDIA=1` to turn these lookups off.
+
+The Calendar screen shows deadlines (unsent job closing dates and Programs deadlines), interview dates and contact follow-ups recorded on Firms. Use its month controls or export an `.ics` file for a calendar app.
 
 ## Settings and optional tools
 

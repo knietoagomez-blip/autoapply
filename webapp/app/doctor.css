@@ -1,4 +1,4 @@
-/* Health check screen. Colors only from the theme variables (both themes). */
+/* Settings > Keys (was the Health check screen). Colors only from the theme variables (both themes). */
 .dr-sum{padding:0 26px 16px;font-size:15px}
 .dr-group{margin:0 26px 16px;padding:18px 20px}
 .dr-group .eyebrow{margin-bottom:8px}
@@ -17,3 +17,5 @@
 .dr-wait{padding:0 26px}
 .dr-dot{margin-left:auto;width:8px;height:8px;border-radius:50%;background:var(--bad);flex:none}
 @media (max-width:700px){.dr-sum{padding:0 16px 14px}.dr-group{margin:0 16px 14px;padding:14px}.dr-row{flex-wrap:wrap}.dr-go{margin-left:52px}}
+.dr-keys .dr-row:first-child{border-top:0}
+.dr-keys .row{margin-top:8px}

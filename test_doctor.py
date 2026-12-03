@@ -296,33 +296,22 @@ class Page(Sand):
     def tearDown(self):
         self.assertEqual(getattr(self, "errors", []), [])
 
-    def test_screen_after_profile_runs_once_and_shows_fixes_and_dot(self):
+    def test_no_screen_key_check_in_settings(self):
+        # Dec 3 (T9): the Health check screen is gone; Settings > Keys shows the "Keys" rows
         page = self.open()
-        names = [n.split("\n")[0] for n in page.locator("#nav button").all_inner_texts()]
-        self.assertEqual(names[names.index("Profile") + 1], "Health check")
+        self.assertEqual(page.locator('#nav [data-s="doctor"]').count(), 0)
         calls = []
         page.on("request", lambda r: calls.append(r.url) if "/api/doctor" in r.url else None)
-        page.locator('#nav [data-s="doctor"]').click()
-        page.locator(".dr-row").first.wait_for()
-        self.assertIn("thing", page.locator("#drSum").inner_text())
-        fail = page.locator('[data-check="profile.basics"]')
-        self.assertIn("Fix:", fail.inner_text())
-        self.assertEqual(page.locator(".dr-fail").count() > 0, True)
-        self.assertEqual(page.locator('#nav [data-s="doctor"] .dr-dot').count(), 1)
-        page.locator('#nav [data-s="overview"]').click()
-        page.locator('#nav [data-s="doctor"]').click()
-        page.locator(".dr-row").first.wait_for()
-        self.assertEqual(len([c for c in calls if "online=0" in c]), 1)  # not asked again when reopened
+        page.evaluate("openSettings('Keys')")
+        page.locator('#drKeys [data-check="keys.apify"]').wait_for()
+        self.assertIn("Apify token", page.locator("#drKeys").inner_text())
+        self.assertEqual(page.locator('#drKeys [data-check^="profile."]').count(), 0)
+        self.assertEqual(page.locator("#setSection").inner_text(), "Keys")
         page.locator("#drOnline").click()
-        page.wait_for_function("document.querySelector('#drSum') && document.querySelector('#drSum').innerText.includes('online')")
+        page.wait_for_function("document.querySelector('#drKeys').innerText.includes('checked online')")
         self.assertTrue(any("online=1" in c for c in calls))
-
-    def test_fix_button_opens_profile(self):
-        page = self.open()
-        page.locator('#nav [data-s="doctor"]').click()
-        page.locator('[data-check="profile.basics"] [data-drgo]').click()
+        page.locator('#drKeys [data-drgo]').first.click()
         page.locator(".pc-hero").wait_for()
-        self.assertEqual(page.locator('#nav [data-s="profile"].on').count(), 1)
 
 
 if __name__ == "__main__":

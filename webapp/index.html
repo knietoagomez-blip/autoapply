@@ -47,6 +47,7 @@ const HO = {
 <script src="/app/email.js"></script>
 <script src="/app/learn.js"></script>
 <script src="/app/report.js"></script>
+<script src="/app/howitworks.js"></script>
 <script src="/app/doctor.js"></script>
 <script src="/app/filled.js"></script>
 <script src="/app/migrate.js"></script>
@@ -399,6 +400,7 @@ dialog.note::backdrop{-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px
 <link rel="stylesheet" href="/app/learn.css">
 <link rel="stylesheet" href="/app/report.css">
 <link rel="stylesheet" href="/app/doctor.css">
+<link rel="stylesheet" href="/app/howitworks.css">
 <link rel="stylesheet" href="/app/filled.css">
 <link rel="stylesheet" href="/app/migrate.css">
 <link rel="stylesheet" href="/app/runsummary.css">
@@ -1030,19 +1032,7 @@ function bindProfile(){
 }
 
 /* ---------- Help ---------- */
-function vHelp(){
-  const card=(h,p)=>`<div class="panel"><h3>${h}</h3><p class="sub">${p}</p></div>`;
-  return `<div><h1>How it works.</h1><p class="sub">This page is a front end for the same scripts you'd run in Terminal. A small server (web.py) runs on this computer, starts find_jobs.py and apply.py for the person you picked, and passes their output here.</p></div>
-  <div class="grid2">
-   ${card("Discover jobs","Runs find_jobs.py for this person. New postings go into their tracker as “To apply”.")}
-   ${card("Apply","Runs apply.py for the jobs you picked. A Chrome window opens and fills each form.")}
-   ${card("Needs you","Where Terminal would say “press Enter” (CAPTCHA, email code, review page, empty required fields), this page shows a card. Do the step in Chrome, then press its button.")}
-   ${card("Never submits","Every run stops on the review page. You click Submit in Chrome yourself, then set the job to Submitted with its ⋯ menu.")}
-   ${card("One run per person","Each person has their own Chrome profile, so one run at a time each. Switch people at the bottom of the sidebar. Two people can run side by side.")}
-   ${card("Stays on this computer","The server only answers this computer. Passwords stay in the keychain or secrets.env and are never sent to the page.")}
-  </div>
-  <div class="panel"><h3>Start it</h3><p class="sub">In Terminal: <span class="kbd">cd ~/Desktop/autoapply && source venv/bin/activate && python web.py</span>. Keep that window open while you use the app.</p></div>${HO.fill("help")}`;
-}
+function vHelp(){return HowItWorks.view()}
 
 /* ---------- overview headline: a new line every 10 seconds ---------- */
 const HEADLINES=["Your next internship starts here.","One application closer to Summer 2027.","Let the forms fill themselves.",

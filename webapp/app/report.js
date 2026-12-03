@@ -21,7 +21,7 @@ const api=async(path,body)=>{
  return j;
 };
 const button=(cls)=>`<button type="button" class="btn ${cls||""} report-open">Report a problem</button>`;
-HO.slot("help",()=>`<div class="panel report-panel"><h3>Something went wrong?</h3><p class="sub">Make a report you can send to whoever helps you. It is a zip on this computer with your personal details removed.</p>${button()}</div>`,80);
+HO.slot("help",()=>`<div class="panel report-panel">${typeof HowItWorks!=="undefined"?HowItWorks.icon("bug"):""}<h3>Something went wrong?</h3><p class="sub">Make a report you can send to whoever helps you. It is a zip on this computer with your personal details removed.</p>${button()}</div>`,80);
 HO.slot("settings",()=>`<fieldset class="report-settings"><legend>Report a problem</legend><p class="s">Makes a zip of your logs with personal details removed. Nothing is sent.</p>${button("small")}</fieldset>`,90);
 
 function dlg(){

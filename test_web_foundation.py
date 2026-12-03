@@ -9,10 +9,10 @@ from playwright.sync_api import sync_playwright
 import csvstore
 from test_approval import Base, REPO, row, echo_page_problems
 
-JS_NAMES = "theme sidebar charts celebrate logos bulk views export notify retry deadlines keys settings accounts details runconsole density focus palette ats programs email learn report howitworks doctor filled migrate runsummary followup location version season thumb firstrun queue whatsnew secrets-move profileform profilecard scholarships gaps firms movemac calendar".split()
-CSS_NAMES = "theme sidebar charts celebrate logos bulk views notify retry deadlines keys settings accounts details runconsole density focus palette visual ats programs email learn report doctor howitworks filled migrate runsummary followup location version season thumb firstrun queue whatsnew secrets-move profileform profilecard scholarships gaps firms movemac calendar".split()
+JS_NAMES = "theme sidebar charts celebrate logos bulk views export notify retry deadlines keys settings accounts details runconsole density focus palette ats programs email learn report howitworks doctor filled migrate followup location version season thumb firstrun queue whatsnew secrets-move profileform profilecard scholarships gaps firms movemac calendar jobextras".split()
+CSS_NAMES = "theme sidebar charts celebrate logos bulk views notify retry deadlines keys settings accounts details runconsole density focus palette visual ats programs email learn report doctor howitworks filled migrate followup location version season thumb firstrun queue whatsnew secrets-move profileform profilecard scholarships gaps firms movemac calendar jobextras".split()
 SLOTS = ["side-card", "overview-actions", "overview-after-stats", "overview-side", "apps-actions", "apps-above-table",
-         "row-lead", "row-badges", "row-menu", "help", "settings", "discover-empty", "run-empty"]
+         "row-lead", "row-badges", "row-menu", "help", "settings", "discover-empty", "run-empty", "fits-head", "profile-side"]
 
 
 def get(web, path):
@@ -122,6 +122,7 @@ class HookTests(Base):
         self.assertIn("This week", page.locator("#sideCard").text_content())  # chunk A's card (the only side-card slot)
         page.evaluate("HO.slots['overview-after-stats']=[];render()")  # chunk B fills this slot with charts
         self.assertEqual(page.locator(".after-stats").count(), 0)
+        page.evaluate("HO.slots['row-lead']=[];render()")  # logos and the favorites star fill this slot
         self.assertEqual(page.locator(".rowlead").count(), 0)
         page.locator("#theme").click()
         self.assertEqual(page.evaluate("document.documentElement.dataset.theme"), "light")

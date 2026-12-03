@@ -87,7 +87,7 @@ const ProfileCard=(()=>{
       <p class="s" style="margin:10px 0 0">Only whether each is set shows here. Values go in the keychain when this Mac has one, else secrets.env.</p></section>`;
     const save=all?`<div class="row pc-save"><button class="btn primary" type="submit">Save details</button>${fresh()?"":`<button class="btn" type="button" data-pc-cancel>Cancel</button>`}<span class="s">HandsOff won’t submit applications for you.</span></div>`:"";
     return `<div class="pc-grid"><form class="pc-col" id="basicsForm" novalidate>${SECTIONS.map(section).join("")}${save}<span id="basicsStatus" class="s" aria-live="polite"></span></form>
-      <div class="pc-col">${strength}${docs}${keys}</div></div>`;
+      <div class="pc-col">${strength}${HO.fill("profile-side")}${docs}${keys}</div></div>`;
   }
 
   function open(key){edit=key;S.ptab="basics";if(S.screen!=="profile")go("profile");else render();

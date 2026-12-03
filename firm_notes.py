@@ -200,3 +200,17 @@ def handle_list(web, name, args):
 def handle_annotate(web, name, args):
     folder = web.folder(name)
     return {"firm": save(folder, args.get("firm"), args)}
+
+
+def handle_contacts(web, name, args):
+    """{counts: {tracker firm text: number of contacts}} for the badge next to each application.
+    Only firms with at least one contact are listed."""
+    notes = load(web.folder(name))
+    have = {k: len([c for c in (n.get("contacts") or []) if isinstance(c, dict)])
+            for k, n in notes.items() if isinstance(n, dict)}
+    counts = {}
+    for r in _rows(web.tracker_file(name)):
+        firm = r.get("firm") or ""
+        if firm and firm not in counts and have.get(key(firm)):
+            counts[firm] = have[key(firm)]
+    return {"counts": counts}

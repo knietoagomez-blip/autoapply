@@ -8,6 +8,7 @@ import json
 import sys
 import re
 from datetime import date, datetime, timezone
+from pathlib import Path
 from urllib.parse import urlparse
 import os
 
@@ -25,6 +26,7 @@ else:  # --profile all: only the shared keys (Apify, Firecrawl) are needed
 
 import approval
 import ats
+import removed
 import dedupe
 import deadlines
 import eligibility
@@ -333,6 +335,8 @@ def add_to_tracker(person, batches, s):
     first_status = status_for_new_rows(person)
     rows = load_rows(person.tracker)
     seen = {r["url"] for r in rows}
+    gone = removed.load(Path(person.tracker).parent)  # jobs the person removed in the web app stay out
+    seen |= {j["url"] for j in gone}
     has_ats = ats.tracked(rows)  # T50: only a tracker that already has the column gets it filled in
     new = 0
     tally = {}
@@ -355,6 +359,9 @@ def add_to_tracker(person, batches, s):
                     tally.get("descriptions not fetched (max_detail_fetches)", 0) + 1
             desk = keep(j, s)
             if not desk:
+                continue
+            if gone and dedupe.match({**j, "firm": j.get("firm") or firm_name}, gone)[0]:  # same job, or same firm + title + place
+                tally["removed by you, not added again"] = tally.get("removed by you, not added again", 0) + 1
                 continue
             flag = ""
             if s.get("dedupe"):

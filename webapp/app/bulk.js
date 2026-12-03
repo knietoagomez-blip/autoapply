@@ -13,7 +13,8 @@
     return `<span class="bulkbar" role="group" aria-label="Bulk actions">`
       +(S.approval?"":`<button class="btn" id="bkSkip" ${off}>Skip ${u.length}</button>`)
       +`<button class="btn ${sure?"primary":""}" id="bkSent" ${off}>${sure?`Mark ${u.length} as sent?`:`Mark ${u.length} sent`}</button>`
-      +`<button class="btn" id="bkRetry" ${off}>Retry ${u.length} later</button></span>`;
+      +`<button class="btn" id="bkRetry" ${off}>Retry ${u.length} later</button>`
+      +(HO.removeJobs?`<button class="btn" id="bkRemove" ${off}>Remove ${u.length}</button>`:"")+`</span>`;
   },40);
 
   function disarm(){armed="";clearTimeout(armTimer)}
@@ -33,6 +34,8 @@
     document.body.appendChild(t);
   }
 
+  HO.undoToast=undoToast;
+
   async function run(action,label){
     const urls=ids();if(!urls.length)return;
     disarm();
@@ -49,6 +52,7 @@
     const el=id=>document.getElementById(id);
     if(el("bkSkip"))el("bkSkip").onclick=()=>run("skip","skipped");
     if(el("bkRetry"))el("bkRetry").onclick=()=>run("retry","set to retry later");
+    if(el("bkRemove"))el("bkRemove").onclick=()=>{disarm();HO.removeJobs(ids())};
     if(el("bkSent"))el("bkSent").onclick=()=>{
       const u=ids();
       if(armed===key(u))return run("sent","marked sent");

@@ -33,7 +33,7 @@ For a short path from installation to first run, see [the setup steps](START_HER
 - Tracks applications, programs, scholarships, firms, and dates locally. Programs and scholarships are tracking tools; HandsOff does not apply to them.
 - Fills supported application forms in a visible browser using your profile, then stops at review pages and other questions that need you.
 - Offers optional review safeguards such as approval mode, per-firm and daily caps, LinkedIn pacing, a fill-first review queue, and confidence outlines.
-- Provides a local web dashboard for managing profiles, trackers, and review steps.
+- Provides a local web dashboard for managing profiles, trackers, and review steps, with favorites, role labels (IB, S&T, PE...), outcomes, quick remove with Undo, and a count of your saved contacts at each firm.
 
 Search and form support varies by employer and application system. Some pages still need you to complete a step manually. HandsOff is not a guarantee that a posting is current or that an application is complete.
 

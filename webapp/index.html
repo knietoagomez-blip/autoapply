@@ -51,7 +51,6 @@ const HO = {
 <script src="/app/doctor.js"></script>
 <script src="/app/filled.js"></script>
 <script src="/app/migrate.js"></script>
-<script src="/app/runsummary.js"></script>
 <script src="/app/followup.js"></script>
 <script src="/app/location.js"></script>
 <script src="/app/version.js"></script>
@@ -68,6 +67,7 @@ const HO = {
 <script src="/app/firms.js"></script>
 <script src="/app/movemac.js"></script>
 <script src="/app/calendar.js"></script>
+<script src="/app/jobextras.js"></script>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Newsreader:opsz,wght@6..72,400;6..72,500&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@300;400;500&display=swap">
 <style>
 /* HandsOff wordmark: Montserrat ExtraBold, bundled in webapp/fonts so it works offline (SIL OFL, see OFL.txt). */
@@ -403,7 +403,6 @@ dialog.note::backdrop{-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px
 <link rel="stylesheet" href="/app/howitworks.css">
 <link rel="stylesheet" href="/app/filled.css">
 <link rel="stylesheet" href="/app/migrate.css">
-<link rel="stylesheet" href="/app/runsummary.css">
 <link rel="stylesheet" href="/app/followup.css">
 <link rel="stylesheet" href="/app/location.css">
 <link rel="stylesheet" href="/app/version.css">
@@ -420,6 +419,7 @@ dialog.note::backdrop{-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px
 <link rel="stylesheet" href="/app/firms.css">
 <link rel="stylesheet" href="/app/movemac.css">
 <link rel="stylesheet" href="/app/calendar.css">
+<link rel="stylesheet" href="/app/jobextras.css">
 </head>
 <body>
 <div class="shell">
@@ -683,8 +683,9 @@ function sortRows(list){
   const by={found:(a,b)=>(b.found||"").localeCompare(a.found||"")||(b.posted||"").localeCompare(a.posted||""),
     firm:(a,b)=>(a.firm||"").localeCompare(b.firm||""),
     status:(a,b)=>Object.keys(stAll()).indexOf(view(a))-Object.keys(stAll()).indexOf(view(b)),
-    desk:(a,b)=>deskRank(a.desk)-deskRank(b.desk),ats:HO.ats?.order||(()=>0)}[S.sort]||(()=>0);
-  return [...list].sort(by);
+    desk:(a,b)=>deskRank(a.desk)-deskRank(b.desk),ats:HO.ats?.order||(()=>0),role:HO.role?.order||(()=>0)}[S.sort]||(()=>0);
+  const fav=r=>r.favorite==="yes"?1:0;  /* starred jobs always come first */
+  return [...list].sort((a,b)=>fav(b)-fav(a)||by(a,b));
 }
 function rowMenu(r){
   const busy=running();
@@ -791,7 +792,7 @@ function bindImport(){
       $("#importDlg").close();toast(`Imported: ${j.imported.add} added, ${j.imported.update} updated`);loadPeople();render()}
     catch(e){toast(e.message,true);$("#impGo").disabled=false}};
 }
-const sortSel=()=>`<select class="sel" id="sort" aria-label="Sort">${[["found","Newest found"],["desk","Front office first"],["firm","Firm A to Z"],["status","Status"],...(HO.ats?.on()?[["ats","Job system, tested first"]]:[])].map(([k,l])=>`<option value="${k}" ${S.sort===k?"selected":""}>${l}</option>`).join("")}</select>`;
+const sortSel=()=>`<select class="sel" id="sort" aria-label="Sort">${[["found","Newest found"],["desk","Front office first"],["firm","Firm A to Z"],["status","Status"],...(HO.ats?.on()?[["ats","Job system, tested first"]]:[]),...(HO.role?[["role","Role"]]:[])].map(([k,l])=>`<option value="${k}" ${S.sort===k?"selected":""}>${l}</option>`).join("")}</select>`;
 const SENT=["submitted","submitted?","check"];
 const picked=()=>S.rows.filter(r=>S.selected.has(r.url));
 async function changeMany(path,body){
@@ -872,9 +873,12 @@ function upNext(){
 const cap=s=>s.charAt(0).toUpperCase()+s.slice(1);
 const jobName=j=>(j||"").split("|").map(x=>x.trim()).filter(Boolean).slice(0,2).join(" · ");
 function fits(){
-  const list=bestNew().slice(0,3),busy=running();
-  return `<div class="panel fits"><h2>A few good fits</h2><p class="sub">Newest ${S.rows.some(r=>r.desk==="front")?"front-office ":""}roles waiting in the tracker.</p>
-   ${list.length?list.map(r=>`<div class="fit"><div class="r"><h3><a href="${esc(r.url)}" target="_blank" rel="noopener">${esc(r.title)}</a></h3><span class="desk">${esc(r.desk)}</span></div>
+  /* the roles the person picked (HO.role.wanted) come first; with none picked, best new jobs as before */
+  const want=HO.role?HO.role.wanted():[],pick=r=>want.includes(HO.role.of(r))?0:1;
+  const list=[...bestNew()].sort((a,b)=>pick(a)-pick(b)).slice(0,3),busy=running();
+  const sub=want.length?`New ${esc(want.join(", "))} roles waiting in the tracker.`:`Newest ${S.rows.some(r=>r.desk==="front")?"front-office ":""}roles waiting in the tracker.`;
+  return `<div class="panel fits"><h2>A few good fits</h2><p class="sub">${sub}</p>${HO.fill("fits-head")}
+   ${list.length?list.map(r=>`<div class="fit"><div class="r"><h3><a href="${esc(r.url)}" target="_blank" rel="noopener">${esc(r.title)}</a></h3><span class="desk">${esc(HO.role?HO.role.of(r):r.desk)}</span></div>
     <div class="s">${esc([r.firm,r.location].filter(Boolean).join(" · "))}</div>
     <div class="s">${esc([r.posted?"Posted "+fmtDate(r.posted):"",r.found?"found "+fmtDate(r.found):""].filter(Boolean).join(" · "))}</div>
     <button class="btn small ${busy?"":"primary"}" data-one="${esc(r.url)}" ${busy?"disabled":""}>Apply ${ic("arrow","width:15px;height:15px")}</button></div>`).join("")
@@ -884,7 +888,7 @@ function fits(){
 /* ---------- Applications ---------- */
 function filtered(){
   const q=S.q.toLowerCase().trim();
-  return sortRows(S.rows.filter(r=>inTab(r,S.filter)&&(!HO.ats||HO.ats.match(r))&&(!HO.loc||HO.loc.match(r))&&(!q||(r.firm+" "+r.title+" "+r.location+" "+r.desk+" "+r.notes+" "+(r.my_notes||"")).toLowerCase().includes(q))));
+  return sortRows(S.rows.filter(r=>inTab(r,S.filter)&&(!HO.ats||HO.ats.match(r))&&(!HO.loc||HO.loc.match(r))&&(!HO.role||HO.role.match(r))&&(!q||(r.firm+" "+r.title+" "+r.location+" "+r.desk+" "+r.notes+" "+(r.my_notes||"")).toLowerCase().includes(q))));
 }
 function selBar(){const sel=(S.approval?picked().filter(r=>!applyBlocked(r)):[...S.selected].filter(u=>S.rows.some(r=>r.url===u))),busy=running();
   return `<button class="btn primary" id="go" ${sel.length&&!busy?"":"disabled"}>${ic("arrow")}Apply to ${sel.length||""} selected</button>`}

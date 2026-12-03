@@ -66,6 +66,7 @@ function view(){
 async function load(){
   const who=S.person;FR.loading=true;
   try{const j=await api("/api/firms");if(who!==S.person)return;FR.list=j.firms;FR.error="";
+    if(FR.want){const w=FR.want;FR.want=null;const f=FR.list.find(x=>x.name.toLowerCase()===w);if(f)pick(f.key)}
     if(FR.sel&&!firm())FR.sel=null;if(FR.sel&&!FR.dirty){const f=firm();FR.draft=copy(f)}}
   catch(e){if(who!==S.person)return;FR.list=[];FR.error=e.message}
   finally{FR.loading=false;FR.for=who}
@@ -94,6 +95,9 @@ function bind(){
     else if(d.fiDel!=null){FR.draft.interviews.splice(+d.fiDel,1);mark();render();document.querySelector("[data-fi-add]")?.focus()}
     else if(d.firmSave!=null)save()});
 }
+/* open Firms at one firm (the contacts badge on Applications) */
+HO.openFirm=name=>{const w=String(name||"").split("|")[0].trim().toLowerCase(),f=(FR.list||[]).find(x=>x.name.toLowerCase()===w);
+  if(f&&!FR.dirty){pick(f.key);FR.for=S.person}else{FR.want=w;FR.list=null;FR.for=null}go("firms")};
 HO.on("person",()=>{FR.list=null;FR.for=null;FR.sel=null;FR.draft=null;FR.dirty=false;FR.error="";FR.status=""});
 let lastLoad=0;
 HO.on("tracker",()=>{if(S.screen==="firms"&&!FR.dirty&&!FR.loading&&Date.now()-lastLoad>30000){lastLoad=Date.now();load()}});

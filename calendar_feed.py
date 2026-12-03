@@ -1,8 +1,8 @@
 """R22: the Calendar screen and an .ics export.
 
-Dates come from three places, read only: tracker `closes` (closing dates of jobs not yet sent), Programs
-deadlines (real dates only, not "rolling"), and interview dates saved on the Firms screen
-(firm_notes.json). Each becomes an all-day event with a stable UID, so a calendar app that imports the
+Dates come from three places, read only: tracker `closes` (closing dates of jobs not yet sent; shown as
+"Deadline" like Programs deadlines since Dec 3), Programs deadlines (real dates only, not "rolling"), and interview dates saved on the Firms screen
+(firm_notes.json), plus each saved contact's follow-up date. Each becomes an all-day event with a stable UID, so a calendar app that imports the
 file again updates events instead of doubling them.
 
 Routes (webext.ROUTES): GET /api/calendar (JSON for the month grid), GET /api/calendar.ics (token
@@ -38,7 +38,7 @@ def _uid(*parts):
 
 
 def events(web, name):
-    """[{date, kind: closes|deadline|interview, title, firm, url, uid}] sorted by date."""
+    """[{date, kind: deadline|interview|followup, title, firm, url, uid}] sorted by date."""
     out = []
     try:
         with Path(web.tracker_file(name)).open(newline="", encoding="utf-8") as fh:
@@ -49,7 +49,9 @@ def events(web, name):
         d = _day(r.get("closes"))
         if d and (r.get("status") or "") not in DONE:
             firm = str(r.get("firm") or "").split("|")[0].strip()
-            out.append({"date": d, "kind": "closes", "title": f"Closes: {firm} {r.get('title') or ''}".strip(),
+            # T11: one "Deadline" marker for job closing dates and program deadlines (the uid keeps its old prefix
+            # so calendars that imported it before update the event instead of adding a second one)
+            out.append({"date": d, "kind": "deadline", "title": f"Deadline: {firm} {r.get('title') or ''}".strip(),
                         "firm": firm, "url": r.get("url") or "", "uid": _uid("closes", r.get("url"))})
     for p in firm_notes._programs(web, name):
         d = _day(p.get("deadline"))
@@ -67,6 +69,13 @@ def events(web, name):
                 firm = str(n.get("name") or key)
                 out.append({"date": d, "kind": "interview", "title": f"Interview: {firm}" + (f" ({note})" if note else ""),
                             "firm": firm, "url": "", "uid": _uid("interview", key, d, note)})
+        for c in n.get("contacts") or []:  # T3: follow up with a contact
+            d = _day((c or {}).get("follow_up")) if isinstance(c, dict) else None
+            if d:
+                firm = str(n.get("name") or key)
+                who = str(c.get("name") or "a contact").strip()
+                out.append({"date": d, "kind": "followup", "title": f"Follow up: {who} ({firm})",
+                            "firm": firm, "url": "", "uid": _uid("followup", key, who, d)})
     out.sort(key=lambda e: (e["date"], e["kind"], e["title"].casefold()))
     return out
 

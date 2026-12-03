@@ -43,19 +43,18 @@ class HowItWorksTests(Base):
         self.assertIn("Never submits for you", text)
         self.assertIn("Stays on this computer", text)
 
-    def test_help_cards_keep_shortcuts_report_and_add_health_check(self):
+    def test_help_cards_keep_shortcuts_and_report(self):
         page = self.open()
         cards = page.locator(".hiw-help > .panel")
-        self.assertEqual(cards.locator("h3").all_inner_texts(), ["Keyboard shortcuts", "Health check", "Something went wrong?"])
-        self.assertEqual(cards.locator(".hiw-ic").count(), 3)
+        self.assertEqual(cards.locator("h3").all_inner_texts(), ["Keyboard shortcuts", "Something went wrong?"])  # Health check removed Dec 3
+        self.assertEqual(cards.locator(".hiw-ic").count(), 2)
         page.locator("#keysOpen").click()
         self.assertTrue(page.evaluate("document.querySelector('#keysDlg').open"))
         page.keyboard.press("Escape")
         page.locator(".hiw-help .report-open").click()
         self.assertTrue(page.evaluate("document.querySelector('#reportDlg').open"))
         page.keyboard.press("Escape")
-        page.locator("#hiwDoctor").click()
-        self.assertEqual(page.evaluate("S.screen"), "doctor")
+        self.assertEqual(page.locator("#hiwDoctor").count(), 0)
         self.assertEqual(self.errors, [])
 
     def test_phone_width_has_no_sideways_scroll(self):

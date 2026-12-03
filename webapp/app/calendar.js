@@ -1,4 +1,4 @@
-/* R22: Calendar. A month grid of job closing dates, Programs deadlines and interview dates (from Firms),
+/* R22: Calendar. A month grid of deadlines (job closing dates and Programs), interview dates and contact follow-ups (from Firms),
    plus "Export .ics" for a calendar app. PageUp / PageDown or the arrow buttons change the month.
    Data: GET /api/calendar, GET /api/calendar.ics. */
 (()=>{
@@ -6,7 +6,7 @@ const CA={events:null,for:null,loading:false,error:"",y:null,m:null,at:0};
 const pad=n=>String(n).padStart(2,"0");
 const MONTHS=["January","February","March","April","May","June","July","August","September","October","November","December"];
 const DAYS=["Mon","Tue","Wed","Thu","Fri","Sat","Sun"];
-const KIND={closes:"Closes",deadline:"Deadline",interview:"Interview"};
+const KIND={deadline:"Deadline",interview:"Interview",followup:"Follow up"};  /* job closing dates come as "deadline" (T11) */
 const todayStr=()=>{const d=new Date();return `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`};
 function ensure(){if(CA.y===null){const d=new Date();CA.y=d.getFullYear();CA.m=d.getMonth()}}
 function shift(n){ensure();const d=new Date(CA.y,CA.m+n,1);CA.y=d.getFullYear();CA.m=d.getMonth()}
@@ -31,7 +31,7 @@ function view(){
   ensure();
   if((CA.for!==S.person||Date.now()-CA.at>15000)&&!CA.loading)load();  // notes saved on Firms show up on return
   const href=`/api/calendar.ics?person=${encodeURIComponent(S.person||"")}&token=${encodeURIComponent(TOKEN)}`;
-  return `<div class="hero"><div><h1>Calendar.</h1><p class="sub">Job closing dates, program deadlines and your interviews.</p></div>
+  return `<div class="hero"><div><h1>Calendar.</h1><p class="sub">Deadlines, your interviews and when to follow up with contacts.</p></div>
     <div class="row"><a class="btn" id="calIcs" download href="${href}">Export .ics</a></div></div>
    ${CA.error?`<div class="needs" role="alert"><div class="what"><h2>The calendar can't be loaded.</h2><p>${esc(CA.error)}</p></div></div>`:""}
    <div class="panel cal-panel" id="calPanel" tabindex="-1">
@@ -39,7 +39,7 @@ function view(){
      <h2 id="calTitle" aria-live="polite">${MONTHS[CA.m]} ${CA.y}</h2>
      <button class="btn small" type="button" data-cal="1" aria-label="Next month">→</button>
      <button class="btn small" type="button" data-cal="0">Today</button>
-     <span class="cal-legend s"><span class="cal-dot cal-closes"></span>Closes <span class="cal-dot cal-deadline"></span>Deadline <span class="cal-dot cal-interview"></span>Interview</span></div>
+     <span class="cal-legend s"><span class="cal-dot cal-deadline"></span>Deadline <span class="cal-dot cal-interview"></span>Interview <span class="cal-dot cal-followup"></span>Follow up</span></div>
     ${CA.events===null?'<p class="s">Loading…</p>':grid()+list()}</div>`;
 }
 async function load(){

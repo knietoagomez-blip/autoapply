@@ -89,6 +89,11 @@ def clean(args):
         if not isinstance(c, dict):
             raise ValueError(f"Contact {i} isn't understood.")
         row = {k: _text(c.get(k), MAX_FIELD, f"Contact {i} {k}") for k in ("name", "role", "how")}
+        follow = _text(c.get("follow_up"), 10, f"Contact {i} follow-up date")
+        if follow and not _is_day(follow):
+            raise ValueError(f"Contact {i}: pick a valid follow-up date.")
+        if follow:
+            row["follow_up"] = follow  # T3: shown on the Calendar
         if any(row.values()):
             out_c.append(row)
     out_i = []
@@ -99,15 +104,18 @@ def clean(args):
         note = _text(d.get("note"), MAX_FIELD, f"Interview {i} note")
         if not interview_date and not note:
             continue
-        try:
-            valid_date = bool(DATE.fullmatch(interview_date)) and date.fromisoformat(interview_date).isoformat() == interview_date
-        except ValueError:
-            valid_date = False
-        if not valid_date:
+        if not _is_day(interview_date):
             raise ValueError(f"Interview {i}: pick a valid date.")
         out_i.append({"date": interview_date, "note": note})
     out_i.sort(key=lambda x: x["date"])
     return {"contacts": out_c, "notes": _text(args.get("notes"), MAX_NOTES, "Notes"), "interviews": out_i}
+
+
+def _is_day(s):
+    try:
+        return bool(DATE.fullmatch(s)) and date.fromisoformat(s).isoformat() == s
+    except ValueError:
+        return False
 
 
 def save(folder, firm, args):
@@ -200,3 +208,17 @@ def handle_list(web, name, args):
 def handle_annotate(web, name, args):
     folder = web.folder(name)
     return {"firm": save(folder, args.get("firm"), args)}
+
+
+def handle_contacts(web, name, args):
+    """{counts: {tracker firm text: number of contacts}} for the badge next to each application.
+    Only firms with at least one contact are listed."""
+    notes = load(web.folder(name))
+    have = {k: len([c for c in (n.get("contacts") or []) if isinstance(c, dict)])
+            for k, n in notes.items() if isinstance(n, dict)}
+    counts = {}
+    for r in _rows(web.tracker_file(name)):
+        firm = r.get("firm") or ""
+        if firm and firm not in counts and have.get(key(firm)):
+            counts[firm] = have[key(firm)]
+    return {"counts": counts}

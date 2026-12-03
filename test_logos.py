@@ -80,7 +80,8 @@ class NetTestCase(unittest.TestCase):
         self.addCleanup(self.tmp.cleanup)
         for p in (mock.patch.object(logos, "CACHE", Path(self.tmp.name) / "logo-cache"),
                   mock.patch.object(logos, "_resolve", lambda host: ["93.184.216.34"]),
-                  mock.patch.object(logos, "_connect", lambda host, ip: http.client.HTTPConnection("127.0.0.1", self.port))):
+                  mock.patch.object(logos, "_connect", lambda host, ip: http.client.HTTPConnection("127.0.0.1", self.port)),
+                  mock.patch.object(logos.firm_info, "website", lambda root, firm, fetch=True: "")):  # never Wikipedia
             p.start()
             self.addCleanup(p.stop)
 
@@ -140,13 +141,27 @@ class DownloadTests(NetTestCase):
         self.assertEqual([s[1] for s in Stub.seen], ["/apple-touch-icon.png"])
         Stub.seen.clear()
         self.assertEqual(logos.download("ok.test"), (ICO, "ico"))
-        self.assertEqual([s[1] for s in Stub.seen], ["/apple-touch-icon.png", "/favicon.ico"])
+        self.assertEqual([(s[0], s[1]) for s in Stub.seen],
+                         [("ok.test", "/apple-touch-icon.png"), ("www.ok.test", "/apple-touch-icon.png"),
+                          ("ok.test", "/apple-touch-icon-precomposed.png"), ("www.ok.test", "/apple-touch-icon-precomposed.png"),
+                          ("ok.test", "/"), ("www.ok.test", "/"), ("ok.test", "/favicon.ico")])
+
+    def test_icon_named_by_the_home_page(self):
+        SITES["page.test"] = {"/": (200, b'<html><head><link rel="icon" href="/s.png" sizes="16x16">'
+                                         b'<link rel="icon" type="image/svg+xml" href="/i.svg">'
+                                         b'<link rel="apple-touch-icon" href="https://cdn.evil.test/x.png">'
+                                         b'<link rel="apple-touch-icon" href="/assets/big.png?v=2" sizes="192x192">', {}),
+                              "/assets/big.png?v=2": (200, PNG, {})}
+        self.assertEqual(logos.download("page.test"), (PNG, "png"))
+        self.assertEqual(Stub.seen[-1][1], "/assets/big.png?v=2")
+        self.assertNotIn("/i.svg", [s[1] for s in Stub.seen])
+        self.assertEqual(logos.page_icons('<link href="/a.png" rel="shortcut icon">', "x.test"), [("x.test", "/a.png")])
 
     def test_nothing_about_the_user_is_sent(self):
         logos.download("ok.test")
         for host, path, headers in Stub.seen:
             low = {k.lower(): v for k, v in headers.items()}
-            self.assertEqual(host, "ok.test")
+            self.assertIn(host, ("ok.test", "www.ok.test"))
             self.assertEqual(low["user-agent"], "HandsOff/1.0")
             for banned in ("cookie", "referer", "authorization", "x-token"):
                 self.assertNotIn(banned, low)
@@ -253,7 +268,12 @@ class HandleTests(NetTestCase):
     def test_firm_site_comes_from_the_posting_url_when_not_curated(self):
         rows = [{"firm": "Zed", "url": "https://www.linkedin.com/jobs/1"}, {"firm": "Zed", "url": "https://careers.ok.test/j/2"}]
         self.assertEqual(self.call("Zed", rows).data, ICO)
-        self.assertEqual({s[0] for s in Stub.seen}, {"ok.test"})
+        self.assertLessEqual({s[0] for s in Stub.seen}, {"ok.test", "www.ok.test"})
+
+    def test_firm_site_from_wikipedia_when_not_curated(self):
+        rows = [{"firm": "Zed", "url": "https://www.linkedin.com/jobs/1"}]
+        with mock.patch.object(logos.firm_info, "website", lambda root, firm, fetch=True: "https://www.ok.test/en"):
+            self.assertEqual(self.call("Zed", rows).data, ICO)
 
     def test_no_site_is_a_404(self):
         rows = [{"firm": "Zed", "url": "https://www.linkedin.com/jobs/1"}]

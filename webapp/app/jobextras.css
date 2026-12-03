@@ -1,0 +1,27 @@
+/* jobextras.js: favorites star, role chip, outcome pill, contacts badge, roles picker */
+.favstar{background:none;border:0;padding:2px;margin:0;cursor:pointer;color:var(--muted);display:inline-flex;align-items:center;border-radius:6px;opacity:.55}
+.favstar:hover,.favstar:focus-visible{opacity:1;color:var(--ink)}
+.favstar.on{opacity:1;color:#d99a1e}
+.favstar .i{width:17px;height:17px}
+.menu .i path[fill]{fill:currentColor}
+.pill.rolechip{background:var(--accent-soft);color:var(--ink);font-weight:600;margin-left:4px}
+.pill.outc{margin-left:4px;font-weight:600}
+.out-assessment{background:color-mix(in srgb,#7c5cc4 18%,var(--panel));color:var(--ink)}
+.out-first_round,.out-superday{background:color-mix(in srgb,var(--accent) 22%,var(--panel));color:var(--ink)}
+.out-offer{background:color-mix(in srgb,#2f9e5b 24%,var(--panel));color:var(--ink)}
+.out-rejected{background:color-mix(in srgb,#c2453c 18%,var(--panel));color:var(--ink)}
+button.pill.ctc{margin-left:4px;display:inline-flex;align-items:center;gap:3px;cursor:pointer;border:1px solid var(--line);background:var(--panel2);color:var(--ink);font:inherit;font-size:12px;font-weight:600}
+button.pill.ctc:hover{border-color:var(--ink)}
+.menu .mrow{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:5px 10px;font-size:13px;color:var(--muted)}
+.menu .mrow .sel{min-width:0;max-width:150px;padding:3px 6px;font-size:13px}
+.menu button.rm{color:#c2453c}
+.roleask{border:1.5px dashed var(--line);border-radius:12px;padding:12px 14px;margin:4px 0 12px}
+.roleask .s{margin:4px 0 10px}
+.roleask .row{display:flex;gap:8px;margin-top:10px}
+.rolepick{display:flex;flex-wrap:wrap;gap:6px}
+.rchip{border:1.5px solid var(--line);background:var(--panel);color:var(--ink);border-radius:999px;padding:4px 11px;font:inherit;font-size:13px;cursor:pointer}
+.rchip:hover{border-color:var(--ink)}
+.rchip.on{background:var(--accent);border-color:var(--accent);color:var(--on-accent);font-weight:600}
+.roleside .s{margin:0 0 10px}
+@media (prefers-reduced-motion:no-preference){.favstar,.rchip{transition:opacity .15s,color .15s,background .15s}}
+.locbar + .locbar{margin-left:14px}

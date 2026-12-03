@@ -1,6 +1,6 @@
 /* How it works (Dec 2, option A "Journey"): a banner, a numbered 4-step track that marks which steps HandsOff
-   does and which are the person's, three promise cards, then the "help" slot (shortcuts from keys.js, Health
-   check from here, report from report.js) as a row of cards. Plain words only: no Terminal or script names. */
+   does and which are the person's, three promise cards, then the "help" slot (shortcuts from keys.js, report
+   from report.js) as a row of cards. The Health check card was removed Dec 3 (key check is in Settings > Keys). Plain words only: no Terminal or script names. */
 const HowItWorks=(()=>{
   const svg=p=>`<svg viewBox="0 0 24 24" aria-hidden="true">${p}</svg>`;
   const ICON={
@@ -34,8 +34,5 @@ const HowItWorks=(()=>{
      ${help?`<h2 class="hiw-h">Help</h2><div class="hiw-cards hiw-help">${help}</div>`:""}
     </div>`;
   }
-  HO.slot("help",()=>`<div class="panel">${icon("heart")}<h3>Health check</h3><p class="sub">Checks your keys, resume and browser in one place.</p>
-    <div class="row"><button class="btn" id="hiwDoctor">Open health check</button></div></div>`,60);
-  HO.on("render",()=>{const b=document.getElementById("hiwDoctor");if(b)b.onclick=()=>go("doctor")});
   return {view,icon};
 })();

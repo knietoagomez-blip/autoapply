@@ -2,7 +2,9 @@
 
 Monograms are drawn by the page and never touch the network. This module only runs when the user turns
 on "Firm logos" in Settings. Privacy rules (docs/plans/visual-qol-plan.md section 7):
-  - Only the firm's own website is contacted, never a logo or favicon service, and only by this module.
+  - Icons come only from the firm's own website, never a logo or favicon service. Which website: firm_domains.yaml,
+    else the official website Wikipedia / Wikidata lists (firm_info.py; only the firm's name is sent), else the
+    posting's own host when it isn't a job board.
   - HTTPS only. Every redirect hop stays HTTPS and on the same registrable domain (or its www.).
   - No cookies, no Referer, nothing about the person. 5 s timeout, 256 KB cap.
   - The type is decided by the file's first bytes. SVG is refused (it can carry script).
@@ -10,9 +12,11 @@ on "Firm logos" in Settings. Privacy rules (docs/plans/visual-qol-plan.md sectio
 Icons are cached in the user's data folder (or the repo root in a source checkout).
 """
 import hashlib
+import html
 import http.client
 import ipaddress
 import os
+import re
 import socket
 import ssl
 import threading
@@ -22,6 +26,7 @@ from urllib.parse import urlsplit, urljoin
 
 import yaml
 
+import firm_info
 import firm_limits
 import webext
 
@@ -37,7 +42,8 @@ MAX_REDIRECTS = 3
 HIT_DAYS = 30
 MISS_DAYS = 7
 CACHE_CAP = 20 * 1024 * 1024
-PATHS = ("/apple-touch-icon.png", "/favicon.ico")
+PATHS = ("/apple-touch-icon.png", "/apple-touch-icon-precomposed.png", "/favicon.ico")
+LINK_ICON = re.compile(r"<link\b[^>]*>", re.I)
 AGENT = "HandsOff/1.0"
 _SLOTS = threading.BoundedSemaphore(4)  # at most 4 downloads at once
 
@@ -156,7 +162,7 @@ def _connect(host, ip):
 
 def _same_site(host, domain):
     """Is host the firm's registrable domain or a name under it (www., careers., ...)?"""
-    return registrable(host) == domain
+    return registrable(host) == registrable(domain)
 
 
 def sniff(data):
@@ -169,8 +175,9 @@ def sniff(data):
     return None
 
 
-def _get(domain, path, deadline):
-    """One icon from domain: (data, ext) or None. Follows at most 3 redirects, all HTTPS, same site."""
+def _get(domain, path, deadline, page=False):
+    """One icon from domain: (data, ext) or None. Follows at most 3 redirects, all HTTPS, same site.
+    page=True reads the home page instead and returns (html bytes, "html")."""
     host, target = domain, path
     for _ in range(MAX_REDIRECTS + 1):
         if time.monotonic() > deadline:
@@ -178,7 +185,7 @@ def _get(domain, path, deadline):
         ip = _resolve(host)[0]
         conn = _connect(host, ip)
         try:
-            conn.request("GET", target, headers={"Host": host, "User-Agent": AGENT, "Accept": "image/*",
+            conn.request("GET", target, headers={"Host": host, "User-Agent": AGENT, "Accept": "text/html" if page else "image/*",
                                                  "Accept-Encoding": "identity", "Connection": "close"})
             resp = conn.getresponse()
             if resp.status in (301, 302, 303, 307, 308):
@@ -198,6 +205,8 @@ def _get(domain, path, deadline):
                 data += chunk
                 if time.monotonic() > deadline:
                     return None
+            if page:
+                return (data[:MAX_BYTES], "html") if data else None
             if not data or len(data) > MAX_BYTES:
                 return None
             kind = sniff(data)
@@ -207,17 +216,59 @@ def _get(domain, path, deadline):
     return None
 
 
+def page_icons(text, domain):
+    """Icon paths the home page names in <link rel="apple-touch-icon" | "icon">, biggest first, same site only."""
+    found = []
+    for tag in LINK_ICON.findall(text):
+        attrs = {k.lower(): html.unescape(v) for k, _, v in re.findall(r'([\w-]+)\s*=\s*(["\'])(.*?)\2', tag)}
+        rel = attrs.get("rel", "").lower().split()
+        if not ({"icon", "apple-touch-icon", "apple-touch-icon-precomposed"} & set(rel)) or not attrs.get("href"):
+            continue
+        if "svg" in attrs.get("type", "") or attrs["href"].lower().split("?")[0].endswith(".svg"):
+            continue
+        parts = urlsplit(urljoin(f"https://{domain}/", attrs["href"]))
+        if parts.scheme != "https" or not _same_site(parts.hostname, domain) or parts.port not in (None, 443):
+            continue
+        size = max([int(n) for n in re.findall(r"(\d+)x\d+", attrs.get("sizes", ""))] or [180 if "apple-touch-icon" in " ".join(rel) else 32])
+        found.append((size, parts.hostname, (parts.path or "/") + (f"?{parts.query}" if parts.query else "")))
+    found.sort(key=lambda x: -x[0])
+    return [(h, p) for _, h, p in found[:4]]
+
+
 def download(domain):
-    """The firm's icon from its own site: (data, ext), or None when it has none we accept."""
+    """The firm's icon from its own site: (data, ext), or None when it has none we accept.
+    Tries the usual icon paths on the site and on www., then the icons its home page names."""
     deadline = time.monotonic() + 4 * TIMEOUT
-    for path in PATHS:
+    hosts = [domain] + ([f"www.{domain}"] if not domain.startswith("www.") else [])
+    seen = set()
+
+    def first(tries):
+        for host, path in tries:
+            if (host, path) in seen or time.monotonic() > deadline:
+                continue
+            seen.add((host, path))
+            try:
+                got = _get(host, path, deadline) if _same_site(host, domain) else None
+            except (OSError, ValueError, http.client.HTTPException):
+                got = None
+            if got:
+                return got
+        return None
+
+    got = first([(h, p) for p in PATHS[:2] for h in hosts])
+    if got:
+        return got
+    for h in hosts:
         try:
-            got = _get(domain, path, deadline)
+            page = _get(h, "/", deadline, page=True)
         except (OSError, ValueError, http.client.HTTPException):
-            got = None
-        if got:
-            return got
-    return None
+            page = None
+        if page:
+            got = first(page_icons(page[0].decode("utf-8", "replace"), h))
+            if got:
+                return got
+            break
+    return first([(h, PATHS[2]) for h in hosts])
 
 
 # ---------- cache ----------
@@ -315,6 +366,13 @@ def handle(web, name, args):
     fetch = (args.get("fetch") or ["1"])[0] != "0"
     table = curated()
     domain = domain_for(firm, "", table)
+    if not domain:  # T13: the official website Wikipedia / Wikidata lists (firm_info.py, cached)
+        try:
+            site = firm_info.website(getattr(web, "DATA_ROOT", None) or CACHE.parent, firm, fetch)
+        except Exception:
+            site = ""
+        d = registrable(urlsplit(site).hostname or "") if site else None
+        domain = d if d and not is_board(d) else None
     if not domain:
         for u in _posting_urls(web, name).get(firm, []):
             domain = domain_for(firm, u, table)

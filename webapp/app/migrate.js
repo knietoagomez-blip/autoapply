@@ -1,4 +1,6 @@
-/* Copy profiles from a source-checkout folder into the HandsOff beta data folder. */
+/* Copy profiles from a source-checkout folder into the HandsOff beta data folder.
+   NOT LOADED since Dec 3 (T12, owner: hide it for now): index.html no longer has its script and css tags; add them
+   back to bring the card back. migrate.py, /api/migrate and test_migrate.py are unchanged. */
 (()=>{
 const MG={sources:[],loaded:false,enabled:false,error:"",note:"",busy:false,custom:""};
 const safe=s=>typeof esc==="function"?esc(s):String(s||"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;", "'":"&#39;"}[c]));

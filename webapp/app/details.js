@@ -19,7 +19,7 @@ function open(url){
   const r=(S.rows||[]).find(x=>x.url===url);if(!r)return;
   active=url;
   const d=document.getElementById("detailDlg"),firm=(r.firm||"Company").trim();
-  const logo=HO.logos?`<span class="flogo c${HO.logos.colorOf(firm)}">${esc(HO.logos.monogram(firm))}</span>`:`<span class="detail-mark">${esc(firm.slice(0,1).toUpperCase())}</span>`;
+  const logo=HO.logos?`<span class="flogo c${HO.logos.colorOf(firm)}" data-firm="${esc(firm)}">${esc(HO.logos.monogram(firm))}</span>`:`<span class="detail-mark">${esc(firm.slice(0,1).toUpperCase())}</span>`;
   const statusOptions=Object.entries(LABELS).filter(([k])=>!S.approval||k!=="new");
   if(S.approval&&r.status==="new"&&r.approved_at)statusOptions.unshift(["new","To apply · approved"]);
   const timelineRows=timeline(url).slice().reverse();
@@ -30,6 +30,7 @@ function open(url){
     <div class="detail-body"><div class="detail-role"><span class="eyebrow">Role</span><h1>${esc(r.title||"(no title)")}</h1><div>${pill(view(r))}${isInt(r)?'<span class="pill p-int">Interviewing</span>':""}</div></div>
       ${section("Update status",`<label class="detail-label" for="detailStatus">Current status</label><div class="detail-status-row"><select class="sel" id="detailStatus" ${running()?"disabled":""}>${statusOptions.map(([k,v])=>`<option value="${esc(k)}" ${view(r)===k?"selected":""}>${esc(v)}</option>`).join("")}</select><button class="btn primary small" id="detailStatusSave" ${running()?"disabled title=\"After the run\"":""}>Update</button></div>${running()?'<p class="s">Status changes are available after the run.</p>':""}`)}
       ${section("Next steps",`<div class="detail-facts"><div><span>Closing date</span><b>${close}</b></div><div><span>Found</span><b>${esc(typeof fmtDate==="function"?fmtDate(r.found):r.found||"Not recorded")}</b></div><div><span>Posted</span><b>${esc(typeof fmtDate==="function"?fmtDate(r.posted):r.posted||"Not recorded")}</b></div><div><span>Desk</span><b>${esc(r.desk||"Not classified")}</b></div></div><div class="detail-actions">${/^https?:\/\//i.test(r.url||"")?`<a class="btn" href="${esc(r.url)}" target="_blank" rel="noopener">Open posting ↗</a>`:""}<button class="btn" id="detailNote">${notes?"Edit notes":"Add notes"}</button></div>`)}
+      ${HO.firmInfo?section("About "+esc(firm),`<div id="detailAbout"><p class="s">Looking up ${esc(firm)}…</p></div>`):""}
       ${section("Notes",notes?`<p class="detail-note">${esc(notes)}</p>`:`<p class="s">Keep recruiter names, referral details, and interview notes here.</p>`)}
       ${section("Activity",`<div class="detail-timeline">${hist}</div>`)}</div>`;
   d.querySelector(".detail-close").onclick=()=>d.close();
@@ -40,6 +41,15 @@ function open(url){
     try{setTracker(await api("/api/status",{url,status}));d.close();render();toast(`Moved to ${LABELS[status]||status}`)}catch(e){b.disabled=false;toast(e.message,true)}
   };
   d.showModal();d.querySelector(".detail-close").focus();
+  HO.logos?.refresh?.();
+  /* T16: the firm's description (firms.js / firm_info.py), filled in when it arrives */
+  if(HO.firmInfo)HO.firmInfo(firm).then(i=>{
+    const el=document.getElementById("detailAbout");if(!el||active!==url)return;
+    const src=i.source==="wikipedia"&&/^https:\/\//.test(i.page||"")?` <a href="${esc(i.page)}" target="_blank" rel="noopener">Wikipedia</a>`:"";
+    el.innerHTML=(i.about?`<p class="detail-note">${esc(i.about)}</p>`:`<p class="s">${i.status==="error"||i.status==="offline"?"Couldn't reach Wikipedia right now.":"No description found."}</p>`)
+      +`<p class="s">${src?src.trim()+" · ":""}<button class="pc-link" type="button" id="detailAboutEdit">${i.about?"Edit in Firms":"Add a description"}</button></p>`;
+    el.querySelector("#detailAboutEdit").onclick=()=>{d.close();HO.openFirm&&HO.openFirm(firm)};
+  });
 }
 HO.on("tracker",record);
 HO.on("person",()=>{const d=document.getElementById("detailDlg");if(d?.open)d.close();active=""});

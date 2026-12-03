@@ -109,6 +109,8 @@ The tracker status describes what happened:
 | `review` | Waiting for your approval before applying; only used when `require_approval` is on |
 | `ineligible` | Marked ineligible during approval review; only used when `require_approval` is on |
 
+On Applications, the star in front of a job keeps it at the top of every list. Each job also gets a role label (IB, S&T, PE, AM, Research, Credit, Risk, Quant, Corp Dev, Consulting, SWE or Other), guessed from its title; use the **Role** filter or sort, or pick the right role from the row's ⋯ menu. The same menu records an outcome (Assessment, First round, Superday, Offer, Rejected) and has **Remove from tracker**; Undo puts the row back, and a later job search won't add a removed job again. Ticking rows gives **Remove N** for several at once. A small person badge shows how many contacts you saved for that firm on the Firms screen; click it to open the firm. Overview's **A few good fits** shows the roles you pick there (asked once) or in Profile first.
+
 Close the tracker in Excel or Numbers before a run so the app can save it. Change a row back to `new` if you want to retry it.
 
 Optional safeguards include:
@@ -164,17 +166,20 @@ Export with `python import_scholarships.py --profile NAME --export OUT.csv`; add
 
 ### Firms and Calendar
 
-The Firms screen groups firms found in your tracker and Programs. You can keep local contacts, notes, and interview dates for each firm. The Calendar screen combines unsent job closing dates, Programs deadlines, and interview dates recorded on Firms. Use its month controls or export an `.ics` file for a calendar app.
+The Firms screen groups firms found in your tracker and Programs, each with its logo. With no firm picked it shows a summary: totals, the firms with the most jobs, your next interviews, and contacts to follow up with this week. For each firm you can keep local contacts (with an optional follow-up date), notes, and interview dates. A short description of the firm and its website come from Wikipedia (only the firm's name is sent; answers are cached on this computer); **Edit** replaces it with your own text, or **Add a description** when Wikipedia has no company page. The same description appears in the job details (ⓘ) panel. Set `HANDSOFF_NO_WIKIPEDIA=1` to turn these lookups off.
+
+The Calendar screen shows deadlines (unsent job closing dates and Programs deadlines), interview dates and contact follow-ups recorded on Firms. Use its month controls or export an `.ics` file for a calendar app.
 
 ## Settings and optional tools
 
 - **Email connections:** Optional Gmail or Outlook access can suggest likely interview, deadline, follow-up, or materials-request messages. It is read-only: HandsOff does not send, delete, or mark messages as read. Suggestions stay local until you accept them. In Settings > Email connections, choose **Connect** for Gmail. For Outlook, choose **Setup**, enter a public OAuth client ID from a desktop/public-client app registration, add the redirect URI `http://127.0.0.1:8765/oauth/email/callback`, and grant delegated [`Mail.Read`](https://learn.microsoft.com/en-us/graph/api/user-list-messages?view=graph-rest-1.0). Replace `8765` if the app uses another port. On a source checkout, Gmail also needs the shared OAuth client's `HANDSOFF_GOOGLE_CLIENT_SECRET` supplied by the project maintainer; the Mac beta includes its configured credential. Each person authorizes their own inbox. If the shared Google OAuth consent screen is in Testing mode, only accounts listed as test users can connect and refresh tokens expire after seven days; Settings shows an expiry and offers Reconnect after expiration. See [Google's OAuth token guidance](https://developers.google.com/identity/protocols/oauth2) and check with the project maintainer for the current consent-screen setup.
 - **Email verification codes:** To read a verification code from an inbox during an application, configure the profile's email address and IMAP settings in `secrets.env`. Gmail commonly uses an App Password. If not configured or the code is not found, HandsOff pauses for you to enter it.
 - **Settings:** Open Settings at the bottom of the sidebar. Pick a section on the left or search for a setting; every change saves right away.
+- **Keys:** Settings > Keys shows whether your Apify token (and Firecrawl key, when your firms list uses careers pages) is set. **Check keys online** tests them; nothing is sent until you press it.
 - **Keychain:** On supported Macs, use Settings > Passwords to move personal plain-text passwords into the macOS keychain. The move copies and verifies each secret before removing it from the file. Keychain entries do not move with the profile to a new Mac.
 - **New season:** `python new_season.py --profile NAME --year YEAR` previews a season rollover. Add `--apply` to archive the old tracker and update season settings. If `firms.yaml` is shared, HandsOff asks before changing it for every profile.
 - **Move a profile to another Mac:** Settings > Move to a new Mac creates an encrypted `.handsoff` file using a passphrase you choose. Browser sign-ins stay behind. Keychain passwords are included only if you choose to include them; passwords still in `secrets.env` are part of the encrypted profile. Import does not overwrite an existing profile. See [move commands](#move-a-profile-with-the-cli).
-- **Appearance and workflow:** Theme, compact rows, saved views, keyboard shortcuts, alerts, focus mode, and local export options are optional. Settings and the `?` shortcut sheet describe the available controls.
+- **Appearance and workflow:** Dropdown lists open in the HandsOff style and work with the mouse or keyboard (Space or Enter opens, arrows and typing move, Enter picks, Escape closes). Theme, compact rows, saved views, keyboard shortcuts, alerts, focus mode, and local export options are optional. Settings and the `?` shortcut sheet describe the available controls.
 
 ## Move a profile with the CLI
 

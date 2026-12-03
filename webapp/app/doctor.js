@@ -1,56 +1,42 @@
-/* Health check screen. One list of checks from GET /api/doctor, grouped, each with its fix and a link to the
-   right screen. Runs once when opened. "Check keys online" is the only thing that touches the network.
-   The last result is kept per person in memory (not localStorage); a red dot on the sidebar item shows when
-   any check failed. No secret value ever reaches this page. */
+/* Key check in Settings (Dec 3, T9: the Health check screen was removed; its key rows live here now).
+   Settings > Keys lists the "Keys" group from GET /api/doctor (Apify token, Firecrawl key when the firms list
+   needs it) with their fixes. "Check keys online" is the only thing that touches the network. doctor.py and
+   /api/doctor are unchanged (firstrun.js also reads them). No secret value ever reaches this page. */
 (()=>{
 const DR={res:{},loading:false,error:"",online:{}};  // res[person] = last /api/doctor reply
-const GROUPS=["App","Keys","Profile","Machine"];
 const ICON={ok:"OK",warn:"Fix",fail:"Fix",unknown:"?"};
-const LINKS={profile:["profile","Open Profile"],settings:["settings","Open Settings"],migrate:["profile","Open Profile"]};
 
 async function run(online){
   const who=S.person;if(!who||DR.loading)return;
-  DR.loading=true;DR.error="";if(S.screen==="doctor")render();
+  DR.loading=true;DR.error="";paint();
   try{const j=await api("/api/doctor?online="+(online?1:0));DR.res[who]=j;DR.online[who]=!!online}
   catch(e){DR.error=e.message}
   finally{DR.loading=false}
-  renderSide();if(S.screen==="doctor")render();
-}
-function summary(j){
-  const s=j.summary,n=s.fix;
-  if(!n)return `<b>All good.</b> Nothing to fix${s.unknown?`, ${s.unknown} thing${s.unknown===1?"":"s"} we can't tell yet`:""}.`;
-  return `<b>${n} thing${n===1?"":"s"} to fix.</b>${s.fail?` ${s.fail} will stop a run.`:""}`;
+  paint();
 }
 function row(c){
-  const l=LINKS[c.link];
+  const bad=c.status==="warn"||c.status==="fail";
   return `<div class="dr-row dr-${esc(c.status)}" data-check="${esc(c.id)}"><span class="dr-badge" aria-label="${esc(c.status)}">${ICON[c.status]||"?"}</span>
    <div class="dr-main"><div class="dr-title">${esc(c.title)}</div>${c.detail?`<div class="dr-detail">${esc(c.detail)}</div>`:""}
-   ${c.fix&&(c.status==="warn"||c.status==="fail")?`<div class="dr-fix"><b>Fix:</b> ${esc(c.fix)}</div>`:""}</div>
-   ${l&&(c.status==="warn"||c.status==="fail")?`<button class="btn dr-go" data-drgo="${esc(c.link)}">${l[1]}</button>`:""}</div>`;
+   ${c.fix&&bad?`<div class="dr-fix"><b>Fix:</b> ${esc(c.fix)}</div>`:""}</div>
+   ${bad?`<button class="btn small dr-go" type="button" data-drgo="profile">Open Profile</button>`:""}</div>`;
 }
-function view(){
-  const j=DR.res[S.person];
-  if(!j&&!DR.loading&&!DR.error&&S.person)run(false);
-  const groups=j?GROUPS.map(g=>({g,rows:j.checks.filter(c=>c.group===g)})).filter(x=>x.rows.length):[];
-  return `<div class="hero"><div><h1>Health check.</h1><p class="sub">Finds setup problems before a run hits them. Nothing leaves this computer unless you press Check keys online.</p></div>
-   <div class="row"><button class="btn" id="drOnline" ${DR.loading?"disabled":""}>${DR.loading?"Checking…":"Check keys online"}</button><button class="btn" id="drAgain" ${DR.loading?"disabled":""}>Run again</button></div></div>
-   ${DR.error?`<div class="needs" role="alert"><div class="what"><h2>The health check didn't run.</h2><p>${esc(DR.error)}</p></div></div>`:""}
-   ${j?`<div class="dr-sum" id="drSum">${summary(j)}${DR.online[S.person]?` <span class="s">Keys were checked online.</span>`:""}</div>
-   ${groups.map(x=>`<div class="panel dr-group"><div class="eyebrow">${x.g}</div>${x.rows.map(row).join("")}</div>`).join("")}`
-   :(DR.loading?`<p class="s dr-wait">Checking…</p>`:"")}`;
+function inner(){
+  const j=DR.res[S.person],rows=j?j.checks.filter(c=>c.group==="Keys"):[];
+  return `${DR.error?`<p class="s" role="alert">The key check didn't run: ${esc(DR.error)}</p>`:""}
+    ${rows.length?rows.map(row).join(""):`<p class="s">${DR.loading?"Checking…":"No keys to check."}</p>`}
+    ${DR.online[S.person]&&rows.length?'<p class="s">Keys were checked online.</p>':""}
+    <div class="row"><button class="btn small" type="button" id="drOnline" ${DR.loading?"disabled":""}>${DR.loading?"Checking…":"Check keys online"}</button></div>`;
 }
-function bind(){
-  const on=document.getElementById("drOnline"),again=document.getElementById("drAgain");
-  if(on)on.onclick=()=>run(true);
-  if(again)again.onclick=()=>run(false);
-  document.querySelectorAll("[data-drgo]").forEach(b=>b.onclick=()=>{
-    if(b.dataset.drgo==="settings")document.getElementById("settings").click();else go("profile")});
-}
-HO.on("person",()=>{DR.error=""});
-HO.on("side",()=>{
-  const j=DR.res[S.person],b=document.querySelector('#nav [data-s="doctor"]');if(!b)return;
-  b.querySelector(".dr-dot")?.remove();
-  if(j&&j.checks.some(c=>c.status==="fail"))b.insertAdjacentHTML("beforeend",'<span class="dr-dot" title="Something needs fixing"></span>');
+function paint(){const el=document.getElementById("drKeys");if(el)el.innerHTML=inner()}
+HO.slot("settings",()=>`<fieldset class="dr-keys"><legend>Keys</legend><p class="s">Whether your keys are set. Nothing leaves this computer unless you press Check keys online.</p><div id="drKeys">${inner()}</div></fieldset>`,85);
+HO.on("settings-open",()=>{
+  if(!DR.res[S.person]&&!DR.loading)run(false);
+  const body=document.getElementById("settingsBody");if(!body||body.dataset.drBound)return;body.dataset.drBound="1";
+  body.addEventListener("click",e=>{
+    if(e.target.closest("#drOnline"))run(true);
+    else if(e.target.closest("[data-drgo]")){document.getElementById("settingsDlg")?.close();go("profile")}
+  });
 });
-HO.screen("doctor","Health check",'<path d="M20.8 5.6a5.2 5.2 0 0 0-7.4 0L12 7l-1.4-1.4a5.2 5.2 0 0 0-7.4 7.4l1.4 1.4L12 21.8l7.4-7.4 1.4-1.4a5.2 5.2 0 0 0 0-7.4z"/><path d="M3.5 12h4l2-3 3 6 2-3h6"/>',view,bind,"profile");
+HO.on("person",()=>{DR.error=""});
 })();

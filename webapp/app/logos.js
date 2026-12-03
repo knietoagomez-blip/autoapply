@@ -11,7 +11,7 @@ const words=n=>(String(n||"").match(/[\p{L}\p{N}]+/gu)||[]).filter(w=>!/^(of|the
 const monogram=n=>{const w=words(n);return w.length?(w.length>1?w[0][0]+w[1][0]:w[0][0]).toUpperCase():"#"};
 /* the same firm always gets the same one of 8 colors (djb2 over the letters and digits) */
 const colorOf=n=>{let h=5381;for(const c of String(n||"").toLowerCase().replace(/[^\p{L}\p{N}]/gu,""))h=((h*33)^c.codePointAt(0))>>>0;return h%COLORS+1};
-HO.logos={monogram,colorOf,on};
+HO.logos={monogram,colorOf,on,refresh:()=>want()};
 
 /* got: absent = not asked yet, null = queued or downloading, "" = this firm has no icon, else an object URL */
 const got=new Map();

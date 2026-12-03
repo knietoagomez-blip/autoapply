@@ -13,8 +13,8 @@ from pathlib import Path
 
 COLS = ["firm", "desk", "title", "location", "posted", "url", "status", "notes", "found"]
 # Filled in by the person in the web app, never by a run. Optional: an old tracker gets them
-# only when someone first flags a job or writes a note.
-USER_COLS = ["interviewing", "my_notes", "closes"]
+# only when someone first flags a job or writes a note. favorite = "yes"/blank, outcome and role: job_labels.py.
+USER_COLS = ["interviewing", "my_notes", "closes", "favorite", "outcome", "role"]
 
 # Every tracker status, in one place. apply.py, web.py and tracker_review.py read these.
 # "submitted?" = she pressed Submit herself on the review page, "check" = Submit clicked but no

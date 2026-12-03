@@ -45,6 +45,7 @@ import resume_pick
 import approval
 import csvstore
 import importer
+import job_labels
 import updater
 import webext
 from csvstore import load_rows, save_rows
@@ -654,13 +655,19 @@ NOTE_MAX = 4000
 CLOSES = re.compile(r"^\d{4}-\d{2}-\d{2}$")
 
 
-def annotate(name, url, interviewing=None, my_notes=None, closes=None):
-    """The person's own flag and note on one job. Allowed during a run: every other save keeps
-    these two columns as they are on disk (csvstore.save_rows)."""
-    if interviewing is None and my_notes is None and closes is None:
+def annotate(name, url, interviewing=None, my_notes=None, closes=None, favorite=None, outcome=None, role=None):
+    """The person's own flags and notes on one job (csvstore.USER_COLS). Allowed during a run: every other
+    save keeps these columns as they are on disk (csvstore.save_rows)."""
+    if all(v is None for v in (interviewing, my_notes, closes, favorite, outcome, role)):
         raise ValueError("Nothing to save.")
     if interviewing is not None and not isinstance(interviewing, bool):
         raise ValueError("interviewing must be true or false.")
+    if favorite is not None and not isinstance(favorite, bool):
+        raise ValueError("favorite must be true or false.")
+    if outcome is not None and outcome != "" and outcome not in job_labels.OUTCOMES:
+        raise ValueError("Unknown outcome.")
+    if role is not None and role != "" and role not in job_labels.ROLES:
+        raise ValueError("Unknown role.")
     if my_notes is not None:
         if not isinstance(my_notes, str):
             raise ValueError("The note must be text.")
@@ -689,6 +696,12 @@ def annotate(name, url, interviewing=None, my_notes=None, closes=None):
             hit["interviewing"] = "yes" if interviewing else ""
         if my_notes is not None:
             hit["my_notes"] = my_notes
+        if favorite is not None:
+            hit["favorite"] = "yes" if favorite else ""
+        if outcome is not None:
+            hit["outcome"] = outcome
+        if role is not None:
+            hit["role"] = role
         save_rows(rows, tracker_file(name), user_cols=True)
 
 
@@ -958,7 +971,8 @@ class Handler(BaseHTTPRequestHandler):
             if u.path == "/api/import":
                 return self._send(200, import_sheet(name, body))
             if u.path == "/api/annotate":
-                annotate(name, body.get("url"), body.get("interviewing"), body.get("my_notes"), body.get("closes"))
+                annotate(name, body.get("url"), body.get("interviewing"), body.get("my_notes"), body.get("closes"),
+                         body.get("favorite"), body.get("outcome"), body.get("role"))
                 return self._send(200, tracker(name))
             if u.path == "/api/approve":
                 return self._send(200, change_many(name, body.get("urls"), "approve"))

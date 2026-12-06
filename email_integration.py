@@ -18,6 +18,8 @@ from pathlib import Path
 
 import requests
 
+import dedupe
+
 _PENDING = {}
 _LOCK = threading.Lock()
 # Public OAuth client ID for the shared HandsOff Google Cloud project. This is
@@ -483,6 +485,49 @@ def scan(web, name, args):
     return {"added": added, "suggestions": current}
 
 
+_ROLE_STOP = {"the", "and", "for", "of", "a", "an", "in", "at", "program", "role", "position"}
+# Level words say what kind of job it is: never dropped, and both sides must agree on them.
+_LEVEL = {"intern": "intern", "interns": "intern", "internship": "intern", "internships": "intern",
+          "analyst": "analyst", "associate": "associate", "summer": "summer", "coop": "coop",
+          "fellow": "fellow", "fulltime": "fulltime", "graduate": "graduate",
+          "senior": "senior", "sr": "senior", "junior": "junior", "jr": "junior", "vp": "vp", "director": "director",
+          "manager": "manager", "principal": "principal", "head": "head", "lead": "lead", "md": "md",
+          "partner": "partner", "staff": "staff"}
+
+
+def _levels(text):
+    t = re.sub(r"\bco[\s-]?op\b", "coop", (text or "").lower())
+    t = re.sub(r"\bfull[\s-]?time\b", "fulltime", t)
+    t = re.sub(r"\bvice[\s-]+president\b", "vp", t)
+    t = re.sub(r"\bmanaging[\s-]+director\b", "md", t)
+    return {_LEVEL[w] for w in re.findall(r"[a-z]+", t) if w in _LEVEL}
+
+
+def _role_fits(role, title):
+    """True when every significant word of the role is in the title (or the plain titles are equal)."""
+    if dedupe._plain(role) == dedupe._plain(title):
+        return True
+    if _levels(role) != _levels(title):
+        return False
+    words = [_LEVEL.get(w, w) for w in dedupe._plain(role).split() if w not in _ROLE_STOP]
+    have = {_LEVEL.get(w, w) for w in dedupe._plain(title).split()}
+    return bool(words) and all(w in have for w in words)
+
+
+def _match_row(rows, company, role):
+    """The one tracker row an email is about: same employer AND same role. Never the first row of the firm.
+    Several fit: attached only when exactly one has the exact plain title; otherwise none.
+    No role in the email: no row."""
+    firm = dedupe.employer(company)
+    if not firm or not (role or "").strip():
+        return None
+    same = [r for r in rows if dedupe.employer(r.get("firm")) == firm]
+    fits = [r for r in same if _role_fits(role, r.get("title", ""))]
+    if len(fits) > 1:
+        fits = [r for r in fits if dedupe._plain(r.get("title")) == dedupe._plain(role)]
+    return fits[0] if len(fits) == 1 else None
+
+
 def review(web, name, args):
     rows = _read_queue(web, name)
     item = next((r for r in rows if r.get("id") == args.get("id")), None)
@@ -509,12 +554,11 @@ def review(web, name, args):
             except OSError: pass
             tracker_path = web.tracker_file(name)
             tracker_rows = web.load_rows(tracker_path)
-            for row in tracker_rows:
-                if item["company"].casefold() in (row.get("firm", "").casefold(),) and item["company"]:
-                    if item["type"] == "interview": row["interviewing"] = "yes"
-                    note = f"Email {item['type']}: {item.get('when') or 'date not detected'}"
-                    row["my_notes"] = (row.get("my_notes", "") + (" | " if row.get("my_notes") else "") + note)[:2000]
-                    break
+            row = _match_row(tracker_rows, item.get("company", ""), item.get("role", ""))
+            if row is not None:
+                if item["type"] == "interview": row["interviewing"] = "yes"
+                note = f"Email {item['type']}: {item.get('when') or 'date not detected'}"
+                row["my_notes"] = (row.get("my_notes", "") + (" | " if row.get("my_notes") else "") + note)[:2000]
             web.save_rows(tracker_rows, tracker_path, user_cols=True)
     else:
         raise ValueError("Choose accept, edit, or dismiss.")

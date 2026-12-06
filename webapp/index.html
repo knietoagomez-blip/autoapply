@@ -221,7 +221,7 @@ dialog.note.wide{width:min(860px,calc(100vw - 32px));max-height:calc(100vh - 48p
 .imp th:first-child,.imp td:first-child{padding-left:10px}
 .imp .list{max-height:220px;overflow:auto;border:1px solid var(--line);border-radius:10px}
 .imp .sum{font-size:14px}
-.r-add{color:var(--ok)}.r-update{color:var(--info)}.r-skip,.r-duplicate,.r-ignored,.r-unchanged{color:var(--muted)}
+.r-add{color:var(--ok)}.r-update{color:var(--info)}.r-skip,.r-duplicate,.r-ignored,.r-unchanged,.r-ambiguous{color:var(--muted)}
 .unk{color:var(--warn);font-size:12px;margin-left:6px}
 .tfoot{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:18px 26px;border-top:1px solid var(--line);flex-wrap:wrap}
 input[type=checkbox]{accent-color:var(--accent);width:15px;height:15px}
@@ -753,7 +753,7 @@ function editNote(url){
 /* ---------- import the person's own spreadsheet ---------- */
 const IMP={};
 const ACT_L={submitted:"Add as submitted",interviewing:"Add, interviewing",skip:"Leave out"};
-const RES_L={add:"Add",update:"Update",unchanged:"Already there",skip:"Leave out",duplicate:"Duplicate",ignored:"Ignored"};
+const RES_L={add:"Add",update:"Update",unchanged:"Already there",skip:"Leave out",duplicate:"Duplicate",ignored:"Ignored",ambiguous:"Pick by hand"};
 function openImport(){
   Object.assign(IMP,{file:null,data:"",columns:null,actions:{},p:null});
   $("#impFile").value="";$("#impBody").innerHTML="";$("#impGo").disabled=true;$("#impGo").textContent="Import";
@@ -773,7 +773,7 @@ function impRender(){
     ${p.statuses.map((s,i)=>`<tr><td>${esc(s.value||"(blank)")}${s.known?"":`<span class="unk">new word, check it</span>`}</td><td>${s.count}</td>
      <td><select class="sel" data-act="${i}">${p.actions.map(a=>`<option value="${a}" ${s.action===a?"selected":""}>${ACT_L[a]}</option>`).join("")}</select></td></tr>`).join("")}
    </tbody></table></div></div>
-   <div class="sum"><b>${c.add}</b> new, <b>${c.update}</b> to update in the tracker, ${c.unchanged?`<b>${c.unchanged}</b> already there, `:""}<b>${c.skip}</b> left out${c.duplicate?`, <b>${c.duplicate}</b> duplicate rows`:""}${c.ignored?`, <b>${c.ignored}</b> rows with no company or role`:""}. ${p.interviewing?`${p.interviewing} marked interviewing.`:""}</div>
+   <div class="sum"><b>${c.add}</b> new, <b>${c.update}</b> to update in the tracker, ${c.unchanged?`<b>${c.unchanged}</b> already there, `:""}<b>${c.skip}</b> left out${c.duplicate?`, <b>${c.duplicate}</b> duplicate rows`:""}${c.ignored?`, <b>${c.ignored}</b> rows with no company or role`:""}${c.ambiguous?`, <b>${c.ambiguous}</b> need a pick by hand`:""}. ${p.interviewing?`${p.interviewing} marked interviewing.`:""}</div>
    <div class="list"><table><thead><tr><th>Line</th><th>Job</th><th>Status</th><th>Result</th></tr></thead><tbody>
     ${p.items.map(i=>`<tr><td class="s">${i.line}</td><td><div>${esc(i.title||"(no role)")}</div><div class="s">${esc([i.firm,i.location].filter(Boolean).join(" · "))}</div></td><td class="s">${esc(i.status)}</td>
      <td class="r-${i.result}">${RES_L[i.result]||esc(i.result)}${i.why?`<div class="s">${esc(i.why)}</div>`:""}</td></tr>`).join("")}

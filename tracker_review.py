@@ -31,10 +31,11 @@ import paths
 import approval
 import csvstore
 import dedupe
+import importer
 
 KNOWN = csvstore.STATUSES
-REJECTED = re.compile(r"reject|declin|not (moving|selected)|closed|withdrawn", re.I)
-REPORT_COLS = ["line", "firm", "title", "location", "url", "status", "proposed", "note", "why", "sure"]
+CLOSED = re.compile(r"closed|withdrawn", re.I)  # the job went away: skipped, but no outcome
+REPORT_COLS = ["line", "firm", "title", "location", "url", "status", "proposed", "note", "why", "sure", "outcome"]
 
 
 def words(text):
@@ -101,30 +102,37 @@ def review(rows, confirmed, gated):
     """List of proposals: dicts with line, proposed status, note, why, sure."""
     out = []
 
-    def add(i, proposed, why, note="", sure=True):
+    def add(i, proposed, why, note="", sure=True, outcome=""):
         r = rows[i]
         out.append({"line": i + 2, "firm": r.get("firm", ""), "title": r.get("title", ""),
                     "location": r.get("location", ""), "url": r.get("url", ""), "status": r.get("status", ""),
-                    "proposed": proposed, "note": note, "why": why, "sure": "yes" if sure else "no"})
+                    "proposed": proposed, "note": note, "why": why, "sure": "yes" if sure else "no", "outcome": outcome,
+                    "outcome_was": r.get("outcome", "")})
 
     for c in confirmed:
         kind, hits = match_confirmed(c, rows)
         date = c.get("date") or "unknown date"
-        rejected = bool(REJECTED.search(c.get("outcome", "")))
+        real = importer.status_rejected(c.get("outcome", ""))
+        rejected = real or bool(CLOSED.search(c.get("outcome", "")))
         label = f"{c['firm']} | {c.get('title') or c.get('url')}"
         if not kind:
             out.append({"line": "", "firm": c["firm"], "title": c.get("title", ""), "location": c.get("location", ""),
                         "url": c.get("url", ""), "status": "", "proposed": "", "note": "",
-                        "why": "already applied, not in tracker", "sure": "yes"})
+                        "why": "already applied, not in tracker", "sure": "yes", "outcome": ""})
             continue
         for i in hits:
             if kind == "sure":
-                status = "skipped" if rejected else "submitted"
+                current = rows[i].get("status")
+                if rejected and current in approval.SENT:
+                    status = current  # sent stays sent; only the outcome is recorded
+                else:
+                    status = "skipped" if rejected else "submitted"
                 note = (f"applied {date}, {c.get('outcome')} (confirmed by Gmail)" if rejected
                         else f"confirmed by Gmail {date}")
-                if rows[i].get("status") == status:
+                want_outcome = "rejected" if real else ""
+                if current == status and not (want_outcome and rows[i].get("outcome") != "rejected"):
                     continue
-                add(i, status, f"confirmed application: {label}", note)
+                add(i, status, f"confirmed application: {label}", note, outcome=want_outcome)
             else:
                 add(i, "", f"maybe the confirmed application {label}", sure=False)
 
@@ -173,7 +181,7 @@ def main(argv=None):
 
     report = person.dir / "tracker_review.csv"
     with report.open("w", newline="", encoding="utf-8") as fh:
-        w = csv.DictWriter(fh, fieldnames=REPORT_COLS)
+        w = csv.DictWriter(fh, fieldnames=REPORT_COLS, extrasaction="ignore")
         w.writeheader()
         w.writerows(props)
     sure = [p for p in props if p["sure"] == "yes" and p["proposed"]]
@@ -195,15 +203,40 @@ def main(argv=None):
         return
     backup = person.tracker.with_name(f"tracker.csv.bak-{datetime.now():%Y%m%d-%H%M%S}")
     shutil.copy2(person.tracker, backup)
+    # Reload at save time: only this run's changes (by url) go onto what is on disk now, so a web edit
+    # (my_notes, favorite, interviewing, outcome...) saved since the first read is kept.
+    rows = csvstore.load_rows(person.tracker)
+    done = 0
     for p in sure:
-        r = rows[p["line"] - 2]
-        r["status"] = p["proposed"]
-        if p["note"]:
+        i = p["line"] - 2
+        if 0 <= i < len(rows) and rows[i].get("url", "") == p["url"]:
+            r = rows[i]
+        else:
+            r = next((x for x in rows if p["url"] and x.get("url", "") == p["url"]), None)
+        if r is None:
+            continue
+        done += 1
+        clash = False
+        # a field is written only when the proposal changes it from what was loaded, and only when the
+        # disk value is still what was loaded (a web edit or a run since then wins)
+        if p["proposed"] and p["proposed"] != p["status"]:
+            if (r.get("status", "") or "") != (p["status"] or ""):
+                print(f"  line {p['line']}: status changed on disk since the review ({r.get('status')}); left as is")
+                clash = True
+            else:
+                r["status"] = p["proposed"]
+                if "approved_at" in r and p["proposed"] in ("review", "submitted", "skipped"):
+                    r["approved_at"] = ""
+        if p.get("outcome") and p["outcome"] != p.get("outcome_was", ""):
+            if (r.get("outcome", "") or "") != (p.get("outcome_was", "") or ""):
+                print(f"  line {p['line']}: outcome changed on disk since the review ({r.get('outcome')}); left as is")
+                clash = True
+            else:
+                r["outcome"] = p["outcome"]  # person-owned column: saved with user_cols=True below
+        if p["note"] and not clash and p["note"] not in (r.get("notes") or ""):  # no note when the row moved on
             r["notes"] = (r.get("notes", "") + " | " + p["note"]).strip(" |")
-        if "approved_at" in r and p["proposed"] in ("review", "submitted", "skipped"):
-            r["approved_at"] = ""
-    csvstore.save_rows(rows, person.tracker)
-    print(f"Applied {len(sure)} change(s). Backup: {backup}")
+    csvstore.save_rows(rows, person.tracker, user_cols=True)
+    print(f"Applied {done} change(s). Backup: {backup}")
 
 
 if __name__ == "__main__":

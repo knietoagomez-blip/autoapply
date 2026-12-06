@@ -38,6 +38,10 @@ _RECORDED = re.compile(
 _SENT_NOTE = re.compile(r"(?<!not )\bapplied\s+[^,()|]{1,30}?(?:\s*,\s*([^|]*?))?\s*\(confirmed by gmail\)"
                         r"|\bconfirmed by gmail\s+(?:\d{4}-\d{2}-\d{2}|unknown date)", re.I)
 _NEGATED = re.compile(r"\b(?:not|never|no)\s+(?=reject|declin)", re.I)
+# "has not been rejected", "was not yet rejected": a negation up to two words before the outcome word
+_NEGATED_PHRASE = re.compile(r"\b(?:(?:not|never|hasn['\u2019]?t|haven['\u2019]?t|wasn['\u2019]?t|weren['\u2019]?t"
+                             r"|isn['\u2019]?t|didn['\u2019]?t)\s+(?:(?:been|yet|ever|formally|officially|actually|really|be)\s+){0,2}"
+                             r"|no\s+)(?:reject\w*|denied|declin\w*|turned down)", re.I)
 _SENT_WORD_NO = re.compile(r"reject|declin|not (?:moving|selected)|closed|withdrawn", re.I)
 
 
@@ -54,13 +58,13 @@ def machine_note_sent(text):
 
 def my_note_rejects(text):
     """The person's own text: any employer-rejection wording, except their own refusals and anything in a URL."""
-    text = _FIRST_PERSON.sub(" ", _clean(text))
+    text = _NEGATED_PHRASE.sub(" ", _FIRST_PERSON.sub(" ", _clean(text)))
     return is_rejection(text)
 
 
 def machine_note_rejects(text):
     """Run / import notes: only an explicit recorded outcome. Never bare words like denied or unsuccessful."""
-    text = _clean(text)
+    text = _NEGATED_PHRASE.sub(" ", _clean(text))
     if _RECORDED.search(text):
         return True
     for m in _SENT_NOTE.finditer(text):

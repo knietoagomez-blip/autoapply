@@ -167,7 +167,9 @@ def already_handled(job, rows):
     possible  another HANDLED row has the same employer and title (a multi-location posting is often one
               requisition). Different requisition IDs from one system are never a match. Once a person
               re-approves this row, the same other row doesn't flag it again (possible_duplicate_of)."""
-    others = [r for r in rows if r is not job and r.get("url") != job.get("url") and r.get("status") in HANDLED]
+    import protect  # local: protect imports this module
+    others = [r for r in rows if r is not job and r.get("url") != job.get("url")
+              and (r.get("status") in HANDLED or protect.own_block(r))]  # a rejection counts as handled too
     for r in same_job_rows(others, job.get("url")):
         return "same", r
     firm, title = employer(job.get("firm")), _plain(job.get("title"))
@@ -175,13 +177,16 @@ def already_handled(job, rows):
         return None, None
     req = requisition(job.get("url"))
     cleared = (job.get("possible_duplicate_of") or "").strip()
+    despite = set((job.get("approved_despite") or "").split())  # overrides (several allowed): the only thing that clears a rejected / sent twin
     for r in others:
         if employer(r.get("firm")) != firm or _plain(r.get("title")) != title:
             continue
         other = requisition(r.get("url"))
         if req and other and req[0] == other[0]:
             continue  # one system, two requisition IDs: two jobs
-        if cleared and r.get("url") == cleared:
+        if r.get("url") in despite:
+            continue
+        if cleared and r.get("url") == cleared and not protect.rejected(r):
             continue
         return "possible", r
     return None, None

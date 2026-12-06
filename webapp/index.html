@@ -691,7 +691,7 @@ function rowMenu(r){
   const busy=running();
   return `<details class="more"><summary aria-label="More for ${esc(r.firm)}">${ic("dots")}</summary><div class="menu">
     ${isLink(r.url)?`<a href="${esc(r.url)}" target="_blank" rel="noopener">Open posting ${ic("ext","width:15px;height:15px")}</a>`:""}
-    ${S.approval?`<button data-approve="${esc(r.url)}" ${busy||SENT.includes(r.status)||r.status==="ineligible"||(r.status==="new"&&r.approved_at)?"disabled":""}>Approve ${ic("check","width:15px;height:15px")}</button>`:""}
+    ${S.approval?`<button data-approve="${esc(r.url)}" ${busy||SENT.includes(r.status)||r.status==="ineligible"||r.outcome==="rejected"||(r.status==="new"&&r.approved_at)?"disabled":""}>Approve ${ic("check","width:15px;height:15px")}</button>`:""}
     <button data-one="${esc(r.url)}" ${busy||applyBlocked(r)?"disabled":""}>Apply to this one ${ic("arrow","width:15px;height:15px")}</button>
     <button data-int="${esc(r.url)}" data-on="${isInt(r)?"":"1"}">${isInt(r)?"Not interviewing":"Mark interviewing"} ${ic("chat","width:15px;height:15px")}</button>
     <button data-note="${esc(r.url)}">${(r.my_notes||"").trim()?"Edit note":"Add note"} ${ic("pen","width:15px;height:15px")}</button>${HO.fill("row-menu",{row:r,busy})}<hr>
@@ -803,7 +803,18 @@ async function changeMany(path,body){
 function approveJobs(urls){
   const one=urls.length===1&&S.rows.find(r=>r.url===urls[0]);
   if(!confirm(`Approve ${one?`"${one.title||one.url}"${one.firm?" at "+one.firm:""}`:urls.length+" jobs"}?\n\nThe next apply run may open ${one?"it":"them"} in Chrome and fill in the application. Runs started here stop at the review page.`))return;
-  changeMany("/api/approve",{urls});
+  approveWithOverride(urls);
+}
+async function approveWithOverride(urls){
+  const OV="needs override: ";
+  try{
+    let j=await api("/api/approve",{urls}),done=j.done;
+    const need=j.refused.filter(x=>x.why.startsWith(OV));
+    if(need.length&&confirm(`${need.length===1?"This job was skipped, or may be the same job you were rejected from or already sent":need.length+" jobs were skipped, or may be the same job you were rejected from or already sent"}:\n\n${need.slice(0,8).map(x=>"- "+x.url+"\n  "+x.why.slice(OV.length)).join("\n")}\n\nApprove anyway?`)){
+      j=await api("/api/approve",{urls:need.map(x=>x.url),override:true});done+=j.done}
+    setTracker(j);S.selected.clear();
+    toast(`${done} updated${j.refused.length?`, ${j.refused.length} left alone (${j.refused[0].why})`:""}`,!!j.refused.length);loadPeople();render()
+  }catch(e){toast(e.message,true);render()}
 }
 const tabsBar=()=>`<div class="tabsbar">${tabs().map(([k,l])=>`<button class="tab ${S.filter===k?"on":""}" data-f="${k}">${l}<span class="c">${cnt(k)}</span></button>`).join("")}</div>`;
 const actionBtns=()=>{const busy=running();return `<button class="btn" id="find" ${busy?"disabled":""}>${ic("search")}Find jobs</button>

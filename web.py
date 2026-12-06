@@ -43,6 +43,7 @@ import answers
 import filled
 import resume_pick
 import approval
+import history
 import csvstore
 import importer
 import job_labels
@@ -598,11 +599,12 @@ def tracker(name):
     rows = load_rows(tracker_file(name))
     gated = needs_approval(name)
     counts = {s: 0 for s in offered(gated)}
+    sent = history.sent_urls(folder(name)) if gated else ()
     for r in rows:
         status = r["status"]
         if gated:
             # what the page may offer; apply.py checks the same rule again before doing anything
-            r["can_apply"] = approval.refusal(rows, r["url"], "url") is None
+            r["can_apply"] = approval.refusal(rows, r["url"], "url", sent) is None
             if status == "new" and not (r.get("approved_at") or "").strip():
                 status = "review"  # shown and counted as waiting for approval; the file isn't changed
         counts[status] = counts.get(status, 0) + 1
@@ -614,7 +616,7 @@ def check_idle(name):
         raise ValueError("A run is going for this person. Change statuses after it ends (the run saves the tracker too).")
 
 
-def change_many(name, urls, action):
+def change_many(name, urls, action, override=False):
     """Approve, or mark review / ineligible / skipped, one or many rows."""
     if not needs_approval(name):
         raise ValueError("Approval isn't turned on for this profile.")
@@ -623,7 +625,8 @@ def change_many(name, urls, action):
     with LOCK:  # a run can't start between the check and the save
         check_idle(name)
         rows = load_rows(tracker_file(name))
-        done, refused = (approval.approve(rows, urls) if action == "approve"
+        done, refused = (approval.approve(rows, urls, override is True, history.sent_urls(folder(name)))
+                         if action == "approve"
                          else approval.mark(rows, urls, action))
         if done:
             save_rows(rows, tracker_file(name))
@@ -975,7 +978,7 @@ class Handler(BaseHTTPRequestHandler):
                          body.get("favorite"), body.get("outcome"), body.get("role"))
                 return self._send(200, tracker(name))
             if u.path == "/api/approve":
-                return self._send(200, change_many(name, body.get("urls"), "approve"))
+                return self._send(200, change_many(name, body.get("urls"), "approve", body.get("override") is True))
             if u.path == "/api/mark":
                 if body.get("status") not in approval.MARKS:
                     raise ValueError("Unknown status")

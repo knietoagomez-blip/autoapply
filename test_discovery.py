@@ -2,6 +2,7 @@
 companies. With none of them set: discovery is compared with BASE.
 """
 import json
+import re
 import subprocess
 import sys
 import tempfile
@@ -423,7 +424,7 @@ OLD_ROWS = ("firm,desk,title,location,posted,url,status,notes,found\n"
             "Firm 1,front,Old,,,https://www.linkedin.com/jobs/view/4000000001?trk=x,new,,2026-10-01\n")
 
 
-def discover(code, workdir, search, profile="first_name: T\n"):
+def discover(code, workdir, search, profile="first_name: T\n", strip_summary=False):
     """One full find_jobs run in a fresh copy of `code`. Returns (printed output, tracker bytes)."""
     box = Path(workdir).resolve()
     for f in Path(code).glob("*.py"):
@@ -440,6 +441,9 @@ def discover(code, workdir, search, profile="first_name: T\n"):
         raise AssertionError(r.stderr[-3000:])
     # the search summary (cost and coverage, added in Phase 3) comes last; compare what came before it
     out = r.stdout.split("\n--- search summary ---")[0]
+    # Fix F: the per-run summary lines are new; the rest of the output must still match the base
+    if strip_summary:
+        out = "\n".join(l for l in out.split("\n") if not re.match(r"  (\d+ postings checked = |Added: )", l))
     return out.replace(str(box), "BOX"), (person / "tracker.csv").read_bytes()
 
 
@@ -460,7 +464,7 @@ class DiscoveryComparisonTests(unittest.TestCase):
         out = []
         for code in (self.old, REPO):
             with tempfile.TemporaryDirectory() as d:
-                out.append(discover(code, d, search, profile))
+                out.append(discover(code, d, search, profile, strip_summary=True))
         return out
 
     def test_full_discovery_run_is_identical_to_base_without_the_new_settings(self):
@@ -518,7 +522,7 @@ class ProfileDiscoveryTests(unittest.TestCase):
                     self.assertEqual(r["status"] == "ineligible", r["eligibility"] == "ineligible")
                     self.assertTrue(r["eligibility_reason"] and r["job_kind"] and r["canonical_url"])
                     self.assertEqual(r["approved_at"] if "approved_at" in r else "", "")
-                self.assertIn("duplicates skipped", out)
+                self.assertIn(" duplicates", out)
                 self.assertEqual(approval.select(rows, "batch")[0], [])
 
     def test_no_duplicate_rows_across_urls_and_sources(self):

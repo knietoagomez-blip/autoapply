@@ -476,7 +476,7 @@ dialog.note::backdrop{-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px
 <script>
 const TOKEN="__TOKEN__";
 const COLORS=["#c0503f","#5b6f8f","#7d5a86","#4f7a5a","#a0703a","#8a4a5e"];
-const S={people:[],person:localGet("person"),screen:"overview",filter:"all",sort:"found",q:"",ats:"",selected:new Set(),
+const S={people:[],person:localGet("person"),screen:"overview",filter:"active",sort:"found",q:"",ats:"",selected:new Set(),
   rows:[],counts:{},approval:false,trackerError:"",profile:null,ptab:"basics",run:null,log:[],es:null,draft:null,test:null};
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
@@ -522,12 +522,12 @@ const ic=(k,st="")=>`<svg class="i" viewBox="0 0 24 24" aria-hidden="true" style
 /* ---------- statuses ---------- */
 const ST={new:"To apply",reviewed:"At review",submitted:"Submitted","submitted?":"Probably submitted",check:"Check if sent",manual:"Do by hand",retry_later:"Retry later",error:"Error",skipped:"Skipped"};
 const ATTN=["submitted?","check","manual","retry_later","error"];
-const TABS=[["all","All"],["new","To apply"],["reviewed","At review"],["submitted","Submitted"],["interviewing","Interviewing"],["attn","Needs a hand"],["skipped","Skipped"]];
+const TABS=[["active","Active"],["all","All"],["new","To apply"],["reviewed","At review"],["submitted","Submitted"],["interviewing","Interviewing"],["attn","Needs a hand"],["skipped","Skipped"]];
 /* Only when the profile has require_approval: two more statuses, and "new" without approval shows as review. */
 const GATED_ST={review:"Needs review",ineligible:"Ineligible"};
 const stAll=()=>S.approval?{...ST,...GATED_ST}:ST;
 const extraTab=k=>HO.tabs.find(t=>t.key===k);
-const tabs=()=>[...(S.approval?[TABS[0],["review","Needs review"],...TABS.slice(1),["ineligible","Ineligible"]]:TABS),
+const tabs=()=>[...(S.approval?[TABS[0],TABS[1],["review","Needs review"],...TABS.slice(2),["ineligible","Ineligible"]]:TABS),
   ...HO.tabs.filter(t=>t.key===S.filter||cnt(t.key)).map(t=>[t.key,t.label])];
 const view=r=>S.approval&&r.status==="new"&&!r.approved_at?"review":r.status;
 const canApply=r=>!S.approval||!!r.can_apply;
@@ -536,8 +536,10 @@ const queued=s=>S.rows.filter(r=>r.status===s&&canApply(r)).length;
 /* "interviewing" is the person's own flag, not a status: a submitted job can be interviewing too */
 const isLink=u=>/^https?:\/\//i.test(u||"");
 const isInt=r=>!!(r.interviewing||"").trim();
-const cnt=k=>extraTab(k)?S.rows.filter(extraTab(k).match).length:k==="all"?S.rows.length:k==="interviewing"?S.rows.filter(isInt).length:k==="attn"?ATTN.reduce((a,s)=>a+(S.counts[s]||0),0):(S.counts[k]||0);
-const inTab=(r,k)=>extraTab(k)?extraTab(k).match(r):k==="all"||(k==="interviewing"?isInt(r):view(r)===k)||(k==="attn"&&ATTN.includes(r.status));
+/* Active = everything but Ineligible and Skipped */
+const isActive=r=>r.status!=="ineligible"&&r.status!=="skipped";
+const cnt=k=>extraTab(k)?S.rows.filter(extraTab(k).match).length:k==="all"?S.rows.length:k==="active"?S.rows.filter(isActive).length:k==="interviewing"?S.rows.filter(isInt).length:k==="attn"?ATTN.reduce((a,s)=>a+(S.counts[s]||0),0):(S.counts[k]||0);
+const inTab=(r,k)=>extraTab(k)?extraTab(k).match(r):k==="all"||(k==="active"&&isActive(r))||(k==="interviewing"?isInt(r):view(r)===k)||(k==="attn"&&ATTN.includes(r.status));
 const pill=s=>`<span class="pill p-${esc(s)}">${esc(stAll()[s]||s)}</span>`;
 const MON=["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
 function fmtDate(s){const m=/^(\d{4})-(\d{2})-(\d{2})/.exec(s||"");return m?`${MON[+m[2]-1]} ${+m[3]}, ${m[1]}`:(s||"")}
@@ -732,7 +734,7 @@ function bindTable(){
   document.querySelectorAll("[data-one]").forEach(b=>b.onclick=()=>begin("/api/apply",{urls:[b.dataset.one]}));
   document.querySelectorAll("[data-f]:not([data-s])").forEach(b=>b.onclick=()=>{S.filter=b.dataset.f;render()});
   const so=$("#sort");if(so)so.onchange=()=>{S.sort=so.value;render()};
-  document.querySelectorAll("[data-clear-view]").forEach(b=>b.onclick=()=>{S.filter="all";S.q="";const q=$("#q");if(q)q.value="";render()});
+  document.querySelectorAll("[data-clear-view]").forEach(b=>b.onclick=()=>{S.filter="active";S.q="";const q=$("#q");if(q)q.value="";render()});
   document.querySelectorAll("details.more").forEach(d=>d.ontoggle=()=>{if(!d.open)return;
     document.querySelectorAll("details.more[open]").forEach(o=>{if(o!==d)o.open=false});
     placeMenu(d)});

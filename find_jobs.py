@@ -395,7 +395,7 @@ def add_to_tracker(person, batches, s):
                 continue
             flag = ""
             if s.get("dedupe"):
-                kind, other = dedupe.match({**j, "firm": j.get("firm") or firm_name}, rows)
+                kind, other = dedupe.match({**j, "firm": j.get("firm") or firm_name}, rows, broad=True)
                 if kind == "same":
                     tally["duplicates skipped"] = tally.get("duplicates skipped", 0) + 1
                     continue

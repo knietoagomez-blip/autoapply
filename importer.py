@@ -198,8 +198,7 @@ def _possible_rows(probe, rows):
     for r in rows:
         if dedupe.employer(r.get("firm")) != firm or dedupe._plain(r.get("title")) != title:
             continue
-        other_place = dedupe._place(r.get("location"))
-        if place and other_place and place != other_place:
+        if dedupe.places_differ(probe.get("location"), r.get("location")):
             continue
         other = dedupe.requisition(r.get("url"))
         if req and other and req[0] == other[0]:

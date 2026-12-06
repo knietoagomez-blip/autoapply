@@ -68,7 +68,7 @@ def match_confirmed(c, rows):
     title = dedupe._plain(c.get("title"))
     exact = [i for i in same_firm if dedupe._plain(rows[i].get("title")) == title]
     if exact and c.get("location"):
-        here = [i for i in exact if dedupe._place(rows[i].get("location")) == dedupe._place(c["location"])]
+        here = [i for i in exact if dedupe._legacy_place(rows[i].get("location")) == dedupe._legacy_place(c["location"])]
         if here:
             return "sure", here
     if len(exact) == 1:

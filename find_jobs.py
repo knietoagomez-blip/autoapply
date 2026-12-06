@@ -3,6 +3,7 @@
 Run daily:  python find_jobs.py                  # the one profile (or --profile NAME)
             python find_jobs.py --profile all    # search once, add new rows to everyone's tracker
 """
+import hashlib
 import html
 import json
 import sys
@@ -326,6 +327,35 @@ def status_for_new_rows(person):
         return "review"
 
 
+MAX_DESCRIPTION_BYTES = 200 * 1024
+
+
+def save_description(folder, url, text):
+    """Keep a new posting's text at <folder>/descriptions/<sha1 of canonical url, 16 hex>.txt (first line the
+    job link, then the text; the eligibility_recheck.py --text-dir format) so a later re-check can read it.
+    Nothing is written for empty text, a bigger existing file is kept, and a failure never stops a search."""
+    try:
+        text = (text or "").strip()
+        if not text or not (url or "").strip():
+            return None
+        canon = dedupe.canonical_url(url)
+        data = (canon + "\n" + text).encode("utf-8")[:MAX_DESCRIPTION_BYTES]
+        data = data.decode("utf-8", errors="ignore").encode("utf-8")  # cut on a character boundary
+        folder = Path(folder) / "descriptions"
+        folder.mkdir(parents=True, exist_ok=True, mode=0o700)
+        path = folder / (hashlib.sha1(canon.encode("utf-8")).hexdigest()[:16] + ".txt")
+        if path.exists() and path.stat().st_size > len(data):
+            return path
+        tmp = path.with_suffix(f".{os.getpid()}.tmp")
+        fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+        with os.fdopen(fd, "wb") as f:
+            f.write(data)
+        os.replace(tmp, path)
+        return path
+    except Exception:
+        return None
+
+
 def add_to_tracker(person, batches, s):
     pid = person.run_holder()
     if pid:
@@ -379,6 +409,7 @@ def add_to_tracker(person, batches, s):
             if "eligibility" in extra:
                 tally[extra["eligibility"]] = tally.get(extra["eligibility"], 0) + 1
             closes = deadlines.find_close_date(j.get("desc") or "", j.get("posted") or "")  # T41
+            save_description(Path(person.tracker).parent, j["url"], j.get("desc"))
             j = {k: v for k, v in j.items() if k not in ("desc", "_detail")}
             rows.append({**j, "firm": j.get("firm") or firm_name, "desk": desk, "status": status,
                          "notes": " ".join(x for x in (j.get("notes", ""), flag) if x),

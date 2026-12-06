@@ -53,6 +53,8 @@ import filled
 import progress
 import program_guard
 import dedupe
+import history
+import protect
 import firm_limits
 import pacing
 import resume_pick
@@ -63,6 +65,40 @@ from tracker import load_rows, save_rows
 import generic
 from generic import apply_generic, handle_cookie_banner
 from workday import apply_workday, ask_human
+
+
+def note_block_on_disk(load, save, job, why, keep_memory=True):
+    """Add the refusal reason to the notes of the row with this url, once. Reloads the tracker and changes
+    only that row's note (never a status, never the in-memory snapshot), so edits made meanwhile survive."""
+    note = protect.block_note(why)  # neutral words: the note must not trip the check itself
+    disk = load()
+    changed = False
+    for r in disk:
+        if r["url"] == job["url"] and note not in (r.get("notes") or ""):
+            r["notes"] = ((r.get("notes") or "") + " | " + note).strip(" |")
+            changed = True
+    if changed:
+        save(disk)
+    if keep_memory and note not in (job.get("notes") or ""):
+        job["notes"] = ((job.get("notes") or "") + " | " + note).strip(" |")
+
+
+def note_block_safely(load, save, job, why, keep_memory=True):
+    """note_block_on_disk that never raises: a failed note write only prints a warning, the job is still skipped."""
+    try:
+        note_block_on_disk(load, save, job, why, keep_memory)
+    except Exception as e:
+        print(f"  (could not write the history note: {e})")
+
+
+def landing_refusal(job, url, disk_rows, sent_urls, memory_rows=None):
+    """Why the application page this job led to (url) is rejected / already sent, else None. Judged as a copy of
+    the job with the resolved url against the tracker as it is now (and the run's rows when given)."""
+    probe = dict(job, url=url)
+    why = protect.history_block(probe, disk_rows, sent_urls)
+    if not why and memory_rows is not None:
+        why = protect.history_block(probe, memory_rows, sent_urls)
+    return why
 
 
 def is_linkedin(u):
@@ -344,8 +380,9 @@ def main():
         raise SystemExit("require_approval is on for this profile, so --auto-submit is not allowed.")
     rows = load_rows()
     mode = "url" if a.url else "retry" if a.retry else "batch"
+    sent_urls = history.sent_urls(paths.ACTIVE.dir)  # read only; any error = none
     if gated:  # --yes only skips the y/s/q question; it never counts as approval
-        jobs, refused = approval.select(rows, mode, a.url or None)
+        jobs, refused = approval.select(rows, mode, a.url or None, sent_urls)
         for u, why in refused:
             print(f"Not applying ({why}): {u}")
         if not a.url:
@@ -363,7 +400,19 @@ def main():
                 job["ats"] = ats.for_row(job)
     else:
         want = "retry_later" if a.retry else "new"
-        jobs = [r for r in rows if r["status"] == want][: a.limit]
+        jobs = [r for r in rows if r["status"] == want]  # cut to --limit after the history check below
+    if not gated:  # rejected / already sent, in every mode (gated profiles got this from approval.select)
+        kept = []
+        for j in jobs:
+            why = protect.history_block(j, rows, sent_urls) or protect.twin_refusal(j, rows, sent_urls)
+            if not why:
+                kept.append(j)
+                continue
+            print(f"Not applying ({why}): {j['url']}")
+            note_block_safely(load_rows, save_rows, j, why)
+        jobs = kept
+        if not a.url:
+            jobs = jobs[: a.limit]
     if programs:
         for j in [j for j in jobs if program_guard.is_program(j["url"], programs)]:
             print(f"Not applying ({program_guard.REFUSAL}): {j['url']}")
@@ -385,6 +434,37 @@ def main():
             for k in ("status", "notes", *(("ats",) if "ats" in job else ()), *also):
                 target[k] = job.get(k, "")
             save_rows(disk)
+
+    def fresh_block(job):
+        """Why the history says no, judged on the tracker file as it is now (and, when not gated, on the
+        in-memory rows too). None = clear."""
+        sent = history.sent_urls(paths.ACTIVE.dir)
+        disk = load_rows()
+        mine = next((r for r in disk if r["url"] == job["url"]), job)
+        why = protect.history_block(mine, disk, sent)
+        if not why and not gated:
+            why = protect.history_block(job, rows, sent)
+        if not why:  # an unresolved rejected twin: note only, dedupe's status change never runs for it
+            why = protect.twin_refusal(mine, disk, sent) or (None if gated else protect.twin_refusal(job, rows, sent))
+        return why
+
+    def note_blocked(job, why):
+        """Add the reason to the notes once. Only the note: no status is ever copied or changed."""
+        note_block_safely(load_rows, save_rows, job, why, keep_memory=not gated)
+
+    def landing_stop(job, url):
+        """History first (status untouched), Programs only when the history is clear."""
+        return landing_block(job, url) or program_landing(job, url)
+
+    def landing_block(job, url):
+        """The job's link led to an application page whose job is rejected / already sent: don't fill it.
+        Status stays, only a note is added."""
+        why = landing_refusal(job, url, load_rows(), history.sent_urls(paths.ACTIVE.dir), None if gated else rows)
+        if not why:
+            return False
+        print(f"  Not applying ({why}): {url}")
+        note_blocked(job, why)
+        return True
 
     def program_landing(job, url):
         """The job's link led to a page saved in Programs: hand it to the person instead (T51)."""
@@ -511,6 +591,11 @@ def main():
                     if why:
                         print(f"Not applying ({why}): {job['url']}")
                         continue
+                why = fresh_block(job)  # history check again, against the file as it is now
+                if why:
+                    print(f"Not applying ({why}): {job['url']}")
+                    note_blocked(job, why)
+                    continue
                 print(f"\n== {job['firm']} | {job['title']} | {job['location']}\n   {job['url']}")
                 progress.emit("opening")
                 over = firm_limits.refusal(job, load_rows() if gated else rows, profile)
@@ -602,7 +687,7 @@ def main():
                             continue
                         job["notes"] = (job["notes"] + " " + url).strip()
                         ats.landed(job, url)  # T50: the company's real address beats the guess from the firm's name
-                        if program_landing(job, url):
+                        if landing_stop(job, url):
                             continue
                     if not is_workday(url):
                         if work.url != url:
@@ -615,7 +700,7 @@ def main():
                         print("  landed on:", url[:90])
                         live_thumb.snap(work, paths.ACTIVE.dir, force=True)  # R24
                         ats.landed(job, url)
-                        if program_landing(job, url):
+                        if landing_stop(job, url):
                             continue
                     if is_workday(url):
                         set_result(job, apply_workday(work, url, profile, a.auto_submit))

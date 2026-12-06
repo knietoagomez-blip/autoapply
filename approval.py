@@ -11,6 +11,7 @@ A URL that isn't in the tracker is refused. Does not import paths.py (web.py use
 from datetime import datetime
 
 import dedupe
+import protect
 
 ALLOWED = {
     "batch": ("new",),                # apply.py, "Apply to next 5"
@@ -24,6 +25,8 @@ MANUAL_KINDS = ("full_time", "rotational", "unknown")
 APPROVABLE = ("review", "new", "skipped", "retry_later", "reviewed", "manual", "error", "stuck")
 MARKS = ("review", "ineligible", "skipped")
 SENT = ("submitted", "submitted?", "check")  # bulk actions never touch these
+# A refusal that starts with this can be approved again with override=True (the page asks first).
+OVERRIDE_PREFIX = "needs override: "
 
 
 def required(profile):
@@ -36,7 +39,7 @@ def required(profile):
     raise ValueError(f"require_approval in profile.yaml must be true or false, not {value!r}.")
 
 
-def refusal(rows, url, mode):
+def refusal(rows, url, mode, sent_urls=()):
     """None if this URL may be applied to, otherwise the reason it may not."""
     matches = [r for r in rows if r.get("url") == url]
     if not url or not matches:
@@ -44,6 +47,14 @@ def refusal(rows, url, mode):
     for r in dedupe.same_job_rows(rows, url):
         if r.get("status") in SENT:
             return f"this job is already '{r.get('status')}' under another URL"
+    for r in matches:  # rejected / sent history, in every mode
+        why = protect.history_block(r, rows, sent_urls)
+        if why and r.get("status") not in SENT:
+            return why
+    for r in matches:  # an unresolved rejected twin needs a fresh approval with override
+        why = protect.twin_refusal(r, rows, sent_urls) if r.get("status") not in SENT else None
+        if why:
+            return OVERRIDE_PREFIX + why
     for r in matches:
         if r.get("status") not in ALLOWED[mode]:
             return f"status is '{r.get('status')}'"
@@ -54,14 +65,14 @@ def refusal(rows, url, mode):
     return None
 
 
-def select(rows, mode, urls=None):
+def select(rows, mode, urls=None, sent_urls=()):
     """(jobs that may run, [(url, reason) for refused URLs]). One job per URL."""
     jobs, refused, seen = [], [], set()
     for url in urls if urls is not None else [r.get("url") for r in rows if r.get("status") in ALLOWED[mode]]:
         if url in seen:
             continue
         seen.add(url)
-        why = refusal(rows, url, mode)
+        why = refusal(rows, url, mode, sent_urls)
         if why:
             refused.append((url, why))
         else:
@@ -85,10 +96,42 @@ def _change(rows, urls, allowed, update):
     return done, refused
 
 
-def approve(rows, urls):
-    """status new + approved_at. Changes rows in place; returns (approved, refused)."""
+def approve(rows, urls, override=False, sent_urls=()):
+    """status new + approved_at. Changes rows in place; returns (approved, refused).
+    Never for a job you were rejected from or already sent. A skipped row, or one that may be the same job
+    as a rejected / sent row, needs override=True (reasons start with OVERRIDE_PREFIX)."""
     stamp = datetime.now().astimezone().isoformat(timespec="seconds")
-    return _change(rows, urls, lambda s: s in APPROVABLE, {"status": "new", "approved_at": stamp})
+    done, refused = [], []
+    for url in dict.fromkeys(urls):
+        matches = [r for r in rows if r.get("url") == url]
+        bad = next((r for r in matches if r.get("status") not in APPROVABLE), None)
+        if not url or not matches:
+            refused.append((url, "not in the tracker"))
+            continue
+        if bad:
+            refused.append((url, f"status is '{bad.get('status')}'"))
+            continue
+        why = next((w for w in (protect.history_block(r, rows, sent_urls) for r in matches) if w), None)
+        if why:
+            refused.append((url, why))
+            continue
+        twins = [t for r in matches for t in protect.possible_twins(r, rows, sent_urls)]
+        twin = twins[0] if twins else None
+        if not override:
+            if any(r.get("status") == "skipped" for r in matches):
+                refused.append((url, OVERRIDE_PREFIX + "skipped: approve again with override"))
+                continue
+            if twin:
+                refused.append((url, OVERRIDE_PREFIX + "may be the same job as " + twin.get("url", "")
+                                + " (" + (protect.own_block(twin, sent_urls) or "") + ")"))
+                continue
+        for r in matches:
+            r.update({"status": "new", "approved_at": stamp})
+            if twins:  # the override (all current twins at once), kept apart from possible_duplicate_of
+                known = (r.get("approved_despite") or "").split()
+                r["approved_despite"] = " ".join(dict.fromkeys(known + [t.get("url", "") for t in twins if t.get("url")]))
+        done.append(url)
+    return done, refused
 
 
 def mark(rows, urls, status):

@@ -20,10 +20,12 @@ import io
 import re
 import zipfile
 from datetime import date, datetime, timedelta
+from urllib.parse import urlsplit
 from xml.etree import ElementTree as ET
 
 import ats
 import dedupe
+import protect
 
 FIELDS = ["firm", "title", "location", "url", "date", "status", "notes"]
 FIELD_LABELS = {"firm": "Company", "title": "Role", "location": "Location", "url": "Link",
@@ -188,9 +190,43 @@ def guess_columns(header):
     return {f: out.get(f) for f in FIELDS}
 
 
+def _possible_rows(probe, rows):
+    """Every row dedupe.match would call a 'possible' match for this job (same employer + title, place
+    compatible, not another requisition of one system)."""
+    firm, title, place = dedupe.employer(probe.get("firm")), dedupe._plain(probe.get("title")), dedupe._place(probe.get("location"))
+    req, out = dedupe.requisition(probe.get("url")), []
+    for r in rows:
+        if dedupe.employer(r.get("firm")) != firm or dedupe._plain(r.get("title")) != title:
+            continue
+        if dedupe.places_differ(probe.get("location"), r.get("location")):
+            continue
+        other = dedupe.requisition(r.get("url"))
+        if req and other and req[0] == other[0]:
+            continue
+        out.append(r)
+    return out
+
+
+_NEG_REJECT = protect._NEGATED_PHRASE  # one negation rule for import, review and the history gate
+
+
+def status_rejected(value):
+    """True when a status word says the firm said no. Negations ("not been rejected", "hasn't yet been
+    rejected") and the person's own refusals ("I declined", "I turned down the offer") are no; a bare
+    "Declined" (a status cell, not a sentence) stays a rejection."""
+    v = protect._FIRST_PERSON.sub(" ", value or "")
+    v = _NEG_REJECT.sub(" ", v)
+    if protect.is_rejection(v):
+        return True
+    return bool(re.search(r"\bdeclin", v, re.I))
+
+
 def status_action(value):
     """(action, known). Unknown words are added as Submitted but shown so a person can change it."""
     v = value.strip().lower()
+    if status_rejected(v):
+        return "skip", True
+    v = _NEG_REJECT.sub(" ", v).strip()  # "not rejected" says nothing bad: judged by its other words
     if re.search(SKIP_WORDS, v):
         return "skip", True
     if re.search(INTERVIEW_WORDS, v):
@@ -226,6 +262,63 @@ def is_link(text):
 
 def _key(*parts):
     return hashlib.sha1("|".join(dedupe._plain(p) for p in parts).encode()).hexdigest()[:10]
+
+
+def _same_line(a, b, key_a, key_b):
+    """Two lines of one file name the same job: same link or requisition; with no link on either, same key."""
+    if a["url"] and b["url"]:
+        return (dedupe.canonical_url(a["url"]) == dedupe.canonical_url(b["url"])
+                or bool(dedupe.requisition(a["url"]) and dedupe.requisition(a["url"]) == dedupe.requisition(b["url"])))
+    return not a["url"] and not b["url"] and key_a == key_b
+
+
+def _linkedin_host(url):
+    host = (urlsplit(url).hostname or "").lower()
+    return host == "linkedin.com" or host.endswith(".linkedin.com")
+
+
+def _two_postings(probe, row):
+    """Both sides have a real, different, non-LinkedIn link: two postings, not one."""
+    a, b = (probe.get("url") or "").strip(), (row.get("url") or "").strip()
+    if not is_link(a) or not is_link(b):
+        return False
+    if any(_linkedin_host(u) for u in (a, b)):  # the host, not a utm_source=linkedin.com query
+        return False
+    return dedupe.canonical_url(a) != dedupe.canonical_url(b)
+
+
+def _update_row(hit, action, rejected, run_note, my_notes):
+    """Apply one imported line to one existing row. Returns ("update" | "unchanged" | "skip", why)."""
+    if action == "skip":
+        if hit.get("status") not in SENT and hit.get("status") != "skipped":
+            why = f"in the tracker as {hit.get('status')}: becomes skipped"
+            hit["status"] = "skipped"
+            hit["notes"] = _join(hit.get("notes"), run_note)
+            if rejected:
+                hit["outcome"] = "rejected"
+                why += ", outcome rejected"
+            return "update", why
+        if rejected and (hit.get("outcome") or "") != "rejected":
+            hit["outcome"] = "rejected"  # person-owned column, set even when the row is sent
+            hit["notes"] = _join(hit.get("notes"), run_note)
+            return "update", f"in the tracker as {hit.get('status')}: outcome rejected"
+        return "skip", ""
+    changed = []
+    if rejected and (hit.get("outcome") or "") != "rejected":
+        hit["outcome"] = "rejected"  # a "no" from the firm is recorded whatever action was picked
+        changed.append("outcome rejected")
+    if hit.get("status") not in SENT:
+        changed.append(f"{hit.get('status') or 'no status'} becomes submitted")
+        hit["status"] = "submitted"
+    if action == "interviewing" and hit.get("interviewing") != "yes":
+        changed.append("interviewing")
+        hit["interviewing"] = "yes"
+    if my_notes and my_notes not in (hit.get("my_notes") or ""):
+        changed.append("note added")
+        hit["my_notes"] = _join(hit.get("my_notes"), my_notes, "\n")
+    if changed:
+        hit["notes"] = _join(hit.get("notes"), run_note)
+    return ("update" if changed else "unchanged"), "already in the tracker" + (": " + ", ".join(changed) if changed else "")
 
 
 def plan(header, table, columns=None, actions=None, existing=(), source="", today=None):
@@ -264,7 +357,20 @@ def plan(header, table, columns=None, actions=None, existing=(), source="", toda
     shared = {u for u, t in titles_by_link.items() if len(t) > 1}
 
     rows = [dict(r) for r in existing]
-    items, seen = [], {}
+    items, earlier, added = [], [], []
+    # first pass: every row that ANY line matches as the same job (link / requisition), so a possible
+    # (employer + title) match never attaches to such a row, whichever line comes first
+    same_hit = []
+    known0 = [x for x in rows if (x.get("url") or "").strip()]
+    for r in table:
+        f0, t0 = " ".join(get(r, "firm").split()), " ".join(get(r, "title").split())
+        l0 = get(r, "url").strip()
+        if not f0 or not t0 or not is_link(l0) or dedupe.canonical_url(l0) in shared:
+            continue
+        k0, h0 = dedupe.match({"firm": f0, "title": t0, "location": " ".join(get(r, "location").split()),
+                               "url": l0}, known0)
+        if k0 == "same" and h0 is not None:
+            same_hit.extend(dedupe.same_job_rows(rows, h0.get("url")) + [h0])
     for n, r in enumerate(table, start=2):
         firm, title = " ".join(get(r, "firm").split()), " ".join(get(r, "title").split())
         loc, link = " ".join(get(r, "location").split()), get(r, "url").strip()
@@ -286,53 +392,75 @@ def plan(header, table, columns=None, actions=None, existing=(), source="", toda
         elif not link:
             url = f"import:{_key(firm, title, loc)}"
         item["url"] = url
-        twin = seen.get(_key(firm, title, loc))
-        if twin is not None:
-            item.update(result="duplicate", why=f"same job as line {twin}")
-            continue
-        seen[_key(firm, title, loc)] = n
         # same link or requisition, else same employer + same title (+ same place when both say one)
         probe = {"firm": firm, "title": title, "location": loc,
                  "url": link if link and dedupe.canonical_url(link) not in shared else ""}
-        _, hit = dedupe.match(probe, [x for x in rows if (x.get("url") or "").strip()])
-        applied = parse_date(raw_date, today)
+        rejected = status_rejected(raw_status)
         stamp = "; ".join(x for x in (raw_status and f"status: {raw_status}",
                                       raw_date and f"applied {raw_date}") if x)
         run_note = f"imported from {source}" + (f" ({stamp})" if stamp else "") if source else stamp
         my_notes = "\n".join(x for x in [notes, *extra] if x)
-        if item["action"] == "skip":
-            if hit is not None and hit.get("status") not in SENT and hit.get("status") != "skipped":
-                item.update(result="update", why=f"in the tracker as {hit.get('status')}: becomes skipped",
-                            url=hit["url"])
-                hit["status"] = "skipped"
-                hit["notes"] = _join(hit.get("notes"), run_note)
-            else:
-                item.update(result="skip", why=raw_status or "left out")
+        # a repeat inside the file: judged like tracker matching (link / requisition first; employer + title +
+        # place only when neither line has a link), so two requisitions at one firm are two jobs
+        twin = next((e for e in earlier if _same_line(probe, e["probe"], _key(firm, title, loc), e["key"])), None)
+        if twin is not None:
+            item.update(result="duplicate", why=f"same job as line {twin['line']}")
+            if rejected and twin["rows"]:  # the rejection still reaches that line's row(s), existing or added
+                results = [_update_row(t, item["action"], True, run_note, "") for t in twin["rows"]]
+                changed = [x for x in results if x[0] == "update"]
+                if changed:
+                    item.update(result="update", url=twin["rows"][0].get("url", ""),
+                                why=f"same job as line {twin['line']}: " + "; ".join(x[1] for x in changed))
             continue
+        entry = {"line": n, "probe": probe, "key": _key(firm, title, loc), "rows": []}
+        earlier.append(entry)
+        known = [x for x in rows if (x.get("url") or "").strip()]
+        kind, hit = dedupe.match(probe, known)
+        if kind == "possible" and any(hit is x for x in added) and probe["url"]:
+            # employer + title only, and the other row came from this file with a link of its own:
+            # two links are two postings, so look at the tracker's own rows only
+            known = [x for x in known if not any(x is y for y in added)]
+            kind, hit = dedupe.match(probe, known)
+        if kind == "possible":  # employer + title only: update it only when no other row could be the one
+            if len(_possible_rows(probe, known)) > 1:
+                item.update(result="ambiguous", why="several rows match: pick by hand")
+                continue
+            if hit is not None and (any(hit is x for x in same_hit) or _two_postings(probe, hit)):
+                item.update(result="ambiguous", why="different link or already matched by another line: pick by hand")
+                continue
+        applied = parse_date(raw_date, today)
         if hit is not None:
-            changed = []
-            if hit.get("status") not in SENT:
-                changed.append(f"{hit.get('status') or 'no status'} becomes submitted")
-                hit["status"] = "submitted"
-            if item["action"] == "interviewing" and hit.get("interviewing") != "yes":
-                changed.append("interviewing")
-                hit["interviewing"] = "yes"
-            if my_notes and my_notes not in (hit.get("my_notes") or ""):
-                changed.append("note added")
-                hit["my_notes"] = _join(hit.get("my_notes"), my_notes, "\n")
-            if changed:
-                hit["notes"] = _join(hit.get("notes"), run_note)
-            item.update(result="update" if changed else "unchanged", url=hit["url"],
-                        why="already in the tracker" + (": " + ", ".join(changed) if changed else ""))
+            # a certain match (same link or requisition): every row for that job gets the same update
+            targets = dedupe.same_job_rows(rows, hit.get("url")) if kind == "same" else [hit]
+            if hit not in targets:
+                targets.insert(0, hit)
+            entry["rows"] = targets
+            if kind == "same":
+                same_hit.extend(targets)
+            results = [_update_row(t, item["action"], rejected, run_note, my_notes) for t in targets]
+            changed = [r for r in results if r[0] == "update"]
+            if item["action"] == "skip" and not changed:
+                item.update(result="skip", why=raw_status or "left out")
+            elif changed:
+                item.update(result="update", url=hit["url"], why="; ".join(r[1] for r in changed))
+            else:
+                item.update(result="unchanged", url=hit["url"], why=results[0][1])
+            continue
+        if item["action"] == "skip":
+            item.update(result="skip", why=raw_status or "left out")
             continue
         item["result"] = "add"
         has_ats = ats.tracked(rows)
         rows.append({"firm": firm, "desk": "", "title": title, "location": loc, "posted": "", "url": url,
                      "status": "submitted", "notes": run_note, "found": applied or today.isoformat(),
                      "interviewing": "yes" if item["action"] == "interviewing" else "", "my_notes": my_notes})
+        if rejected:  # a "no" from the firm is recorded on a new row too, whatever action was picked
+            rows[-1]["outcome"] = "rejected"
         if has_ats:  # T50
             rows[-1]["ats"] = ats.for_row(rows[-1])
-    count = {k: sum(1 for i in items if i["result"] == k) for k in ("add", "update", "unchanged", "skip", "duplicate", "ignored")}
+        added.append(rows[-1])
+        entry["rows"] = [rows[-1]]
+    count = {k: sum(1 for i in items if i["result"] == k) for k in ("add", "update", "unchanged", "skip", "duplicate", "ignored", "ambiguous")}
     return {"columns": columns, "header": header, "statuses": statuses, "items": items, "counts": count,
             "interviewing": sum(1 for i in items if i["result"] in ("add", "update") and i["action"] == "interviewing"),
             "rows": rows}

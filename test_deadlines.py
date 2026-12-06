@@ -159,6 +159,7 @@ class PageTests(Base):
 
     def badges(self, page):
         page.locator('#nav [data-s="apps"]').click()
+        page.locator('.tabsbar [data-f="all"]').click()  # Active (the default) hides skipped rows
         page.locator("tbody tr").first.wait_for()
         return {r.locator(".s").first.inner_text().split(" · ")[0]: r.locator(".pill.dl").first.inner_text() if r.locator(".pill.dl").count() else None
                 for r in page.locator("tbody tr").all()}

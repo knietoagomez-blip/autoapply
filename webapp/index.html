@@ -221,7 +221,7 @@ dialog.note.wide{width:min(860px,calc(100vw - 32px));max-height:calc(100vh - 48p
 .imp th:first-child,.imp td:first-child{padding-left:10px}
 .imp .list{max-height:220px;overflow:auto;border:1px solid var(--line);border-radius:10px}
 .imp .sum{font-size:14px}
-.r-add{color:var(--ok)}.r-update{color:var(--info)}.r-skip,.r-duplicate,.r-ignored,.r-unchanged{color:var(--muted)}
+.r-add{color:var(--ok)}.r-update{color:var(--info)}.r-skip,.r-duplicate,.r-ignored,.r-unchanged,.r-ambiguous{color:var(--muted)}
 .unk{color:var(--warn);font-size:12px;margin-left:6px}
 .tfoot{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:18px 26px;border-top:1px solid var(--line);flex-wrap:wrap}
 input[type=checkbox]{accent-color:var(--accent);width:15px;height:15px}
@@ -476,7 +476,7 @@ dialog.note::backdrop{-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px
 <script>
 const TOKEN="__TOKEN__";
 const COLORS=["#c0503f","#5b6f8f","#7d5a86","#4f7a5a","#a0703a","#8a4a5e"];
-const S={people:[],person:localGet("person"),screen:"overview",filter:"all",sort:"found",q:"",ats:"",selected:new Set(),
+const S={people:[],person:localGet("person"),screen:"overview",filter:"active",sort:"found",q:"",ats:"",selected:new Set(),
   rows:[],counts:{},approval:false,trackerError:"",profile:null,ptab:"basics",run:null,log:[],es:null,draft:null,test:null};
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
@@ -522,12 +522,12 @@ const ic=(k,st="")=>`<svg class="i" viewBox="0 0 24 24" aria-hidden="true" style
 /* ---------- statuses ---------- */
 const ST={new:"To apply",reviewed:"At review",submitted:"Submitted","submitted?":"Probably submitted",check:"Check if sent",manual:"Do by hand",retry_later:"Retry later",error:"Error",skipped:"Skipped"};
 const ATTN=["submitted?","check","manual","retry_later","error"];
-const TABS=[["all","All"],["new","To apply"],["reviewed","At review"],["submitted","Submitted"],["interviewing","Interviewing"],["attn","Needs a hand"],["skipped","Skipped"]];
+const TABS=[["active","Active"],["all","All"],["new","To apply"],["reviewed","At review"],["submitted","Submitted"],["interviewing","Interviewing"],["attn","Needs a hand"],["skipped","Skipped"]];
 /* Only when the profile has require_approval: two more statuses, and "new" without approval shows as review. */
 const GATED_ST={review:"Needs review",ineligible:"Ineligible"};
 const stAll=()=>S.approval?{...ST,...GATED_ST}:ST;
 const extraTab=k=>HO.tabs.find(t=>t.key===k);
-const tabs=()=>[...(S.approval?[TABS[0],["review","Needs review"],...TABS.slice(1),["ineligible","Ineligible"]]:TABS),
+const tabs=()=>[...(S.approval?[TABS[0],TABS[1],["review","Needs review"],...TABS.slice(2),["ineligible","Ineligible"]]:TABS),
   ...HO.tabs.filter(t=>t.key===S.filter||cnt(t.key)).map(t=>[t.key,t.label])];
 const view=r=>S.approval&&r.status==="new"&&!r.approved_at?"review":r.status;
 const canApply=r=>!S.approval||!!r.can_apply;
@@ -536,8 +536,10 @@ const queued=s=>S.rows.filter(r=>r.status===s&&canApply(r)).length;
 /* "interviewing" is the person's own flag, not a status: a submitted job can be interviewing too */
 const isLink=u=>/^https?:\/\//i.test(u||"");
 const isInt=r=>!!(r.interviewing||"").trim();
-const cnt=k=>extraTab(k)?S.rows.filter(extraTab(k).match).length:k==="all"?S.rows.length:k==="interviewing"?S.rows.filter(isInt).length:k==="attn"?ATTN.reduce((a,s)=>a+(S.counts[s]||0),0):(S.counts[k]||0);
-const inTab=(r,k)=>extraTab(k)?extraTab(k).match(r):k==="all"||(k==="interviewing"?isInt(r):view(r)===k)||(k==="attn"&&ATTN.includes(r.status));
+/* Active = everything but Ineligible and Skipped */
+const isActive=r=>r.status!=="ineligible"&&r.status!=="skipped";
+const cnt=k=>extraTab(k)?S.rows.filter(extraTab(k).match).length:k==="all"?S.rows.length:k==="active"?S.rows.filter(isActive).length:k==="interviewing"?S.rows.filter(isInt).length:k==="attn"?ATTN.reduce((a,s)=>a+(S.counts[s]||0),0):(S.counts[k]||0);
+const inTab=(r,k)=>extraTab(k)?extraTab(k).match(r):k==="all"||(k==="active"&&isActive(r))||(k==="interviewing"?isInt(r):view(r)===k)||(k==="attn"&&ATTN.includes(r.status));
 const pill=s=>`<span class="pill p-${esc(s)}">${esc(stAll()[s]||s)}</span>`;
 const MON=["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
 function fmtDate(s){const m=/^(\d{4})-(\d{2})-(\d{2})/.exec(s||"");return m?`${MON[+m[2]-1]} ${+m[3]}, ${m[1]}`:(s||"")}
@@ -691,7 +693,7 @@ function rowMenu(r){
   const busy=running();
   return `<details class="more"><summary aria-label="More for ${esc(r.firm)}">${ic("dots")}</summary><div class="menu">
     ${isLink(r.url)?`<a href="${esc(r.url)}" target="_blank" rel="noopener">Open posting ${ic("ext","width:15px;height:15px")}</a>`:""}
-    ${S.approval?`<button data-approve="${esc(r.url)}" ${busy||SENT.includes(r.status)||r.status==="ineligible"||(r.status==="new"&&r.approved_at)?"disabled":""}>Approve ${ic("check","width:15px;height:15px")}</button>`:""}
+    ${S.approval?`<button data-approve="${esc(r.url)}" ${busy||SENT.includes(r.status)||r.status==="ineligible"||r.outcome==="rejected"||(r.status==="new"&&r.approved_at)?"disabled":""}>Approve ${ic("check","width:15px;height:15px")}</button>`:""}
     <button data-one="${esc(r.url)}" ${busy||applyBlocked(r)?"disabled":""}>Apply to this one ${ic("arrow","width:15px;height:15px")}</button>
     <button data-int="${esc(r.url)}" data-on="${isInt(r)?"":"1"}">${isInt(r)?"Not interviewing":"Mark interviewing"} ${ic("chat","width:15px;height:15px")}</button>
     <button data-note="${esc(r.url)}">${(r.my_notes||"").trim()?"Edit note":"Add note"} ${ic("pen","width:15px;height:15px")}</button>${HO.fill("row-menu",{row:r,busy})}<hr>
@@ -732,7 +734,7 @@ function bindTable(){
   document.querySelectorAll("[data-one]").forEach(b=>b.onclick=()=>begin("/api/apply",{urls:[b.dataset.one]}));
   document.querySelectorAll("[data-f]:not([data-s])").forEach(b=>b.onclick=()=>{S.filter=b.dataset.f;render()});
   const so=$("#sort");if(so)so.onchange=()=>{S.sort=so.value;render()};
-  document.querySelectorAll("[data-clear-view]").forEach(b=>b.onclick=()=>{S.filter="all";S.q="";const q=$("#q");if(q)q.value="";render()});
+  document.querySelectorAll("[data-clear-view]").forEach(b=>b.onclick=()=>{S.filter="active";S.q="";const q=$("#q");if(q)q.value="";render()});
   document.querySelectorAll("details.more").forEach(d=>d.ontoggle=()=>{if(!d.open)return;
     document.querySelectorAll("details.more[open]").forEach(o=>{if(o!==d)o.open=false});
     placeMenu(d)});
@@ -753,7 +755,7 @@ function editNote(url){
 /* ---------- import the person's own spreadsheet ---------- */
 const IMP={};
 const ACT_L={submitted:"Add as submitted",interviewing:"Add, interviewing",skip:"Leave out"};
-const RES_L={add:"Add",update:"Update",unchanged:"Already there",skip:"Leave out",duplicate:"Duplicate",ignored:"Ignored"};
+const RES_L={add:"Add",update:"Update",unchanged:"Already there",skip:"Leave out",duplicate:"Duplicate",ignored:"Ignored",ambiguous:"Pick by hand"};
 function openImport(){
   Object.assign(IMP,{file:null,data:"",columns:null,actions:{},p:null});
   $("#impFile").value="";$("#impBody").innerHTML="";$("#impGo").disabled=true;$("#impGo").textContent="Import";
@@ -773,7 +775,7 @@ function impRender(){
     ${p.statuses.map((s,i)=>`<tr><td>${esc(s.value||"(blank)")}${s.known?"":`<span class="unk">new word, check it</span>`}</td><td>${s.count}</td>
      <td><select class="sel" data-act="${i}">${p.actions.map(a=>`<option value="${a}" ${s.action===a?"selected":""}>${ACT_L[a]}</option>`).join("")}</select></td></tr>`).join("")}
    </tbody></table></div></div>
-   <div class="sum"><b>${c.add}</b> new, <b>${c.update}</b> to update in the tracker, ${c.unchanged?`<b>${c.unchanged}</b> already there, `:""}<b>${c.skip}</b> left out${c.duplicate?`, <b>${c.duplicate}</b> duplicate rows`:""}${c.ignored?`, <b>${c.ignored}</b> rows with no company or role`:""}. ${p.interviewing?`${p.interviewing} marked interviewing.`:""}</div>
+   <div class="sum"><b>${c.add}</b> new, <b>${c.update}</b> to update in the tracker, ${c.unchanged?`<b>${c.unchanged}</b> already there, `:""}<b>${c.skip}</b> left out${c.duplicate?`, <b>${c.duplicate}</b> duplicate rows`:""}${c.ignored?`, <b>${c.ignored}</b> rows with no company or role`:""}${c.ambiguous?`, <b>${c.ambiguous}</b> need a pick by hand`:""}. ${p.interviewing?`${p.interviewing} marked interviewing.`:""}</div>
    <div class="list"><table><thead><tr><th>Line</th><th>Job</th><th>Status</th><th>Result</th></tr></thead><tbody>
     ${p.items.map(i=>`<tr><td class="s">${i.line}</td><td><div>${esc(i.title||"(no role)")}</div><div class="s">${esc([i.firm,i.location].filter(Boolean).join(" · "))}</div></td><td class="s">${esc(i.status)}</td>
      <td class="r-${i.result}">${RES_L[i.result]||esc(i.result)}${i.why?`<div class="s">${esc(i.why)}</div>`:""}</td></tr>`).join("")}
@@ -803,7 +805,18 @@ async function changeMany(path,body){
 function approveJobs(urls){
   const one=urls.length===1&&S.rows.find(r=>r.url===urls[0]);
   if(!confirm(`Approve ${one?`"${one.title||one.url}"${one.firm?" at "+one.firm:""}`:urls.length+" jobs"}?\n\nThe next apply run may open ${one?"it":"them"} in Chrome and fill in the application. Runs started here stop at the review page.`))return;
-  changeMany("/api/approve",{urls});
+  approveWithOverride(urls);
+}
+async function approveWithOverride(urls){
+  const OV="needs override: ";
+  try{
+    let j=await api("/api/approve",{urls}),done=j.done;
+    const need=j.refused.filter(x=>x.why.startsWith(OV));
+    if(need.length&&confirm(`${need.length===1?"This job was skipped, or may be the same job you were rejected from or already sent":need.length+" jobs were skipped, or may be the same job you were rejected from or already sent"}:\n\n${need.slice(0,8).map(x=>"- "+x.url+"\n  "+x.why.slice(OV.length)).join("\n")}\n\nApprove anyway?`)){
+      j=await api("/api/approve",{urls:need.map(x=>x.url),override:true});done+=j.done}
+    setTracker(j);S.selected.clear();
+    toast(`${done} updated${j.refused.length?`, ${j.refused.length} left alone (${j.refused[0].why})`:""}`,!!j.refused.length);loadPeople();render()
+  }catch(e){toast(e.message,true);render()}
 }
 const tabsBar=()=>`<div class="tabsbar">${tabs().map(([k,l])=>`<button class="tab ${S.filter===k?"on":""}" data-f="${k}">${l}<span class="c">${cnt(k)}</span></button>`).join("")}</div>`;
 const actionBtns=()=>{const busy=running();return `<button class="btn" id="find" ${busy?"disabled":""}>${ic("search")}Find jobs</button>

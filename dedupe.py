@@ -79,12 +79,100 @@ def _plain(text):
     return " ".join(re.sub(r"[^a-z0-9]+", " ", (text or "").lower().replace("&", " and ")).split())
 
 
+_GENERIC = {"bank", "capital", "partners", "group", "financial", "global", "investments", "investment",
+            "management", "advisors", "advisory", "securities", "asset", "holdings", "the", "first", "national",
+            "american", "international", "trust"}
+
+
+def same_employer(a, b):
+    """Weak signal: equal employer(), or one name's words lead the other's ("Galaxy" ~ "Galaxy Digital") and
+    the shorter name has a word that isn't generic ("Capital" never matches "Capital One")."""
+    x, y = employer(a), employer(b)
+    if not x or not y:
+        return False
+    if x == y:
+        return True
+    xs, ys = x.split(), y.split()
+    short, long_ = (xs, ys) if len(xs) <= len(ys) else (ys, xs)
+    return long_[:len(short)] == short and any(w not in _GENERIC for w in short)
+
+
+_STATE_CODES = {
+    "alabama": "al", "alaska": "ak", "arizona": "az", "arkansas": "ar", "california": "ca", "colorado": "co",
+    "connecticut": "ct", "delaware": "de", "florida": "fl", "georgia": "ga", "hawaii": "hi", "idaho": "id",
+    "illinois": "il", "indiana": "in", "iowa": "ia", "kansas": "ks", "kentucky": "ky", "louisiana": "la",
+    "maine": "me", "maryland": "md", "massachusetts": "ma", "michigan": "mi", "minnesota": "mn",
+    "mississippi": "ms", "missouri": "mo", "montana": "mt", "nebraska": "ne", "nevada": "nv",
+    "new hampshire": "nh", "new jersey": "nj", "new mexico": "nm", "new york": "ny", "north carolina": "nc",
+    "north dakota": "nd", "ohio": "oh", "oklahoma": "ok", "oregon": "or", "pennsylvania": "pa",
+    "rhode island": "ri", "south carolina": "sc", "south dakota": "sd", "tennessee": "tn", "texas": "tx",
+    "utah": "ut", "vermont": "vt", "virginia": "va", "washington": "wa", "west virginia": "wv",
+    "wisconsin": "wi", "wyoming": "wy", "district of columbia": "dc"}
+_CODES = set(_STATE_CODES.values())
+_COUNTRIES = {"united states", "united states of america", "usa", "us", "u s", "canada", "united kingdom", "uk",
+              "england", "ireland", "germany", "france", "india", "singapore", "hong kong", "japan", "australia",
+              "switzerland", "china"}
+_NO_PLACE = {"remote", "multiple locations", "multiple location", "various", "various locations", "multiple",
+             "anywhere", "nationwide"}
+
+
+def _parts(location):
+    parts = [_plain(p) for p in (location or "").split(",")]
+    parts = [p for p in parts if p]
+    while parts and parts[-1] in _COUNTRIES:
+        parts.pop()
+    return parts
+
+
 def _place(location):
+    """The city, lowercase and plain: text before the first comma. "" when there is no real city (country,
+    state alone, "Remote", "Multiple Locations"). "New York" alone is a city."""
+    parts = _parts(location)
+    if parts and parts[0] in ("washington dc", "washington d c") or \
+            len(parts) > 1 and parts[0] == "washington" and parts[1] in ("dc", "d c"):
+        return "washington"  # the city, not the state
+    if not parts or parts[0] in _NO_PLACE or parts[0] in _COUNTRIES or parts[0] in _CODES:
+        return ""
+    if parts[0] in _STATE_CODES and parts[0] != "new york" and (len(parts) == 1 or parts[1] in _CODES | set(_STATE_CODES)):
+        return ""  # a state alone ("California, United States")
+    return parts[0]
+
+
+def _state(location):
+    """Two-letter state code from the second part ("Portland, OR", "Chicago, Illinois, USA"), else ""."""
+    parts = _parts(location)
+    if len(parts) < 2 or not _place(location):
+        return ""
+    p = parts[1]
+    return p if p in _CODES else _STATE_CODES.get(p, "")
+
+
+def same_place(a, b):
+    """True / False when both have a city (same city and states equal or one missing); None when either has none.
+    Portland, OR != Portland, ME. New York, NY == New York, United States == New York."""
+    pa, pb = _place(a), _place(b)
+    if not pa or not pb:
+        return None
+    sa, sb = _state(a), _state(b)
+    return pa == pb and (not sa or not sb or sa == sb)
+
+
+def _legacy_place(location):
+    """The old place text (only "United States" dropped): different text = different place."""
     return _plain(re.sub(r",?\s*(united states( of america)?|usa)\s*$", "", location or "", flags=re.I))
 
 
-def match(job, rows):
-    """('same' | 'possible', the existing row) or (None, None)."""
+def places_differ(a, b):
+    """Strict callers (importer, removed jobs, match broad=False): exactly the old rule. Both places written and
+    different text after dropping a trailing "United States" / "USA" = different places. The finer place
+    comparison (same_place) is used only for discovery flags (match broad=True)."""
+    la, lb = _legacy_place(a), _legacy_place(b)
+    return bool(la and lb and la != lb)
+
+
+def match(job, rows, broad=False):
+    """('same' | 'possible', the existing row) or (None, None). broad=True (discovery only) also flags a close
+    employer name (Galaxy ~ Galaxy Digital) and a same-title copy in another city when the other row is handled."""
     url = canonical_url(job.get("url"))
     req = requisition(job.get("url"))
     for r in rows:
@@ -95,12 +183,18 @@ def match(job, rows):
     firm, title, place = employer(job.get("firm")), _plain(job.get("title")), _place(job.get("location"))
     if not firm or not title:
         return None, None
+    if broad:
+        import protect  # local: protect imports this module
     for r in rows:
-        if employer(r.get("firm")) != firm or _plain(r.get("title")) != title:
+        if _plain(r.get("title")) != title:
             continue
-        other_place = _place(r.get("location"))
-        if place and other_place and place != other_place:
+        if not (same_employer(job.get("firm"), r.get("firm")) if broad else employer(r.get("firm")) == firm):
             continue
+        if (same_place(job.get("location"), r.get("location")) is False if broad
+                else places_differ(job.get("location"), r.get("location"))):
+            # a per-city copy: broad only, and only worth a flag when the other one is handled / sent / rejected
+            if not (broad and (r.get("status") in HANDLED or protect.own_block(r))):
+                continue
         other = requisition(r.get("url"))
         if req and other and req[0] == other[0]:
             continue  # one system, two requisition IDs: two jobs
@@ -138,14 +232,15 @@ def repost(job, rows):
     for r in rows:
         if r is job or employer(r.get("firm")) in ("", firm) or _plain(r.get("title")) != title:
             continue
-        other, their_place = requisition(r.get("url")), _place(r.get("location"))
+        other = requisition(r.get("url"))
         if req and other and req[0] == other[0] and req[1] != other[1]:
             continue  # one system, two requisition IDs: two jobs
-        same_place = bool(place) and place == their_place
+        place, their_place = _legacy_place(job.get("location")), _legacy_place(r.get("location"))  # repost: the old rule
+        same_place_ = bool(place) and place == their_place
         if board or is_board(r.get("firm")):
-            if not (same_place or (specific and not (place and their_place))):
+            if not (same_place_ or (specific and not (place and their_place))):
                 continue
-        elif not (specific and same_place):
+        elif not (specific and same_place_):
             continue
         out.append(r)
     return out
@@ -167,7 +262,9 @@ def already_handled(job, rows):
     possible  another HANDLED row has the same employer and title (a multi-location posting is often one
               requisition). Different requisition IDs from one system are never a match. Once a person
               re-approves this row, the same other row doesn't flag it again (possible_duplicate_of)."""
-    others = [r for r in rows if r is not job and r.get("url") != job.get("url") and r.get("status") in HANDLED]
+    import protect  # local: protect imports this module
+    others = [r for r in rows if r is not job and r.get("url") != job.get("url")
+              and (r.get("status") in HANDLED or protect.own_block(r))]  # a rejection counts as handled too
     for r in same_job_rows(others, job.get("url")):
         return "same", r
     firm, title = employer(job.get("firm")), _plain(job.get("title"))
@@ -175,13 +272,16 @@ def already_handled(job, rows):
         return None, None
     req = requisition(job.get("url"))
     cleared = (job.get("possible_duplicate_of") or "").strip()
+    despite = set((job.get("approved_despite") or "").split())  # overrides (several allowed): the only thing that clears a rejected / sent twin
     for r in others:
         if employer(r.get("firm")) != firm or _plain(r.get("title")) != title:
             continue
         other = requisition(r.get("url"))
         if req and other and req[0] == other[0]:
             continue  # one system, two requisition IDs: two jobs
-        if cleared and r.get("url") == cleared:
+        if r.get("url") in despite:
+            continue
+        if cleared and r.get("url") == cleared and not protect.rejected(r):
             continue
         return "possible", r
     return None, None

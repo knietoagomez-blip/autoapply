@@ -80,3 +80,6 @@ outreach.json
 # R19: encrypted move-to-a-new-Mac files
 /exports/
 *.handsoff
+
+# saved posting texts (find_jobs.save_description)
+descriptions/

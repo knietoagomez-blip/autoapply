@@ -20,7 +20,7 @@
   }
   const same=v=>S.filter===v.filter&&S.q===v.q&&S.sort===v.sort&&(v.ats||"")===S.ats&&(v.loc||"")===(S.loc||"");
   function apply(v){
-    S.filter=tabs().some(t=>t[0]===v.filter)?v.filter:"all";S.q=v.q;S.sort=v.sort;S.ats=v.ats||"";S.loc=v.loc||"";
+    S.filter=tabs().some(t=>t[0]===v.filter)?v.filter:"active";S.q=v.q;S.sort=v.sort;S.ats=v.ats||"";S.loc=v.loc||"";
     const qi=document.getElementById("q");if(qi)qi.value=S.q;
     S.screen="apps";render();
   }
@@ -38,7 +38,7 @@
 
   function saveList(vs){write("views",vs)}
   HO.on("render",screen=>{
-    if(S.person&&restoredFor===S.person){const last={filter:S.filter,q:S.q,sort:S.sort,...withAts(S.ats),...withLoc(S.loc)};
+    if(S.person&&restoredFor===S.person){const last={v:2,filter:S.filter,q:S.q,sort:S.sort,...withAts(S.ats),...withLoc(S.loc)};
       if(JSON.stringify(last)!==JSON.stringify(read("last")))write("last",last)}
     if(screen!=="apps")return;
     document.querySelectorAll(".vc").forEach(b=>b.onclick=()=>apply(list()[+b.dataset.vi]));
@@ -61,16 +61,16 @@
   });
   /* the last filter, search and sort come back when the page loads or the person changes */
   HO.on("person",n=>{
-    saving=false;err="";restoredFor=n;S.ats="";S.loc="";
+    saving=false;err="";restoredFor=n;S.ats="";S.loc="";S.filter="active";S.q="";S.sort="found";
     const l=read("last");
     if(l&&typeof l==="object"){
-      if(typeof l.filter==="string"&&tabs().some(t=>t[0]===l.filter))S.filter=l.filter;
+      if(typeof l.filter==="string"&&tabs().some(t=>t[0]===l.filter))S.filter=l.filter==="all"&&l.v!==2?"active":l.filter; /* before v:2, "all" was the old default, not a choice */
       if(typeof l.q==="string")S.q=l.q;
       if(SORTS.includes(l.sort))S.sort=l.sort;
       if(typeof l.ats==="string")S.ats=l.ats;
       if(typeof l.loc==="string")S.loc=l.loc;
-      const qi=document.getElementById("q");if(qi)qi.value=S.q;
-      render();
     }
+    const qi=document.getElementById("q");if(qi)qi.value=S.q;  /* always redraw: no saved state = the defaults */
+    render();
   });
 })();

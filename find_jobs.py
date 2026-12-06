@@ -3,6 +3,7 @@
 Run daily:  python find_jobs.py                  # the one profile (or --profile NAME)
             python find_jobs.py --profile all    # search once, add new rows to everyone's tracker
 """
+import hashlib
 import html
 import json
 import sys
@@ -326,6 +327,53 @@ def status_for_new_rows(person):
         return "review"
 
 
+MAX_DESCRIPTION_BYTES = 200 * 1024
+
+
+def save_description(folder, url, text):
+    """Keep a new posting's text at <folder>/descriptions/<sha1 of canonical url, 16 hex>.txt (first line the
+    job link, then the text; the eligibility_recheck.py --text-dir format) so a later re-check can read it.
+    Nothing is written for empty text, a bigger existing file is kept, and a failure never stops a search."""
+    try:
+        text = (text or "").strip()
+        if not text or not (url or "").strip():
+            return None
+        canon = dedupe.canonical_url(url)
+        data = (canon + "\n" + text).encode("utf-8")[:MAX_DESCRIPTION_BYTES]
+        data = data.decode("utf-8", errors="ignore").encode("utf-8")  # cut on a character boundary
+        folder = Path(folder) / "descriptions"
+        folder.mkdir(parents=True, exist_ok=True, mode=0o700)
+        path = folder / (hashlib.sha1(canon.encode("utf-8")).hexdigest()[:16] + ".txt")
+        if path.exists() and path.stat().st_size > len(data):
+            return path
+        tmp = path.with_suffix(f".{os.getpid()}.tmp")
+        fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+        with os.fdopen(fd, "wb") as f:
+            f.write(data)
+        os.replace(tmp, path)
+        return path
+    except Exception:
+        return None
+
+
+def print_summary(checked, added, buckets, by_status, flagged, extras):
+    """Every posting checked lands in exactly one bucket; print the buckets so they add up."""
+    parts = [f"{added} added"]
+    for key, word in (("seen", "already in the tracker (or earlier in this run)"), ("not a match", "not a match"),
+                      ("duplicate", "duplicates"), ("removed", "removed by you"), ("no link", "no link")):
+        if buckets.get(key):
+            parts.append(f"{buckets[key]} {word}")
+    print(f"  {checked} postings checked = " + " + ".join(parts))
+    if added:
+        split = ", ".join(f"{v} {k}" for k, v in sorted(by_status.items(), key=lambda kv: (("new", "review", "ineligible").index(kv[0])
+                                                                           if kv[0] in ("new", "review", "ineligible") else 3, kv[0])))
+        print(f"  Added: {split} ({flagged} flagged as possible duplicates)")
+    if extras:
+        print("  " + ", ".join(f"{k}: {v}" for k, v in sorted(extras.items())))
+    if added + sum(buckets.values()) != checked or sum(by_status.values()) != added:
+        print("  warning: the counts above do not add up; the tracker file itself is not affected")
+
+
 def add_to_tracker(person, batches, s):
     pid = person.run_holder()
     if pid:
@@ -336,17 +384,30 @@ def add_to_tracker(person, batches, s):
     rows = load_rows(person.tracker)
     seen = {r["url"] for r in rows}
     gone = removed.load(Path(person.tracker).parent)  # jobs the person removed in the web app stay out
-    seen |= {j["url"] for j in gone}
+    gone_urls = {j["url"] for j in gone} - seen  # a link still in the tracker counts as in the tracker
+    seen |= gone_urls
     has_ats = ats.tracked(rows)  # T50: only a tracker that already has the column gets it filled in
     new = 0
     tally = {}
+    checked = 0
+    buckets = {"no link": 0, "seen": 0, "not a match": 0, "removed": 0, "duplicate": 0}
+    by_status = {}
+    flagged = 0
     # Workday lists come without descriptions. Eligibility needs one, so fetch it (free public JSON),
     # at most this many per run
     budget = int(s.get("max_detail_fetches", 100)) if s.get("eligibility") else 0
     for label, jobs, firm_name in batches:
         added = 0
         for j in jobs:
-            if not j["url"] or j["url"] in seen:
+            checked += 1
+            if not j["url"]:
+                buckets["no link"] += 1
+                continue
+            if j["url"] in gone_urls:  # removed in the web app under this very link
+                buckets["removed"] += 1
+                continue
+            if j["url"] in seen:
+                buckets["seen"] += 1
                 continue
             if j.get("_detail") and not j.get("desc") and budget > 0:
                 budget -= 1
@@ -359,26 +420,27 @@ def add_to_tracker(person, batches, s):
                     tally.get("descriptions not fetched (max_detail_fetches)", 0) + 1
             desk = keep(j, s)
             if not desk:
+                buckets["not a match"] += 1
                 continue
             if gone and dedupe.match({**j, "firm": j.get("firm") or firm_name}, gone)[0]:  # same job, or same firm + title + place
-                tally["removed by you, not added again"] = tally.get("removed by you, not added again", 0) + 1
+                buckets["removed"] += 1
                 continue
             flag = ""
             if s.get("dedupe"):
-                kind, other = dedupe.match({**j, "firm": j.get("firm") or firm_name}, rows)
+                kind, other = dedupe.match({**j, "firm": j.get("firm") or firm_name}, rows, broad=True)
                 if kind == "same":
-                    tally["duplicates skipped"] = tally.get("duplicates skipped", 0) + 1
+                    buckets["duplicate"] += 1
                     continue
                 if kind == "possible":
                     flag = f"possible duplicate of {other['url']}"
-                    tally["possible duplicates flagged"] = tally.get("possible duplicates flagged", 0) + 1
+                    flagged += 1
             seen.add(j["url"])
             status, extra = profile_columns(j, s, first_status)
             if flag and status == "new":
                 status = "review"
-            if "eligibility" in extra:
-                tally[extra["eligibility"]] = tally.get(extra["eligibility"], 0) + 1
+            by_status[status] = by_status.get(status, 0) + 1
             closes = deadlines.find_close_date(j.get("desc") or "", j.get("posted") or "")  # T41
+            save_description(Path(person.tracker).parent, j["url"], j.get("desc"))
             j = {k: v for k, v in j.items() if k not in ("desc", "_detail")}
             rows.append({**j, "firm": j.get("firm") or firm_name, "desk": desk, "status": status,
                          "notes": " ".join(x for x in (j.get("notes", ""), flag) if x),
@@ -389,8 +451,7 @@ def add_to_tracker(person, batches, s):
         new += added
         print(f"  {label}: {added} new")
     save_rows(rows, person.tracker)
-    if tally:
-        print("  " + ", ".join(f"{k}: {v}" for k, v in sorted(tally.items())))
+    print_summary(checked, new, buckets, by_status, flagged, tally)
     print(f"{new} new postings added to {_display_path(person.tracker)}")
 
 

@@ -167,7 +167,6 @@ class EligibilityTests(unittest.TestCase):
         ("Graduate Analyst Program", "Starts September 2028. Applicants graduating between "
          "December 2027 and August 2028, including recent graduates."),
         ("Finance Rotational Program", "Starts after May 2028. You are expected to graduate in 2028."),
-        ("2028 Summer Analyst", "This summer internship also welcomes recent graduates."),
         ("Summer 2027 Risk Undergraduate Intern", "For students graduating in 2028."),
         ("Credit Analyst Intern, Summer 2027", "Class of 2028."),
     ]
@@ -192,6 +191,8 @@ class EligibilityTests(unittest.TestCase):
         ("2027 Summer Analyst", "Must graduate between December 2025 and June 2027."),
     ]
     REVIEW = [
+        # after graduation and welcomes graduates, but summer 2028 isn't in internship_years [2027]: a person checks
+        ("2028 Summer Analyst", "This summer internship also welcomes recent graduates."),
         ("2027 Summer Analyst", ""),                      # no description
         ("2028 Full-Time Analyst Program", ""),
         ("2027 Summer Analyst", "Work with our deal teams."),

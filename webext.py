@@ -77,6 +77,10 @@ ROUTES = {  # (method, path) -> "module.function"
     # ANCHOR M2
 
     # ANCHOR M3
+    ("GET", "/api/early-programs"): "early_programs.handle_list",  # M3
+    ("POST", "/api/early-programs/add"): "early_programs.handle_add",  # M3
+    ("GET", "/api/assessments"): "assessments_api.handle_get",  # M3
+    ("POST", "/api/assessments"): "assessments_api.handle_post",  # M3
 
     # ANCHOR M4
 

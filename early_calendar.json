@@ -1,0 +1,898 @@
+{
+  "version": 1,
+  "updated": "2026-12-11",
+  "entries": [
+    {
+      "id": "goldman-sachs-summer-analyst-americas",
+      "firm": "Goldman Sachs",
+      "program": "Summer Analyst Program (Americas, summer 2028)",
+      "kind": "internship",
+      "class_years": [
+        "junior"
+      ],
+      "last_open": null,
+      "last_open_month": null,
+      "last_close": null,
+      "next_open": "2027-01-01",
+      "url": "https://www.goldmansachs.com/careers/students/programs-and-internships/americas/2028-summer-analyst-program",
+      "source_url": "https://www.goldmansachs.com/careers/students/programs-and-internships/americas/2028-summer-analyst-program",
+      "verified_on": "2026-12-11",
+      "note": "Official page: applications for select businesses open January 1, 2027. The 2027 program page already says select businesses are open."
+    },
+    {
+      "id": "jpmorgan-chase-ib-summer-analyst",
+      "firm": "JPMorgan Chase",
+      "program": "Investment Banking Summer Analyst (summer 2028)",
+      "kind": "internship",
+      "class_years": [
+        "junior"
+      ],
+      "last_open": "2026-12-01",
+      "last_open_month": "2026-12",
+      "last_close": null,
+      "url": "https://www.jpmorganchase.com/careers/explore-opportunities/programs/investment-banking-summer-analyst",
+      "source_url": "https://app.the-trackr.com/us-finance-2028/summer-internships",
+      "verified_on": "2026-12-11",
+      "note": "Opening date from the Trackr US finance tracker. Previous cycle opened 2025-12-29. The official page shows applications closed when checked."
+    },
+    {
+      "id": "morgan-stanley-summer-analyst-us",
+      "firm": "Morgan Stanley",
+      "program": "Summer Analyst Program (US investment banking)",
+      "kind": "internship",
+      "class_years": [
+        "junior"
+      ],
+      "last_open": "2026-01-01",
+      "last_open_month": "2026-01",
+      "last_close": "2026-02-15",
+      "url": "https://www.morganstanley.com/people-opportunities/students-graduates",
+      "source_url": "https://prospectrockpartners.com/the-class-of-2029-investment-banking-recruiting-guide-bank-by-bank-timelines-deadlines-and-strategy-for-summer-2028-internships/",
+      "verified_on": "2026-12-11",
+      "note": "Prior cycle (summer 2027): opened Jan 1, closed Feb 15, 2026. Third-party guide, not an official statement."
+    },
+    {
+      "id": "bank-of-america-ib-summer-analyst",
+      "firm": "Bank of America",
+      "program": "Investment Banking Summer Analyst Program (summer 2028)",
+      "kind": "internship",
+      "class_years": [
+        "junior"
+      ],
+      "last_open": "2026-11-05",
+      "last_open_month": "2026-11",
+      "last_close": null,
+      "url": "https://careers.bankofamerica.com/en-us/students/campus-experience",
+      "source_url": "https://app.the-trackr.com/us-finance-2028/summer-internships",
+      "verified_on": "2026-12-11",
+      "note": "Opening date from the Trackr US finance tracker. Previous cycle opened 2026-01-15."
+    },
+    {
+      "id": "deutsche-bank-us-internship",
+      "firm": "Deutsche Bank",
+      "program": "Internship Programme (summer 2028)",
+      "kind": "internship",
+      "class_years": [
+        "junior"
+      ],
+      "last_open": "2026-11-30",
+      "last_open_month": "2026-11",
+      "last_close": "2026-12-21",
+      "url": "https://careers.db.com/students-graduates/",
+      "source_url": "https://app.the-trackr.com/us-finance-2028/summer-internships",
+      "verified_on": "2026-12-11",
+      "note": "Opening date from the Trackr US finance tracker."
+    },
+    {
+      "id": "ubs-us-summer-internship",
+      "firm": "UBS",
+      "program": "Summer Internship (summer 2028)",
+      "kind": "internship",
+      "class_years": [
+        "junior"
+      ],
+      "last_open": "2026-01-01",
+      "last_open_month": "2026-01",
+      "last_close": null,
+      "url": "https://www.ubs.com/global/en/careers/early-careers.html",
+      "source_url": "https://app.the-trackr.com/us-finance-2028/summer-internships",
+      "verified_on": "2026-12-11",
+      "note": "Prior cycle opening date from Trackr. The 2028 posting had no date listed there."
+    },
+    {
+      "id": "wells-fargo-cib-summer-internship",
+      "firm": "Wells Fargo",
+      "program": "Corporate and Investment Banking Summer Internship (summer 2028)",
+      "kind": "internship",
+      "class_years": [
+        "junior"
+      ],
+      "last_open": null,
+      "last_open_month": null,
+      "last_close": null,
+      "next_open_month": "2027-01",
+      "url": "https://www.wellsfargojobs.com/en/early-careers/application-process/",
+      "source_url": "https://www.wellsfargojobs.com/en/early-careers/application-process/",
+      "verified_on": "2026-12-11",
+      "note": "Official page: CIB summer 2028 internships open January 2027. Trackr lists a posting from 2026-12-01 to 2026-12-14, which differs."
+    },
+    {
+      "id": "evercore-summer-analyst",
+      "firm": "Evercore",
+      "program": "Summer Analyst Program (summer 2028)",
+      "kind": "internship",
+      "class_years": [
+        "junior"
+      ],
+      "last_open": "2026-09-09",
+      "last_open_month": "2026-09",
+      "last_close": "2026-11-15",
+      "url": "https://www.evercore.com/careers/students-graduates/",
+      "source_url": "https://www.extern.com/post/sophomore-internships-2027-guide",
+      "verified_on": "2026-12-11",
+      "note": "Third-party guide: opened Sep 9, closed Nov 15, 2026."
+    },
+    {
+      "id": "moelis-us-summer-analyst",
+      "firm": "Moelis",
+      "program": "US Summer Analyst (summer 2028)",
+      "kind": "internship",
+      "class_years": [
+        "junior"
+      ],
+      "last_open": "2026-12-02",
+      "last_open_month": "2026-12",
+      "last_close": "2027-01-03",
+      "url": "https://www.moelis.com/careers/explore-opportunities/",
+      "source_url": "https://app.the-trackr.com/us-finance-2028/summer-internships",
+      "verified_on": "2026-12-11",
+      "note": "Official page: applications typically open in December of your sophomore year. Trackr dates: opened 2026-12-02, closes 2027-01-03 (San Francisco and Los Angeles Dec 15 per Extern)."
+    },
+    {
+      "id": "lazard-summer-analyst",
+      "firm": "Lazard",
+      "program": "Summer Analyst Program (summer 2028)",
+      "kind": "internship",
+      "class_years": [
+        "junior"
+      ],
+      "last_open": "2026-10-23",
+      "last_open_month": "2026-10",
+      "last_close": "2027-01-15",
+      "url": "https://www.lazard.com/careers",
+      "source_url": "https://app.the-trackr.com/us-finance-2028/summer-internships",
+      "verified_on": "2026-12-11",
+      "note": "Opening date from the Trackr US finance tracker."
+    },
+    {
+      "id": "pjt-partners-summer-analyst",
+      "firm": "PJT Partners",
+      "program": "Summer Analyst, Strategic Advisory (summer 2028)",
+      "kind": "internship",
+      "class_years": [
+        "junior"
+      ],
+      "last_open": "2026-11-04",
+      "last_open_month": "2026-11",
+      "last_close": null,
+      "url": "https://www.pjtpartners.com/careers",
+      "source_url": "https://app.the-trackr.com/us-finance-2028/summer-internships",
+      "verified_on": "2026-12-11",
+      "note": "Opening date from the Trackr US finance tracker. Previous cycle opened 2026-01-02."
+    },
+    {
+      "id": "perella-weinberg-summer-analyst",
+      "firm": "Perella Weinberg Partners",
+      "program": "Advisory Summer Analyst (summer 2028)",
+      "kind": "internship",
+      "class_years": [
+        "junior"
+      ],
+      "last_open": "2026-10-10",
+      "last_open_month": "2026-10",
+      "last_close": "2027-01-05",
+      "url": "https://pwpartners.com/careers/",
+      "source_url": "https://app.the-trackr.com/us-finance-2028/summer-internships",
+      "verified_on": "2026-12-11",
+      "note": "Opening date from the Trackr US finance tracker."
+    },
+    {
+      "id": "centerview-summer-analyst",
+      "firm": "Centerview Partners",
+      "program": "Summer Analyst (summer 2028)",
+      "kind": "internship",
+      "class_years": [
+        "junior"
+      ],
+      "last_open": null,
+      "last_open_month": null,
+      "last_close": null,
+      "url": "https://www.centerviewpartners.com/careers/",
+      "source_url": "https://prospectrockpartners.com/the-class-of-2029-investment-banking-recruiting-guide-bank-by-bank-timelines-deadlines-and-strategy-for-summer-2028-internships/",
+      "verified_on": "2026-12-11",
+      "note": "Third-party guide says the application is open at all times (rolling). No open date."
+    },
+    {
+      "id": "houlihan-lokey-summer-financial-analyst",
+      "firm": "Houlihan Lokey",
+      "program": "Summer Financial Analyst (summer 2028)",
+      "kind": "internship",
+      "class_years": [
+        "junior"
+      ],
+      "last_open": "2026-10-26",
+      "last_open_month": "2026-10",
+      "last_close": "2026-12-18",
+      "url": "https://hl.com/careers/",
+      "source_url": "https://app.the-trackr.com/us-finance-2028/summer-internships",
+      "verified_on": "2026-12-11",
+      "note": "Opening date from the Trackr US finance tracker."
+    },
+    {
+      "id": "rothschild-global-advisory-summer-analyst",
+      "firm": "Rothschild & Co",
+      "program": "Global Advisory Summer Analyst (summer 2028)",
+      "kind": "internship",
+      "class_years": [
+        "junior"
+      ],
+      "last_open": "2026-10-01",
+      "last_open_month": "2026-10",
+      "last_close": null,
+      "url": "https://www.rothschildandco.com/en/careers/",
+      "source_url": "https://app.the-trackr.com/us-finance-2028/summer-internships",
+      "verified_on": "2026-12-11",
+      "note": "Opening date from the Trackr US finance tracker. A third-party guide gives a posted deadline of about Jan 1 for the prior cycle."
+    },
+    {
+      "id": "piper-sandler-ib-summer-analyst",
+      "firm": "Piper Sandler",
+      "program": "Investment Banking Summer Analyst (summer 2028)",
+      "kind": "internship",
+      "class_years": [
+        "junior"
+      ],
+      "last_open": "2026-12-01",
+      "last_open_month": "2026-12",
+      "last_close": "2026-12-31",
+      "url": "https://www.pipersandler.com/careers/students/hiring-timelines",
+      "source_url": "https://app.the-trackr.com/us-finance-2028/summer-internships",
+      "verified_on": "2026-12-11",
+      "note": "Opening date from the Trackr US finance tracker. The official hiring timeline lists January 2026 as the opening month for the prior cycle."
+    },
+    {
+      "id": "stephens-ib-summer-analyst",
+      "firm": "Stephens",
+      "program": "Investment Banking Summer Analyst (summer 2028)",
+      "kind": "internship",
+      "class_years": [
+        "junior"
+      ],
+      "last_open": "2026-01-12",
+      "last_open_month": "2026-01",
+      "last_close": null,
+      "url": "https://www.stephens.com/careers/students-and-graduates/investment-banking-summer-analyst-program",
+      "source_url": "https://app.the-trackr.com/us-finance-2028/summer-internships",
+      "verified_on": "2026-12-11",
+      "note": "Official page: applications open in early January and close toward the end of January. Exact day from Trackr (prior cycle)."
+    },
+    {
+      "id": "harris-williams-summer-analyst",
+      "firm": "Harris Williams",
+      "program": "Summer Analyst (summer 2028)",
+      "kind": "internship",
+      "class_years": [
+        "junior"
+      ],
+      "last_open": null,
+      "last_open_month": "2026-10",
+      "last_close": "2027-01-02",
+      "url": "https://www.harriswilliams.com/careers/summer-analyst",
+      "source_url": "https://www.harriswilliams.com/careers/summer-analyst",
+      "verified_on": "2026-12-11",
+      "note": "Official page: summer 2028 application window October 2026 to January 2027. End date Jan 2, 2027 is from Extern."
+    },
+    {
+      "id": "jefferies-summer-analyst",
+      "firm": "Jefferies",
+      "program": "Summer Analyst Program (summer 2028)",
+      "kind": "internship",
+      "class_years": [
+        "junior"
+      ],
+      "last_open": "2026-12-01",
+      "last_open_month": "2026-12",
+      "last_close": null,
+      "url": "https://www.jefferies.com/careers/",
+      "source_url": "https://app.the-trackr.com/us-finance-2028/summer-internships",
+      "verified_on": "2026-12-11",
+      "note": "Opening date from the Trackr US finance tracker."
+    },
+    {
+      "id": "william-blair-ib-summer-analyst",
+      "firm": "William Blair",
+      "program": "Investment Banking Summer Analyst (summer 2028)",
+      "kind": "internship",
+      "class_years": [
+        "junior"
+      ],
+      "last_open": "2026-11-30",
+      "last_open_month": "2026-11",
+      "last_close": "2027-01-03",
+      "url": "https://www.williamblair.com/careers",
+      "source_url": "https://app.the-trackr.com/us-finance-2028/summer-internships",
+      "verified_on": "2026-12-11",
+      "note": "Opening date from the Trackr US finance tracker."
+    },
+    {
+      "id": "guggenheim-partners-summer-analyst",
+      "firm": "Guggenheim Partners",
+      "program": "Investment Banking Summer Analyst (summer 2028)",
+      "kind": "internship",
+      "class_years": [
+        "junior"
+      ],
+      "last_open": "2026-12-01",
+      "last_open_month": "2026-12",
+      "last_close": null,
+      "url": "https://www.guggenheimpartners.com/firm/careers",
+      "source_url": "https://app.the-trackr.com/us-finance-2028/summer-internships",
+      "verified_on": "2026-12-11",
+      "note": "Opening date from the Trackr US finance tracker. The official careers page says roles open on or about February 1 of sophomore year, which differs from the Trackr date."
+    },
+    {
+      "id": "raymond-james-ib-summer-analyst",
+      "firm": "Raymond James",
+      "program": "Investment Banking Summer Analyst (summer 2028)",
+      "kind": "internship",
+      "class_years": [
+        "junior"
+      ],
+      "last_open": "2025-12-22",
+      "last_open_month": "2025-12",
+      "last_close": null,
+      "url": "https://www.raymondjames.com/careers/early-career-experience",
+      "source_url": "https://app.the-trackr.com/us-finance-2028/summer-internships",
+      "verified_on": "2026-12-11",
+      "note": "Prior cycle opening date from Trackr. No 2028 date listed there yet."
+    },
+    {
+      "id": "baird-ib-analyst-intern",
+      "firm": "Baird",
+      "program": "Investment Banking Analyst Intern",
+      "kind": "internship",
+      "class_years": [
+        "junior"
+      ],
+      "last_open": null,
+      "last_open_month": "2026-12",
+      "last_close": null,
+      "url": "https://www.bairdcareers.com/internships/global-investment-banking-intern-program-us/",
+      "source_url": "https://www.bairdcareers.com/internships/global-investment-banking-intern-program-us/",
+      "verified_on": "2026-12-11",
+      "note": "Official page: applications open in December (month only, no year). Analyst interns are recruited in sophomore year."
+    },
+    {
+      "id": "kkr-summer-analyst",
+      "firm": "KKR",
+      "program": "Summer Analyst Program (summer 2028)",
+      "kind": "internship",
+      "class_years": [
+        "junior"
+      ],
+      "last_open": "2026-01-02",
+      "last_open_month": "2026-01",
+      "last_close": null,
+      "next_open": "2027-01-02",
+      "url": "https://www.kkr.com/careers",
+      "source_url": "https://www.kkr.com/careers",
+      "verified_on": "2026-12-11",
+      "note": "Official page: 2028 Summer Analyst Program application opens January 2, 2027. Prior cycle opening from Trackr."
+    },
+    {
+      "id": "blackstone-summer-analyst",
+      "firm": "Blackstone",
+      "program": "Summer Analyst (summer 2028)",
+      "kind": "internship",
+      "class_years": [
+        "junior"
+      ],
+      "last_open": "2026-01-02",
+      "last_open_month": "2026-01",
+      "last_close": null,
+      "url": "https://www.blackstone.com/careers/careers-blackstone/",
+      "source_url": "https://app.the-trackr.com/us-finance-2028/summer-internships",
+      "verified_on": "2026-12-11",
+      "note": "Prior cycle opening date from Trackr. No 2028 date listed there yet."
+    },
+    {
+      "id": "apollo-global-management-summer-analyst",
+      "firm": "Apollo Global Management",
+      "program": "Summer Analyst, Credit Trading (summer 2028)",
+      "kind": "internship",
+      "class_years": [
+        "junior"
+      ],
+      "last_open": "2026-04-24",
+      "last_open_month": "2026-04",
+      "last_close": null,
+      "url": "https://www.apollo.com/careers",
+      "source_url": "https://app.the-trackr.com/us-finance-2028/summer-internships",
+      "verified_on": "2026-12-11",
+      "note": "Opening date from Trackr for one summer 2028 posting. Apollo's sophomore summer analyst role for 2027 had closed by Oct 22, 2026 (Extern)."
+    },
+    {
+      "id": "carlyle-summer-analyst",
+      "firm": "Carlyle",
+      "program": "Summer Analyst Programs",
+      "kind": "internship",
+      "class_years": [
+        "junior"
+      ],
+      "last_open": null,
+      "last_open_month": null,
+      "last_close": null,
+      "url": "https://www.carlyle.com/careers",
+      "source_url": "https://app.the-trackr.com/us-finance-2028/summer-internships",
+      "verified_on": "2026-12-11",
+      "note": "Trackr lists a 2028 Global Investor Relations Sales intern with no dates. Official page opened; no timing stated."
+    },
+    {
+      "id": "general-atlantic-summer-analyst",
+      "firm": "General Atlantic",
+      "program": "Summer Analyst (summer 2028)",
+      "kind": "internship",
+      "class_years": [
+        "junior"
+      ],
+      "last_open": "2026-01-06",
+      "last_open_month": "2026-01",
+      "last_close": null,
+      "url": "https://www.generalatlantic.com/careers/",
+      "source_url": "https://app.the-trackr.com/us-finance-2028/summer-internships",
+      "verified_on": "2026-12-11",
+      "note": "Prior cycle opening date from Trackr. No 2028 date listed there yet."
+    },
+    {
+      "id": "bain-capital-summer-analyst",
+      "firm": "Bain Capital",
+      "program": "Summer Analyst, Path into Private Equity (summer 2028)",
+      "kind": "internship",
+      "class_years": [
+        "junior"
+      ],
+      "last_open": "2026-11-20",
+      "last_open_month": "2026-11",
+      "last_close": null,
+      "url": "https://www.baincapital.com/careers",
+      "source_url": "https://app.the-trackr.com/us-finance-2028/summer-internships",
+      "verified_on": "2026-12-11",
+      "note": "Opening date from the Trackr US finance tracker. Extern shows the Workday posting went up Nov 23."
+    },
+    {
+      "id": "vista-equity-partners-summer-analyst",
+      "firm": "Vista Equity Partners",
+      "program": "Private Equity Summer Analyst (summer 2028)",
+      "kind": "internship",
+      "class_years": [
+        "junior"
+      ],
+      "last_open": "2026-11-05",
+      "last_open_month": "2026-11",
+      "last_close": "2026-11-17",
+      "url": "https://www.vistaequitypartners.com/careers/",
+      "source_url": "https://app.the-trackr.com/us-finance-2028/summer-internships",
+      "verified_on": "2026-12-11",
+      "note": "Opening date from the Trackr US finance tracker."
+    },
+    {
+      "id": "tpg-summer-analyst",
+      "firm": "TPG",
+      "program": "Summer Analyst Programs",
+      "kind": "internship",
+      "class_years": [
+        "junior"
+      ],
+      "last_open": null,
+      "last_open_month": null,
+      "last_close": null,
+      "url": "https://www.tpg.com/careers/",
+      "source_url": "https://app.the-trackr.com/us-finance-2028/summer-internships",
+      "verified_on": "2026-12-11",
+      "note": "Official careers page opened; no program dates found on it or in the Trackr list."
+    },
+    {
+      "id": "blackrock-summer-internship",
+      "firm": "BlackRock",
+      "program": "Summer Internship Program (summer 2028)",
+      "kind": "internship",
+      "class_years": [
+        "junior"
+      ],
+      "last_open": "2026-01-15",
+      "last_open_month": "2026-01",
+      "last_close": null,
+      "url": "https://careers.blackrock.com/students-and-graduates",
+      "source_url": "https://app.the-trackr.com/us-finance-2028/summer-internships",
+      "verified_on": "2026-12-11",
+      "note": "Prior cycle opening date from Trackr. No 2028 date listed there yet."
+    },
+    {
+      "id": "bridgewater-investment-associate-intern",
+      "firm": "Bridgewater Associates",
+      "program": "Investment Associate Intern (summer 2028)",
+      "kind": "internship",
+      "class_years": [
+        "junior"
+      ],
+      "last_open": "2026-10-07",
+      "last_open_month": "2026-10",
+      "last_close": null,
+      "url": "https://www.bridgewater.com/careers",
+      "source_url": "https://app.the-trackr.com/us-finance-2028/summer-internships",
+      "verified_on": "2026-12-11",
+      "note": "Opening date from the Trackr US finance tracker. Official page shows summer 2028 (class of 2029) accepting applications."
+    },
+    {
+      "id": "d-e-shaw-investment-intern",
+      "firm": "D. E. Shaw",
+      "program": "Fundamental Research and Investment Management Interns",
+      "kind": "internship",
+      "class_years": [
+        "junior"
+      ],
+      "last_open": "2026-01-09",
+      "last_open_month": "2026-01",
+      "last_close": null,
+      "url": "https://www.deshaw.com/careers",
+      "source_url": "https://app.the-trackr.com/us-finance-2028/summer-internships",
+      "verified_on": "2026-12-11",
+      "note": "Prior cycle opening date from Trackr. No 2028 date listed there yet."
+    },
+    {
+      "id": "two-sigma-quant-internship",
+      "firm": "Two Sigma",
+      "program": "Quantitative Researcher Internship",
+      "kind": "internship",
+      "class_years": [
+        "junior"
+      ],
+      "last_open": "2026-07-02",
+      "last_open_month": "2026-07",
+      "last_close": null,
+      "url": "https://www.twosigma.com/careers/",
+      "source_url": "https://app.the-trackr.com/us-finance-2028/summer-internships",
+      "verified_on": "2026-12-11",
+      "note": "Prior cycle opening date from Trackr."
+    },
+    {
+      "id": "jane-street-quant-internship",
+      "firm": "Jane Street",
+      "program": "Quantitative Trader and Researcher Internship",
+      "kind": "internship",
+      "class_years": [
+        "junior"
+      ],
+      "last_open": "2025-12-28",
+      "last_open_month": "2025-12",
+      "last_close": null,
+      "url": "https://www.janestreet.com/join-jane-street/programs-and-events/",
+      "source_url": "https://app.the-trackr.com/us-finance-2028/summer-internships",
+      "verified_on": "2026-12-11",
+      "note": "Prior cycle opening date from Trackr."
+    },
+    {
+      "id": "hudson-river-trading-summer-intern",
+      "firm": "Hudson River Trading",
+      "program": "Algorithm Development and Trading Summer Intern",
+      "kind": "internship",
+      "class_years": [
+        "junior"
+      ],
+      "last_open": "2026-07-13",
+      "last_open_month": "2026-07",
+      "last_close": null,
+      "url": "https://www.hudsonrivertrading.com/student-opportunities/",
+      "source_url": "https://app.the-trackr.com/us-finance-2028/summer-internships",
+      "verified_on": "2026-12-11",
+      "note": "Prior cycle opening date from Trackr."
+    },
+    {
+      "id": "hsbc-us-summer-internship",
+      "firm": "HSBC",
+      "program": "Summer Internship (summer 2028)",
+      "kind": "internship",
+      "class_years": [
+        "junior"
+      ],
+      "last_open": "2026-12-01",
+      "last_open_month": "2026-12",
+      "last_close": "2027-01-12",
+      "url": "https://www.hsbc.com/careers/students-and-graduates",
+      "source_url": "https://app.the-trackr.com/us-finance-2028/summer-internships",
+      "verified_on": "2026-12-11",
+      "note": "Opening date from the Trackr US finance tracker."
+    },
+    {
+      "id": "citi-early-id-program",
+      "firm": "Citi",
+      "program": "Early ID Program",
+      "kind": "early_id",
+      "class_years": [
+        "sophomore"
+      ],
+      "last_open": null,
+      "last_open_month": "2026-02",
+      "last_close": "2026-10-23",
+      "url": "https://jobs.citi.com/early-career-programs-pre-internships",
+      "source_url": "https://jobs.citi.com/early-career-programs-pre-internships",
+      "verified_on": "2026-12-11",
+      "note": "Official page: some pre-internship programs open in February, others in November (no year). Fall 2026 cycle closed Oct 23, 2026 per Extern. Spring cycle expected February 2027 (third-party guide)."
+    },
+    {
+      "id": "morgan-stanley-early-insights",
+      "firm": "Morgan Stanley",
+      "program": "Early Insights Program",
+      "kind": "insight",
+      "class_years": [
+        "sophomore"
+      ],
+      "last_open": null,
+      "last_open_month": null,
+      "last_close": "2026-10-30",
+      "url": "https://www.morganstanley.com/people-opportunities/students-graduates",
+      "source_url": "https://www.extern.com/post/sophomore-internships-2027-guide",
+      "verified_on": "2026-12-11",
+      "note": "Virtual, two sessions. Registration closed Oct 30, 2026 per Extern (a different guide says Oct 23). No open date found."
+    },
+    {
+      "id": "jpmorgan-chase-pre-internship-events",
+      "firm": "JPMorgan Chase",
+      "program": "Pre-internship events and early insight programs",
+      "kind": "insight",
+      "class_years": [
+        "freshman",
+        "sophomore",
+        "junior"
+      ],
+      "last_open": null,
+      "last_open_month": null,
+      "last_close": null,
+      "url": "https://www.jpmorganchase.com/careers/explore-opportunities/students-and-graduates",
+      "source_url": "https://www.jpmorganchase.com/careers/explore-opportunities/students-and-graduates",
+      "verified_on": "2026-12-11",
+      "note": "Official page: pre-internship events run one day to a few weeks for freshmen, sophomores and juniors. No dates on the page."
+    },
+    {
+      "id": "jpmorgan-chase-fellowship-program",
+      "firm": "JPMorgan Chase",
+      "program": "Fellowship Program",
+      "kind": "fellowship",
+      "class_years": [
+        "freshman",
+        "sophomore"
+      ],
+      "last_open": "2025-11-11",
+      "last_open_month": "2025-11",
+      "last_close": "2026-01-13",
+      "url": "https://www.jpmorganchase.com/careers/explore-opportunities/students-and-graduates",
+      "source_url": "https://www.extern.com/post/sophomore-internships-2027-guide",
+      "verified_on": "2026-12-11",
+      "note": "Five-week paid summer fellowship. Prior cycle window from Extern. The program page was not posted on Dec 10, 2026. Class years not stated by Extern; check the program page when it returns."
+    },
+    {
+      "id": "deutsche-bank-insight-programmes",
+      "firm": "Deutsche Bank",
+      "program": "Insight Programmes",
+      "kind": "insight",
+      "class_years": [
+        "freshman",
+        "sophomore"
+      ],
+      "last_open": null,
+      "last_open_month": null,
+      "last_close": null,
+      "url": "https://careers.db.com/students-graduates/",
+      "source_url": "https://careers.db.com/students-graduates/",
+      "verified_on": "2026-12-11",
+      "note": "Official page: insight programmes and events differ by region and are for first- and second-year students. No dates on the page."
+    },
+    {
+      "id": "barclays-discovery-programme",
+      "firm": "Barclays",
+      "program": "Discovery Programme",
+      "kind": "insight",
+      "class_years": [
+        "sophomore"
+      ],
+      "last_open": "2025-10-14",
+      "last_open_month": "2025-10",
+      "last_close": "2025-11-07",
+      "url": "https://search.jobs.barclays/discovery",
+      "source_url": "https://www.extern.com/post/sophomore-internships-2027-guide",
+      "verified_on": "2026-12-11",
+      "note": "Official page: open to students two years from graduation. Prior cycle posted Oct 14, deadline Nov 7 (Extern). Not posted in the US as of Dec 10, 2026."
+    },
+    {
+      "id": "rothschild-early-insights",
+      "firm": "Rothschild & Co",
+      "program": "Early Insights",
+      "kind": "insight",
+      "class_years": [
+        "sophomore"
+      ],
+      "last_open": null,
+      "last_open_month": null,
+      "last_close": null,
+      "url": "https://www.rothschildandco.com/en/careers/",
+      "source_url": "https://www.rothschildandco.com/en/careers/",
+      "verified_on": "2026-12-11",
+      "note": "Early Insights is listed on the official careers page. No dates or class years stated there; confirm on the program page."
+    },
+    {
+      "id": "citadel-discover-citadel-securities",
+      "firm": "Citadel",
+      "program": "Discover Citadel Securities (US)",
+      "kind": "insight",
+      "class_years": [
+        "freshman",
+        "sophomore"
+      ],
+      "last_open": null,
+      "last_open_month": null,
+      "last_close": "2027-03-05",
+      "url": "https://www.citadelsecurities.com/careers/programs-and-events/discover-citadel-securities/apply/",
+      "source_url": "https://www.citadelsecurities.com/careers/programs-and-events/discover-citadel-securities/apply/",
+      "verified_on": "2026-12-11",
+      "note": "Official page: in person in New York, early April 2027, application deadline March 5, 2027. Open to students graduating December 2028 to June 2030."
+    },
+    {
+      "id": "jane-street-fttp",
+      "firm": "Jane Street",
+      "program": "First Trading and Technology Program (FTTP)",
+      "kind": "insight",
+      "class_years": [
+        "freshman"
+      ],
+      "last_open": null,
+      "last_open_month": null,
+      "last_close": "2027-01-31",
+      "url": "https://www.janestreet.com/join-jane-street/programs-and-events/",
+      "source_url": "https://www.extern.com/post/sophomore-internships-2027-guide",
+      "verified_on": "2026-12-11",
+      "note": "Official page: first-year university students, a couple of days in the New York office, accepting applications. Deadline Jan 31, 2027 is from Extern."
+    },
+    {
+      "id": "jane-street-insight",
+      "firm": "Jane Street",
+      "program": "INSIGHT (women, transgender and gender-expansive students)",
+      "kind": "diversity",
+      "class_years": [
+        "freshman",
+        "sophomore"
+      ],
+      "last_open": null,
+      "last_open_month": null,
+      "last_close": "2026-10-25",
+      "url": "https://www.janestreet.com/join-jane-street/programs-and-events/",
+      "source_url": "https://www.extern.com/post/sophomore-internships-2027-guide",
+      "verified_on": "2026-12-11",
+      "note": "Official page: multi-day program for self-identifying women, transgender and gender-expansive people; class years not stated there. Closed Oct 25, 2026 per Extern."
+    },
+    {
+      "id": "bain-capital-investors-of-tomorrow",
+      "firm": "Bain Capital",
+      "program": "Investors of Tomorrow",
+      "kind": "insight",
+      "class_years": [
+        "sophomore"
+      ],
+      "last_open": null,
+      "last_open_month": null,
+      "last_close": "2026-10-25",
+      "url": "https://www.baincapital.com/careers",
+      "source_url": "https://www.extern.com/post/sophomore-internships-2027-guide",
+      "verified_on": "2026-12-11",
+      "note": "Half-day in Boston plus a virtual panel. Closed Oct 25, 2026 per Extern."
+    },
+    {
+      "id": "raymond-james-sophomore-programs",
+      "firm": "Raymond James",
+      "program": "Sophomore Showcase and Career Fast Track",
+      "kind": "insight",
+      "class_years": [
+        "sophomore"
+      ],
+      "last_open": null,
+      "last_open_month": null,
+      "last_close": null,
+      "url": "https://www.raymondjames.com/careers/early-career-experience",
+      "source_url": "https://www.extern.com/post/sophomore-internships-2027-guide",
+      "verified_on": "2026-12-11",
+      "note": "Prior cycle: Career Fast Track in March and May 2026 (Extern). No open application found Nov 17, 2026. No open date."
+    },
+    {
+      "id": "bny-sophomore-summit",
+      "firm": "BNY",
+      "program": "Sophomore Summit",
+      "kind": "insight",
+      "class_years": [
+        "sophomore"
+      ],
+      "last_open": null,
+      "last_open_month": null,
+      "last_close": null,
+      "next_open": "2027-01-11",
+      "url": "https://www.bny.com/corporate/global/en/about-us/careers/students/pre-internship.html",
+      "source_url": "https://www.bny.com/corporate/global/en/about-us/careers/students/pre-internship.html",
+      "verified_on": "2026-12-11",
+      "note": "Official page: accepting applications for the 2027 program from January 11, 2027. Virtual, three sessions in May and June; for students graduating December 2028 or May 2029."
+    },
+    {
+      "id": "baird-women-in-banking-sophomore-internship",
+      "firm": "Baird",
+      "program": "Women In Banking Sophomore Internship",
+      "kind": "diversity",
+      "class_years": [
+        "sophomore"
+      ],
+      "last_open": null,
+      "last_open_month": "2026-10",
+      "last_close": null,
+      "url": "https://www.bairdcareers.com/internships/global-investment-banking-intern-program-us/",
+      "source_url": "https://www.bairdcareers.com/internships/global-investment-banking-intern-program-us/",
+      "verified_on": "2026-12-11",
+      "note": "Official page: applications open in October (month only, no year)."
+    },
+    {
+      "id": "baird-women-in-banking-undergraduate-event",
+      "firm": "Baird",
+      "program": "Women In Banking Undergraduate Event",
+      "kind": "diversity",
+      "class_years": [
+        "freshman",
+        "sophomore"
+      ],
+      "last_open": null,
+      "last_open_month": "2026-08",
+      "last_close": null,
+      "url": "https://www.bairdcareers.com/internships/global-investment-banking-intern-program-us/",
+      "source_url": "https://www.bairdcareers.com/internships/global-investment-banking-intern-program-us/",
+      "verified_on": "2026-12-11",
+      "note": "Official page: one-day event for freshman and sophomore women; applications open in August (month only, no year)."
+    },
+    {
+      "id": "baird-banking-bootcamp",
+      "firm": "Baird",
+      "program": "Baird Banking Bootcamp",
+      "kind": "insight",
+      "class_years": [
+        "freshman",
+        "sophomore"
+      ],
+      "last_open": null,
+      "last_open_month": null,
+      "last_close": null,
+      "url": "https://www.bairdcareers.com/internships/global-investment-banking-intern-program-us/",
+      "source_url": "https://www.bairdcareers.com/internships/global-investment-banking-intern-program-us/",
+      "verified_on": "2026-12-11",
+      "note": "Official page: multi-day virtual program held in April and November. No open date given; class years are not stated beyond undergraduates."
+    },
+    {
+      "id": "guggenheim-sophomore-focus",
+      "firm": "Guggenheim Partners",
+      "program": "Sophomore FOCUS",
+      "kind": "insight",
+      "class_years": [
+        "sophomore"
+      ],
+      "last_open": null,
+      "last_open_month": null,
+      "last_close": "2026-11-09",
+      "url": "https://www.guggenheimpartners.com/firm/careers",
+      "source_url": "https://www.extern.com/post/sophomore-internships-2027-guide",
+      "verified_on": "2026-12-11",
+      "note": "Virtual, Dec 3 and 4, 2026. Closed Nov 9, 2026 per Extern. No open date found."
+    }
+  ]
+}

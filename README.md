@@ -58,7 +58,7 @@ _pending_
 _pending_
 
 ### M3 Calendar additions
-_pending_
+The Calendar can show estimated opening dates for early programs (guessed from last year, or stated by the firm), a "Suggested early programs" card on Programs with Add to Programs, and assessment due dates added from an application's menu. Programs stay tracking only.
 
 ### M4 Interview prep and drafts
 _pending_

@@ -70,6 +70,20 @@ ROUTES = {  # (method, path) -> "module.function"
     ("POST", "/api/move/import"): "move_mac.handle_import",  # R19
     ("GET", "/api/calendar"): "calendar_feed.handle_get",  # R22
     ("GET", "/api/calendar.ics"): "calendar_feed.handle_ics",  # R22
+    ("GET", "/api/firm-news"): "firm_news.handle_get",  # M0: headlines about a firm (Google News RSS, firm name only)
+    # Dec 2026 update: each PR adds its routes directly under its own anchor and never edits the anchor lines.
+    # ANCHOR M1
+
+    # ANCHOR M2
+
+    # ANCHOR M3
+
+    # ANCHOR M4
+
+    # ANCHOR M5
+
+    # ANCHOR M6
+
 }
 
 

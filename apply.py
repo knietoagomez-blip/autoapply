@@ -47,6 +47,7 @@ import answers
 import approval
 import assessments
 import ats
+import job_end
 import live_thumb
 import manual_submit
 import filled
@@ -87,6 +88,10 @@ def set_result(job, result):
     job["status"] = status
     if note:
         job["notes"] = (job["notes"] + " | " + note).strip(" |")
+    try:  # M0: listeners (essay log, fill counts) look at the finished job; they can never change it
+        job_end.after(paths.ACTIVE.dir, job)
+    except Exception:
+        pass
 
 
 def record_submitted_by_hand(job, e):

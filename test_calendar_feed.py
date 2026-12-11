@@ -1,7 +1,11 @@
 """R22: calendar events from tracker closing dates, Programs deadlines and Firms interview dates; .ics output
 follows RFC 5545 (CRLF, folding at 75 octets, escaping, all-day dates, stable UIDs)."""
+import io
 import re
+import sys
+import types
 import unittest
+from contextlib import redirect_stderr
 from datetime import datetime, timezone
 from pathlib import Path
 from unittest import mock
@@ -60,6 +64,49 @@ class IcsTests(unittest.TestCase):
         text = cf.ics([event])
         self.assertIn("DTSTART;VALUE=DATE:99991231\r\nDURATION:P1D\r\n", text)
         self.assertNotIn("DTEND", text)
+
+
+class PrepUrlTests(unittest.TestCase):
+    def test_prep_url_is_a_description_and_unsafe_ones_are_dropped(self):
+        ev = {"date": "2027-01-20", "kind": "assessment", "title": "Assessment due: X (HireVue)", "firm": "X", "url": "",
+              "uid": "a@handsoff", "prep_url": "https://prep.example.test/a,b;c"}
+        text = cf.ics([ev, {**ev, "uid": "b@handsoff", "prep_url": "http://insecure.test/"},
+                       {**ev, "uid": "c@handsoff", "prep_url": "https://x.test/\r\nBEGIN:VEVENT"}]).replace("\r\n ", "")
+        self.assertIn("DESCRIPTION:Prep: https://prep.example.test/a\\,b\\;c\r\n", text)
+        self.assertEqual(text.count("DESCRIPTION:"), 1)
+        self.assertEqual(text.count("BEGIN:VEVENT"), 3)
+
+
+class ExtraSourceTests(Base):
+    def setUp(self):
+        self.b = self.box([row("Example Capital", "new", closes="2027-01-15")])
+        self.w = self.web(self.b)
+        self.addCleanup(sys.modules.pop, "zz_extra_events", None)
+
+    def kinds(self):
+        return [e["kind"] for e in self.w.call("/api/calendar")[1]["events"]]
+
+    def test_absent_sources_change_nothing(self):
+        with mock.patch.object(cf, "EXTRA_SOURCES", ("assessment_dates", "opens_soon", "zz_not_here")):
+            self.assertEqual(self.kinds(), ["deadline"])  # opens_soon does not exist yet; no assessments saved
+
+    def test_present_source_events_are_added_and_sorted(self):
+        mod = types.ModuleType("zz_extra_events")
+        mod.events = lambda web, name: [{"date": "2027-01-01", "kind": "opens", "title": "Opens (est.): Y", "firm": "Y", "url": "", "uid": "o@handsoff"},
+                                        {"date": "bad", "kind": "opens", "title": "x", "uid": "z"}]
+        sys.modules["zz_extra_events"] = mod
+        with mock.patch.object(cf, "EXTRA_SOURCES", ("zz_extra_events",)):
+            self.assertEqual(self.kinds(), ["opens", "deadline"])
+
+    def test_raising_source_is_skipped(self):
+        mod = types.ModuleType("zz_extra_events")
+
+        def boom(web, name):
+            raise RuntimeError("x")
+        mod.events = boom
+        sys.modules["zz_extra_events"] = mod
+        with mock.patch.object(cf, "EXTRA_SOURCES", ("zz_extra_events",)), redirect_stderr(io.StringIO()):
+            self.assertEqual(self.kinds(), ["deadline"])
 
 
 class EventTests(Base):

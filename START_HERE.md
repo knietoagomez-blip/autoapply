@@ -224,3 +224,28 @@ That moves the root profile files, tracker, account/browser files, documents, an
 - If the browser is already open for a profile, wait for that person's run to finish before starting another. Different profiles can run separately.
 
 For project context and implementation details, see [CLAUDE.md](CLAUDE.md). For Mac release details, see [docs/mac-beta-distribution.md](docs/mac-beta-distribution.md).
+
+
+## New in December 2026
+Short notes on each new feature. They are filled in as the features arrive.
+
+### Behind the scenes
+HandsOff can now use your own Anthropic key (Settings > Keys > AI drafts) for drafts you read and edit yourself. Nothing is sent or filled by itself. Firm headlines come from Google News and only the firm's name is sent.
+
+### M1 Job tags
+_pending_
+
+### M2 Inbox reader
+_pending_
+
+### M3 Calendar additions
+_pending_
+
+### M4 Interview prep and drafts
+_pending_
+
+### M5 Essay warnings, fill counts, essays export
+_pending_
+
+### M6 Guided setup
+_pending_

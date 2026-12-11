@@ -1,5 +1,6 @@
 /* R21: Firms. One place per firm: its applications, its programs, and your own notes (contacts, notes,
-   interview dates). Notes are saved in firm_notes.json in the profile, on this computer only. Saving works
+   interview dates). Slot "firm-detail" (HO.fill, ctx {firm: the selected firm key}) sits under the About block
+   of the selected firm; features add cards there. Notes are saved in firm_notes.json in the profile, on this computer only. Saving works
    during a run (apply.py never touches that file). Data: GET /api/firms, POST /api/firms/annotate. */
 (()=>{
 const FR={list:null,for:null,loading:false,error:"",sel:null,q:"",draft:null,dirty:false,status:""};
@@ -97,6 +98,7 @@ function detailView(){
   if(!f)return summaryView();
   return `<div class="panel firm-detail" aria-labelledby="firmTitle"><div class="firm-head">${logo(f.name,"lg")}<h2 id="firmTitle">${esc(f.name)}</h2><button class="btn small" type="button" data-firm-all>All firms</button></div>
     ${aboutView(f)}
+    ${HO.fill("firm-detail",{firm:FR.sel})}
     <section><h3>Applications</h3>${appsView(f)}</section>
     <section><h3>Programs</h3>${progView(f)}</section>
     ${notesView()}</div>`;

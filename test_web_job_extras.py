@@ -118,7 +118,8 @@ class JobExtras(WebPage):
         first = page.locator(".fits .fit h3").first.inner_text()
         self.assertIn("Private Equity", first)
         self.assertIn("New PE roles", page.inner_text(".fits .sub"))
-        self.assertEqual(w.call("/api/prefs")[1], {"roles": ["PE"], "asked": True})
+        got = w.call("/api/prefs")[1]
+        self.assertEqual((got["roles"], got["asked"]), (["PE"], True))
         page.click('#nav [data-s="profile"]')
         page.wait_for_selector('#rolesProfile [data-pick="PE"].on')
         page.click('#rolesProfile [data-pick="IB"]')

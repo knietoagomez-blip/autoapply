@@ -67,7 +67,7 @@ def offered(gated):
     """Statuses a row may be set to / counted under for this person."""
     return STATUSES + (GATED_STATUSES if gated else [])
 SECRET_KEYS = ["EMAIL_APP_PASSWORD", "EMAIL_ADDRESS", "EMAIL_IMAP_HOST", "WORKDAY_PASSWORD", "ICIMS_PASSWORD",
-               "APIFY_TOKEN", "FIRECRAWL_API_KEY"]
+               "APIFY_TOKEN", "FIRECRAWL_API_KEY", "ANTHROPIC_API_KEY"]
 TOKEN = secrets.token_urlsafe(24)  # the page gets it; other websites can't, so they can't drive the app
 COLS = csvstore.COLS  # tracker.py isn't imported here: its paths.py would pick one person for the whole server
 
@@ -125,7 +125,7 @@ def read_secret_names(name):
         import secret_store
         for k in secret_store.names(name):
             have[k] = True
-    for k in ("APIFY_TOKEN", "FIRECRAWL_API_KEY"):
+    for k in ("APIFY_TOKEN", "FIRECRAWL_API_KEY", "ANTHROPIC_API_KEY"):
         if os.environ.get(k):
             have[k] = True
     return {k: bool(have.get(k)) for k in SECRET_KEYS}

@@ -52,7 +52,7 @@ See the [Master Guide](START_HERE.md) for setup, safety controls, privacy detail
 This update adds the plumbing for AI drafts (your own Anthropic key, optional), firm headlines, assessment due dates on the Calendar and more settings. See START_HERE.md for each feature as it lands.
 
 ### M1 Job tags
-_pending_
+HandsOff reads the posting text it sees during a job search and tags jobs that name a class year (freshman to senior) or say they won't sponsor a visa or need US work authorization. Tags show as small badges and as filters on Applications; they never hide a job that says nothing. They are hints from the words, so check the posting. Tags stay on your computer in your profile folder.
 
 ### M2 Inbox reader
 _pending_

@@ -1,5 +1,6 @@
 """M0: ai_client with a fake transport. Never touches the network."""
 import json
+import os
 import tempfile
 import types
 import unittest
@@ -31,11 +32,9 @@ class Client(unittest.TestCase):
         self.seen = []
         env = mock.patch.dict("os.environ", {"HANDSOFF_NO_AI": "0"})
         env.start()
-        self.addCleanup(env.stop)
+        self.addCleanup(env.stop)  # restores the whole environment, the key popped below included
         self.addCleanup(ai_client.use_transport, None)
-        with mock.patch.dict("os.environ", {}, clear=False):
-            import os
-            os.environ.pop("ANTHROPIC_API_KEY", None)
+        os.environ.pop("ANTHROPIC_API_KEY", None)  # a developer's own key must not change these tests
 
     def fake(self, text="Hello", stop="end_turn"):
         def t(**req):

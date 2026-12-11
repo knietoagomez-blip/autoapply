@@ -172,7 +172,12 @@ _pending_
 _pending_
 
 ### M5 Essay warnings, fill counts, essays export
-_pending_
+| File | Job |
+|---|---|
+| essay_log.py, test_essay_log.py | M5 (A4): `job_end` listener. A job that ends reviewed / submitted / submitted? / check / queued logs its essay answers (filled-sheet rows whose `source` starts `essay:`) in `profiles/<name>/essay_log.json` (0600, atomic, newest 2,000, hash of the whitespace-collapsed lowercase text, never the text; sheet = `filled_fields/<n>.json` found through `index.json` by url, else `filled_fields.json`). `duplicates(folder, firm=None)` = same hash at the same firm norm, different url AND different desk/title; `check_sheet` = warnings for the job being filled. `GET /api/essay-dupes?url=` -> `{warnings, urls}` (query values arrive as lists). Not in support reports (test_support). |
+| resume_pick.py (desc, suggest), generic.desk_resume, profile_edit.rewrite_mapping, test_resume_by_desk.py, test_profile_edit.py | M5 (A5): `choose` tries desk, then title, then `desc` (the posting text on the page, first 20,000 characters, read once in `generic.desk_resume(profile, done, page)` only when `resumes_by_desk` is set; generic forms only, Workday untouched). `ROLE_PATTERNS` + `suggest(profile, text)` -> `(role, file or None)`. `rewrite_mapping` edits the `resumes_by_desk:` block as text (comments kept, read back). `GET/POST /api/profile/resumes-by-desk` (POST: `base` hash, file must be in the person folder, 409 during a run). |
+| fill_stats.py, test_fill_stats.py | M5 (G5): `job_end` listener, OFF by default (`prefs.fill_stats`). Needs `cloud_public.json` url (https, or http://127.0.0.1 in tests) and anon key, else nothing is written or sent. Row keys exactly `ats, step, filled, kept, blank, attention` (E1 table): ats from KNOWN else "unknown", step review / paused / error, kept always 0, attention = low-confidence rows, blank = `blank_required` in debug_fields.json. Outbox `DATA_ROOT/fill_stats_outbox.json` (max 500, 0600), install id `DATA_ROOT/install_id` (uuid4, 0600); both git-ignored. POST `<url>/rest/v1/rpc/report_fill_stats` `{p_install, p_client:"mac", p_version, p_rows:[<=20]}`, 3 s timeout, sent rows removed, errors swallowed. Never values, labels, links, firms, desks. |
+| profile_edit.handle_essays_export, webapp/app/applybetter.js/.css, test_web_apply_better.py | M5: `GET /api/essays/export` = `{"format":"handsoff-essays","version":1,"essays":[{keywords: [..], match, answer, short}]}` (essays block only; same format the Chrome extension imports). Page: pause banner and "Same essay" badge, Profile cards "Resume per desk" and "Use your essays in Chrome", Settings > Privacy "Share fill counts". |
 
 ### M6 Guided setup
 _pending_

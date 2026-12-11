@@ -36,7 +36,7 @@ class SettingsWindowTests(Base):
         page = self.open()
         items = page.locator("#setNav .sw-item").evaluate_all("bs=>bs.map(b=>b.textContent.trim())")
         self.assertEqual(items, ["Appearance", "Notifications", "Goals & runs", "Email", "Passwords", "Keys",
-                                 "Recruiting season", "Move to a new Mac", "Report a problem"])
+                                 "Recruiting season", "Move to a new Mac", "Privacy", "Report a problem"])
         self.assertNotIn("Disk use", page.locator("#settingsBody").text_content())
         self.assertEqual(page.locator("#setSection").inner_text(), "Appearance")
         self.assertEqual(self.visible_legends(page), ["Appearance", "Application list", "Celebrations", "Firm logos"])

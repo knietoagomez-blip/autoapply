@@ -64,7 +64,10 @@ _pending_
 _pending_
 
 ### M5 Essay warnings, fill counts, essays export
-_pending_
+- **Same essay warning.** If you send the same essay answer to one firm for two different desks, HandsOff tells you at the pause ("This essay also went to ... at ... Check it fits.") and marks the jobs "Same essay". It keeps only a fingerprint of each essay, not the text.
+- **Resume per desk.** Profile > "Resume per desk" picks a different resume for each kind of job. If the desk and title don't decide it, the words of the posting do.
+- **Essays in Chrome.** Profile > "Use your essays in Chrome" downloads your saved essays as a file for the HandsOff Chrome extension. The file stays on your computer.
+- **Share fill counts** (Settings > Privacy, off by default). Counts only: job system, step reached, how many fields were filled or left blank. Never what you typed, never which jobs.
 
 ### M6 Guided setup
 _pending_

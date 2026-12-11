@@ -331,3 +331,141 @@ def handle_essays(web, name, args):
 
 def handle_coverage(web, name, args):
     return coverage(web, name)
+
+
+# ---------- M5: the resumes_by_desk: block (pattern: file) ----------
+
+MAPPING_BLOCK = "resumes_by_desk"
+_MAP_LINE = re.compile(r"^\s+\S")
+
+
+def _mapping_chunks(lines, start, end):
+    """[(first_line, stop, key, value)] for each `  pattern: file` line in the block (comment lines above an entry
+    belong to it). Raises ValueError for anything but one simple pair per line."""
+    chunks, pending = [], start + 1
+    for i in range(start + 1, end):
+        l = lines[i]
+        if not l.strip() or l.lstrip().startswith("#"):
+            continue
+        try:
+            pair = yaml.safe_load(l.strip())
+        except yaml.YAMLError:
+            pair = None
+        if not isinstance(pair, dict) or len(pair) != 1 or not _MAP_LINE.match(l):
+            raise ValueError(f"{MAPPING_BLOCK}: in profile.yaml is written in a way this screen can't edit. Use Edit file.")
+        (k, v), = pair.items()
+        chunks.append((pending, i + 1, str(k), v))
+        pending = i + 1
+    return chunks
+
+
+def rewrite_mapping(raw, key, mapping):
+    """New profile.yaml text with the top-level `key:` block (`  pattern: file` lines) replaced by `mapping` (an
+    ordered {pattern: file}). A pair that is unchanged keeps its line and the comments above it byte for byte; a pair
+    whose file changed keeps its comments; everything outside the block stays byte for byte. Read back and compared."""
+    if not isinstance(mapping, dict) or len(mapping) > MAX_ITEMS:
+        raise ValueError("Too many rows.")
+    for k, v in mapping.items():
+        if not isinstance(k, str) or not isinstance(v, str) or not k.strip() or not v.strip():
+            raise ValueError(f"{key}: every row needs a pattern and a file name.")
+        if len(k) > 500 or len(v) > 500:
+            raise ValueError(f"{key}: a row is too long.")
+        try:
+            re.compile(k)
+        except re.error as e:
+            raise ValueError(f"Not saved. {key} '{k}' is a broken pattern: {e}")
+    mapping = {k.strip(): v.strip() for k, v in mapping.items()}
+    data = _load(raw)
+    lines = raw.splitlines(keepends=True)
+    if lines and not lines[-1].endswith("\n"):
+        lines[-1] += "\n"
+    b = _block(lines, key)
+    old = data.get(key)
+    if b is None:
+        if old not in (None, {}):
+            raise ValueError(f"{key}: in profile.yaml is written in a way this screen can't edit. Use Edit file.")
+        if not mapping:
+            return raw
+        sep = "" if not lines or not lines[-1].strip() else "\n"
+        new = "".join(lines) + f"{sep}{key}:\n" + "".join(f"  {_q(k)}: {_q(v)}\n" for k, v in mapping.items())
+    else:
+        start, end = b[0], b[1]
+        head = lines[start]
+        inline = head.split(":", 1)[1].split("#", 1)[0].strip()
+        if inline and inline not in ("{}", "~", "null"):
+            raise ValueError(f"{key}: in profile.yaml is written on one line. Use Edit file to put one item per line.")
+        chunks = {} if inline else {c[2]: c for c in _mapping_chunks(lines, start, end)}
+        if not inline and len(chunks) != len(old or {}):
+            raise ValueError(f"{key}: in profile.yaml is written in a way this screen can't edit. Use Edit file.")
+        body = []
+        for k, v in mapping.items():
+            c = chunks.get(k)
+            if c and c[3] == v:
+                body.append("".join(lines[c[0]:c[1]]))
+            else:
+                prefix = "".join(lines[c[0]:c[1] - 1]) if c else ""
+                body.append(prefix + f"  {_q(k)}: {_q(v)}\n")
+        comment = ("  #" + head.split("#", 1)[1].rstrip("\n")) if "#" in head else ""
+        if mapping:
+            head = head if not inline else f"{key}:{comment}\n"
+        else:
+            head = f"{key}: {{}}{comment}\n"
+        new = "".join(lines[:start]) + head + "".join(body) + "".join(lines[end:])
+    after = _load(new)
+    same = all(after.get(k) == data.get(k) for k in set(after) | set(data) if k != key)
+    if not same or dict(after.get(key) or {}) != mapping or list((after.get(key) or {}).keys()) != list(mapping):
+        raise ValueError("Not saved. HandsOff couldn't change profile.yaml safely. Use Edit file instead.")
+    return new
+
+
+def _files(folder):
+    return sorted(p.name for p in folder.iterdir() if p.is_file() and p.suffix.lower() in (".pdf", ".doc", ".docx")
+                  and not p.name.startswith(".")) if folder.is_dir() else []
+
+
+def handle_resumes_get(web, name, args):
+    """GET /api/profile/resumes-by-desk -> {base, rows: [{match, file}], files: [resume files in the person's folder]}."""
+    raw = _raw(web, name)
+    data = _load(raw)
+    m = data.get(MAPPING_BLOCK)
+    rows = [{"match": str(k), "file": str(v)} for k, v in m.items()] if isinstance(m, dict) else []
+    return {"base": digest(raw), "rows": rows, "files": _files(web.folder(name))}
+
+
+def handle_resumes_post(web, name, args):
+    """POST {base, rows: [{match, file}]}: saves the block as text (comments kept). 409 during a run or when the file changed."""
+    rows = args.get("rows")
+    if not isinstance(rows, list) or not all(isinstance(r, dict) for r in rows):
+        raise ValueError("Send the rows as a list.")
+    mapping = {}
+    for r in rows:
+        k = str(r.get("match") or "").strip()
+        if k in mapping:
+            raise ValueError(f"'{k}' is there twice.")
+        mapping[k] = str(r.get("file") or "")
+    with web.LOCK:
+        if web.active(name):
+            raise Conflict("A run is going for this person. Save after it ends.")
+        raw = _raw(web, name)
+        if str(args.get("base") or "") != digest(raw):
+            raise Conflict("profile.yaml changed since this page loaded. Reload and try again.")
+        mapping = {k: v for k, v in mapping.items() if k or v}
+        have = set(_files(web.folder(name)))
+        was = {str(k): str(v) for k, v in ((_load(raw).get(MAPPING_BLOCK)) or {}).items()}
+        for k, v in mapping.items():
+            if v != was.get(k) and v not in have:
+                raise ValueError(f"Pick {v or 'a resume'} from the files in your folder.")
+        new = rewrite_mapping(raw, MAPPING_BLOCK, mapping)
+        if new != raw:
+            web.save_profile(name, new)
+    return handle_resumes_get(web, name, {})
+
+
+def handle_essays_export(web, name, args):
+    """GET /api/essays/export: the saved essays as a file for the Chrome extension (format handsoff-essays, version 1).
+    Only the essays: block; nothing else from profile.yaml."""
+    from webext import Raw
+    essays = [{"keywords": e["keywords"], "match": e["match"], "answer": e["answer"], "short": e["short"]}
+              for e in view(_raw(web, name))["essays"] if e["answer"].strip()]
+    body = json.dumps({"format": "handsoff-essays", "version": 1, "essays": essays}, ensure_ascii=False, indent=1).encode("utf-8")
+    return Raw(body, "application/json; charset=utf-8", {"Content-Disposition": 'attachment; filename="handsoff-essays.json"'})

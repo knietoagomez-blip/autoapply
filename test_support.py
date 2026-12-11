@@ -227,6 +227,12 @@ class SupportTests(Base):
         self.assertNotIn("secret-firm-zz", "\n".join(files.values()))
         self.assertNotIn("secret-news-zz", "\n".join(files.values()))
 
+    def test_inbox_ledger_never_reaches_a_report(self):  # M2
+        (self.box_.person / "inbox_outcomes.json").write_text('{"auto": {"https://example.com/secret-inbox-zz": {}}}', encoding="utf-8")
+        files = self.zipped(self.build())
+        self.assertFalse(any("inbox_outcomes" in n for n in files))
+        self.assertNotIn("secret-inbox-zz", "\n".join(files.values()))
+
     def test_counts_file_has_counts_only(self):
         counts = self.zipped(self.build())["tracker-counts.json"]
         self.assertNotIn("http", counts)

@@ -76,6 +76,8 @@ ROUTES = {  # (method, path) -> "module.function"
     ("GET", "/api/job-tags"): "job_tags.handle_get",  # M1: class year and sponsorship tags per job link
 
     # ANCHOR M2
+    ("GET", "/api/inbox"): "inbox_outcomes.handle_get",  # M2
+    ("POST", "/api/inbox"): "inbox_outcomes.handle_post",  # M2
 
     # ANCHOR M3
 

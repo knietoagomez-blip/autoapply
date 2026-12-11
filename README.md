@@ -55,7 +55,8 @@ This update adds the plumbing for AI drafts (your own Anthropic key, optional), 
 HandsOff reads the posting text it sees during a job search and tags jobs that name a class year (freshman to senior) or say they won't sponsor a visa or need US work authorization. Tags show as small badges and as filters on Applications; they never hide a job that says nothing. They are hints from the words, so check the posting. Tags stay on your computer in your profile folder.
 
 ### M2 Inbox reader
-_pending_
+HandsOff can read your recruiting email (read-only) and set outcomes like assessment, first round, superday or rejected on the matching job. Sure matches are set for you with an Undo; offers and "we received your application" are only suggested. An outcome you set yourself is never changed. Settings > Inbox reader turns it off.
+
 
 ### M3 Calendar additions
 _pending_

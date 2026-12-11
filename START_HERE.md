@@ -236,7 +236,8 @@ HandsOff can now use your own Anthropic key (Settings > Keys > AI drafts) for dr
 **Class year and visa filters.** After a job search, Applications shows small badges such as Sophomores, No sponsorship and US work auth, taken from the posting text. Set your class year and whether you need visa sponsorship in Settings > Job filters. Applications then starts on your class year, and a box lets you hide jobs that say they won't sponsor. Jobs that say nothing are never hidden. These are hints from the words in the posting, so read the posting before you rely on them. Older jobs found before this update have no badges until a search sees them again.
 
 ### M2 Inbox reader
-_pending_
+**Inbox reader.** Connect Gmail or Outlook in Settings > Email (or give an email app password), then Settings > Inbox reader > Scan now. HandsOff only reads mail; it never sends, deletes or marks anything. For each job you have sent it looks for assessments, interview invitations, offers and rejections. Sure matches are set on the job for you and listed under "From your inbox" on Overview with an Undo. Anything unsure, every offer, and "we received your application" emails are suggestions: Apply or Dismiss. Outcomes you set yourself are never overwritten. Assessment due dates appear on the Calendar. Turn off the automatic part in Settings > Inbox reader.
+
 
 ### M3 Calendar additions
 _pending_

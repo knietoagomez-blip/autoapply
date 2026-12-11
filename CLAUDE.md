@@ -167,7 +167,11 @@ Plan: /mnt/project-files/plans/brainstorm-build-2026-12-11/PLAN.md. Each PR fill
 
 
 ### M3 Calendar additions
-_pending_
+`early_calendar.json` (root) is a byte copy of handsoff-cloud `web/lib/early-calendar.json`, which is canonical: edit it there, then copy it here (test_early_calendar_data.py has the same schema checks as the cloud). Optional `next_open` / `next_open_month` = a date an official page states for the coming cycle.
+- `opens_soon.py`: `estimated_open(entry, today)` mirrors early-calendar-core.ts (stated date wins, else last year's day repeats yearly, month-only = the 1st, Feb 29 = Mar 1 in common years). `events(web, name)` is a calendar source (EXTRA_SOURCES): kind `opens`, title `Opens (est.): <firm> <program>` (`Opens (stated by the firm): ...` for `next_open`), window today-7 to today+180. Only firms the person already has (tracker, Firms notes, Programs, matched by `firm_limits.norm`) unless `prefs.opens_all`; `prefs.class_year` freshman..senior filters (blank or graduate = no filter). No match = no events, so `/api/calendar` is unchanged.
+- `early_programs.py`: GET `/api/early-programs` (insight, diversity, early_id, fellowship entries, class year filter, `in_programs`), POST `/api/early-programs/add {id}` -> `programs.add_one(root, profile, row)` (same checks as an import; kind program, type insight / diversity / fellowship, early_id = insight, status `opening_soon`, deadline Needs Verification, source_url kept; adding twice changes nothing). Tracking only: program_guard blocks the links; apply.py never imports these modules (test_programs.py allows early_programs.py to import programs.py).
+- `assessments_api.py`: GET and POST `/api/assessments` (`add` / `done` / `remove`) over the M0 store `assessment_dates.py`.
+- `webapp/app/earlycal.js/.css`: Calendar checkbox "Show estimated openings" (localStorage `aa_opens`, default on, through `HO.calendarFilter`) and the line "Estimated from last year. Check the firm's site."; Programs card "Suggested early programs" (new slot `programs-top` in programs.js, plus `HO.programsReload()`); `row-menu` "Add assessment due date" dialog. Tests: test_opens_soon.py, test_early_programs.py, test_early_calendar_data.py, test_web_earlycal.py, test_web_calendar.py.
 
 ### M4 Interview prep and drafts
 _pending_

@@ -240,7 +240,9 @@ HandsOff can now use your own Anthropic key (Settings > Keys > AI drafts) for dr
 
 
 ### M3 Calendar additions
-_pending_
+- **Opens (est.)** on the Calendar: when a program usually opens, guessed from last year or taken from the firm's page when it states a date. It always says so, so check the firm's site. It shows firms you already track (turn on `opens_all` in prefs to see all) and follows your class year. Hide it with "Show estimated openings".
+- **Suggested early programs** on Programs: insight, diversity and early-ID programs. "Add to Programs" tracks one. HandsOff never applies to Programs for you.
+- **Assessment due dates**: in an application's menu choose "Add assessment due date". It appears on the Calendar with a link to practice.
 
 ### M4 Interview prep and drafts
 _pending_

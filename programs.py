@@ -304,6 +304,48 @@ def annotate(db, profile, row_id, my_status=None, my_notes=None, submitted_at=No
     return out
 
 
+def add_one(root, profile, rec, now=None):
+    """M3: add one program by hand (the Suggested early programs card). Same checks as an import. Returns (row, created).
+
+    rec: the 13 columns (missing ones blank). kind is always "program". A program already there (same organization and name,
+    in Programs or Internships) is left exactly as it is, with the person's own fields: adding twice changes nothing."""
+    if not profile:
+        raise ValueError("No profile given")
+    full = {c: str((rec or {}).get(c) or "").strip() for c in COLUMNS}
+    bad = check_row(full)
+    if bad:
+        raise ValueError(f"{bad[0][0]}: {bad[0][2]}")
+    k = key_of(full["organization"], full["name"])
+    stamp = now or datetime.now().isoformat(timespec="seconds")
+    con = connect(db_path(root))
+    try:
+        with LOCK:
+            con.execute("BEGIN IMMEDIATE")
+            try:
+                old = con.execute("SELECT * FROM programs WHERE profile=? AND key_org=? AND key_name=?", (profile, *k)).fetchone()
+                if old is None:
+                    top = con.execute("SELECT COALESCE(MAX(file_order), -1) FROM programs WHERE profile=? AND kind='program'",
+                                      (profile,)).fetchone()[0]
+                    con.execute(f"INSERT INTO programs (profile, kind, key_org, key_name, {', '.join(COLUMNS)}, file_order, "
+                                "imported_at, source_file, my_status, my_notes, submitted_at) VALUES "
+                                f"({', '.join('?' * (len(COLUMNS) + 10))})",
+                                [profile, "program", *k, *[full[c] for c in COLUMNS], top + 1, stamp, "added by hand",
+                                 "not_started", "", ""])
+                    old = con.execute("SELECT * FROM programs WHERE profile=? AND key_org=? AND key_name=?", (profile, *k)).fetchone()
+                    created = True
+                else:
+                    created = False
+                con.commit()
+            except BaseException:
+                con.rollback()
+                raise
+        out = {c: old[c] for c in PUBLIC}
+        out["missing_from_latest_import"] = bool(out["missing_from_latest_import"])
+        return out, created
+    finally:
+        con.close()
+
+
 # ---------- web app routes (webext.ROUTES) ----------
 
 def _files(web, name):

@@ -67,4 +67,4 @@ _pending_
 _pending_
 
 ### M6 Guided setup
-_pending_
+Guided setup and resume import: the Get started card offers a short walkthrough. Importing from a resume PDF happens on your Mac (nothing uploaded, nothing kept), and only the details you tick are saved into blank fields.

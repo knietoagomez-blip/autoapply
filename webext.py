@@ -83,6 +83,8 @@ ROUTES = {  # (method, path) -> "module.function"
     # ANCHOR M5
 
     # ANCHOR M6
+    ("POST", "/api/profile/import-resume"): "resume_import.handle_preview",  # M6
+    ("POST", "/api/profile/import-resume/apply"): "resume_import.handle_apply",  # M6
 
 }
 

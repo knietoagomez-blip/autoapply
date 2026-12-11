@@ -248,4 +248,6 @@ _pending_
 _pending_
 
 ### M6 Guided setup
-_pending_
+**Guided setup.** The Get started card on the Overview has a "Start guided setup" button until you accept the terms. It walks through eight short steps: read the terms, import details from your resume, check your details, pick roles, class year and sponsorship, choose firms to watch, add your Apify key, connect your inbox (optional) and run a first search. Every step except the first can be skipped.
+
+**Import from your resume.** Choose a PDF (or use the resume saved in your profile). HandsOff reads it on your Mac; the file is not uploaded and not kept. You see a table of what it found, tick what to save and fix any value. Details already in your profile are never replaced, and work history is only added when your profile has none. Scanned resumes with no text can't be read.

@@ -253,6 +253,52 @@ def rewrite(raw, key, items):
     return new
 
 
+def set_experience(raw, items):
+    """M6: replace the `experience:` block with the imported jobs (title, company, location, from, to, current,
+    description). Only for a block with no real entry yet; everything outside it stays byte for byte."""
+    if not isinstance(items, list) or not items or len(items) > 12:
+        raise ValueError("Pick between 1 and 12 jobs.")
+    data = _load(raw)
+    old = data.get("experience")
+    if isinstance(old, list) and any(isinstance(e, dict) and (str(e.get("title") or "").strip() or
+                                                              str(e.get("company") or "").strip()) for e in old):
+        raise ValueError("Your profile already has work history.")
+    lines = raw.splitlines(keepends=True)
+    if lines and not lines[-1].endswith("\n"):
+        lines[-1] += "\n"
+    b = _block(lines, "experience")
+    entries, expect = [], []
+    for n, it in enumerate(items, 1):
+        if not isinstance(it, dict):
+            raise ValueError(f"Job {n}: not understood.")
+        e = {"title": str(it.get("title") or "").strip(), "company": str(it.get("company") or "").strip(),
+             "location": str(it.get("location") or "").strip(), "from": str(it.get("from", it.get("start")) or "").strip(),
+             "to": str(it.get("to", it.get("end")) or "").strip(), "current": bool(it.get("current") or
+                                                                                 (it.get("from", it.get("start")) and not it.get("to", it.get("end")))),
+             "description": str(it.get("description") or "").strip()}
+        if not e["title"] and not e["company"]:
+            raise ValueError(f"Job {n}: add a title or a company.")
+        if any(len(str(v)) > MAX_TEXT or "\n" in str(v) for v in e.values()):
+            raise ValueError(f"Job {n} is not valid.")
+        entries.append(e)
+    body = ""
+    for e in entries:
+        parts = [f"{k}: {_q(v) if isinstance(v, str) else ('true' if v else 'false')}" for k, v in e.items()]
+        body += f"  - {parts[0]}\n" + "".join(f"    {p}\n" for p in parts[1:])
+    if b is None:
+        sep = "" if not lines or not lines[-1].strip() else "\n"
+        new = "".join(lines) + f"{sep}experience:\n{body}"
+    else:
+        start, end = b[0], b[1]
+        # keep the comment lines that sit above the first old entry out of the block: drop only entry lines
+        new = "".join(lines[:start]) + "experience:\n" + body + "".join(lines[end:])
+    after = _load(new)
+    same = all(after.get(k) == data.get(k) for k in set(after) | set(data) if k != "experience")
+    if not same or after.get("experience") != entries:
+        raise ValueError("Not saved. HandsOff couldn't change profile.yaml safely. Use Edit file instead.")
+    return new
+
+
 # ---------- coverage: which common questions get an answer ----------
 
 CHILD = r"""

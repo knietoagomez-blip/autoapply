@@ -218,6 +218,15 @@ class SupportTests(Base):
         self.assertFalse(any("filled_fields/" in n or n in ("1.json", "index.json") for n in files))
         self.assertNotIn("secret-sheet", "\n".join(files.values()))
 
+    def test_assessments_and_news_files_never_reach_a_report(self):  # M0
+        (self.box_.person / "assessments.json").write_text('{"items": [{"firm": "secret-firm-zz"}]}', encoding="utf-8")
+        (self.box_.person / "prefs.json").write_text('{"class_year": "junior"}', encoding="utf-8")
+        (self.box_.root / "firm-news.json").write_text('{"secret-news-zz": {}}', encoding="utf-8")
+        files = self.zipped(self.build())
+        self.assertFalse(any(n in ("assessments.json", "firm-news.json", "prefs.json") for n in files))
+        self.assertNotIn("secret-firm-zz", "\n".join(files.values()))
+        self.assertNotIn("secret-news-zz", "\n".join(files.values()))
+
     def test_counts_file_has_counts_only(self):
         counts = self.zipped(self.build())["tracker-counts.json"]
         self.assertNotIn("http", counts)

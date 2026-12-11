@@ -1,0 +1,3 @@
+/* M0: Settings > Keys > AI drafts */
+.aikey .row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.aikey .field{flex:1 1 220px;min-width:0}

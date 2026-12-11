@@ -23,3 +23,6 @@
 .cal-list a{color:var(--ink)}
 .cal-date{color:var(--muted);min-width:110px;font-variant-numeric:tabular-nums}
 @media (max-width:720px){.cal-cell{min-height:54px}.cal-ev{display:none}.cal-cell:has(.cal-ev)::after{content:"";width:7px;height:7px;border-radius:50%;background:var(--accent)}.cal-legend{margin-left:0}}
+.cal-assessment{color:var(--warn)}.cal-ev.cal-assessment{background:var(--warn-soft);font-weight:600}
+.cal-opens{color:var(--muted)}.cal-ev.cal-opens{background:transparent;border:1px dashed currentColor;border-left-width:3px}
+.cal-prep{margin-left:6px;font-size:.85em}

@@ -10,7 +10,9 @@ required like every API call; the page passes it in the query). Never imports pa
 """
 import csv
 import hashlib
+import importlib
 import re
+import sys
 from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 import unicodedata
@@ -19,6 +21,8 @@ import firm_notes
 
 DATE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
 DONE = {"submitted", "submitted?", "check", "skipped"}
+# M0: modules that add events of their own (each has events(web, name)); missing or failing ones are skipped.
+EXTRA_SOURCES = ("assessment_dates", "opens_soon")
 
 
 def _day(s):
@@ -38,7 +42,7 @@ def _uid(*parts):
 
 
 def events(web, name):
-    """[{date, kind: deadline|interview|followup, title, firm, url, uid}] sorted by date."""
+    """[{date, kind: deadline|interview|followup|..., title, firm, url, uid, prep_url?}] sorted by date. Extra kinds come from EXTRA_SOURCES."""
     out = []
     try:
         with Path(web.tracker_file(name)).open(newline="", encoding="utf-8") as fh:
@@ -76,6 +80,18 @@ def events(web, name):
                 who = str(c.get("name") or "a contact").strip()
                 out.append({"date": d, "kind": "followup", "title": f"Follow up: {who} ({firm})",
                             "firm": firm, "url": "", "uid": _uid("followup", key, who, d)})
+    for mod_name in EXTRA_SOURCES:
+        try:
+            mod = importlib.import_module(mod_name)
+            extra = mod.events(web, name)
+        except ImportError:
+            continue
+        except Exception as e:
+            print(f"calendar: {mod_name} skipped: {type(e).__name__}", file=sys.stderr)
+            continue
+        for e in extra or []:
+            if isinstance(e, dict) and _day(e.get("date")) and e.get("title") and e.get("uid"):
+                out.append(e)
     out.sort(key=lambda e: (e["date"], e["kind"], e["title"].casefold()))
     return out
 
@@ -126,6 +142,9 @@ def ics(evts, now=None):
         url = e.get("url", "")
         if _safe_url(url):
             lines.append(f"URL:{url}")
+        prep = e.get("prep_url", "")
+        if _safe_url(prep):
+            lines.append(f"DESCRIPTION:{_esc('Prep: ' + prep)}")
         lines.append("END:VEVENT")
     lines.append("END:VCALENDAR")
     return "".join(fold(l) + "\r\n" for l in lines)

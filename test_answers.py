@@ -537,7 +537,7 @@ class WebRuleTesterTests(unittest.TestCase):
         # The new per-person iCIMS key is visible as a set/unset flag, without changing answers.
         old_secrets, new_secrets = replies[0][-1]["secrets"], replies[1][-1]["secrets"]
         self.assertEqual({k: v for k, v in new_secrets.items() if k not in old_secrets},
-                         {"ICIMS_PASSWORD": False})
+                         {"ICIMS_PASSWORD": False, "ANTHROPIC_API_KEY": False})  # M0 added the AI key
         replies[1][-1]["secrets"] = {k: v for k, v in new_secrets.items() if k in old_secrets}
         self.assertEqual(replies[0], replies[1])
 

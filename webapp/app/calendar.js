@@ -6,26 +6,32 @@ const CA={events:null,for:null,loading:false,error:"",y:null,m:null,at:0};
 const pad=n=>String(n).padStart(2,"0");
 const MONTHS=["January","February","March","April","May","June","July","August","September","October","November","December"];
 const DAYS=["Mon","Tue","Wed","Thu","Fri","Sat","Sun"];
-const KIND={deadline:"Deadline",interview:"Interview",followup:"Follow up"};  /* job closing dates come as "deadline" (T11) */
+const KIND={deadline:"Deadline",interview:"Interview",followup:"Follow up",assessment:"Assessment due",opens:"Opens (est.)"};  /* job closing dates come as "deadline" (T11) */
+/* Later features: HO.calendarKind(key,label) adds a kind (style it with .cal-<key> in your own css);
+   HO.calendarFilter is an array of fn(event)->bool, an event is drawn only when every one says true. */
+HO.calendarKind=(key,label)=>{if(/^[a-z][a-z0-9_]*$/.test(key||"")&&label)KIND[key]=String(label)};
+HO.calendarFilter=HO.calendarFilter||[];
+const shown=()=>(CA.events||[]).filter(e=>HO.calendarFilter.every(f=>{try{return f(e)!==false}catch(_){return true}}));
+const kindName=k=>KIND[k]||"Other";
 const todayStr=()=>{const d=new Date();return `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`};
 function ensure(){if(CA.y===null){const d=new Date();CA.y=d.getFullYear();CA.m=d.getMonth()}}
 function shift(n){ensure();const d=new Date(CA.y,CA.m+n,1);CA.y=d.getFullYear();CA.m=d.getMonth()}
 function grid(){
   const first=new Date(CA.y,CA.m,1),lead=(first.getDay()+6)%7,days=new Date(CA.y,CA.m+1,0).getDate();
-  const by={};for(const e of CA.events||[])(by[e.date] ||= []).push(e);
+  const by={};for(const e of shown())(by[e.date] ||= []).push(e);
   const cells=[];for(let i=0;i<lead;i++)cells.push('<div class="cal-cell cal-blank" aria-hidden="true"></div>');
   const t=todayStr();
   for(let d=1;d<=days;d++){const k=`${CA.y}-${pad(CA.m+1)}-${pad(d)}`,ev=by[k]||[];
     cells.push(`<div class="cal-cell ${k===t?"cal-today":""}" role="gridcell" aria-label="${esc(`${MONTHS[CA.m]} ${d}${ev.length?`, ${ev.length} item${ev.length===1?"":"s"}`:""}`)}">
-      <span class="cal-n">${d}</span>${ev.map(e=>`<span class="cal-ev cal-${e.kind}" title="${esc(e.title)}">${esc(KIND[e.kind])}: ${esc(e.firm||e.title)}</span>`).join("")}</div>`)}
+      <span class="cal-n">${d}</span>${ev.map(e=>`<span class="cal-ev cal-${e.kind}" title="${esc(e.title)}">${esc(kindName(e.kind))}: ${esc(e.firm||e.title)}</span>`).join("")}</div>`)}
   while(cells.length%7)cells.push('<div class="cal-cell cal-blank" aria-hidden="true"></div>');
   const rows=[];for(let i=0;i<cells.length;i+=7)rows.push(`<div class="cal-row" role="row">${cells.slice(i,i+7).join("")}</div>`);
   return `<div class="cal-grid" role="grid" aria-labelledby="calTitle"><div class="cal-row cal-head" role="row">${DAYS.map(d=>`<div role="columnheader">${d}</div>`).join("")}</div>${rows.join("")}</div>`;
 }
 function list(){
-  const pre=`${CA.y}-${pad(CA.m+1)}-`,ev=(CA.events||[]).filter(e=>e.date.startsWith(pre));
+  const pre=`${CA.y}-${pad(CA.m+1)}-`,ev=shown().filter(e=>e.date.startsWith(pre));
   if(!ev.length)return '<p class="s cal-empty">Nothing this month.</p>';
-  return `<ul class="cal-list">${ev.map(e=>`<li><span class="cal-dot cal-${e.kind}" aria-hidden="true"></span><span class="cal-date">${esc(fmtDate(e.date))}</span><span>${/^https:\/\//.test(e.url)?`<a href="${esc(e.url)}" target="_blank" rel="noopener">${esc(e.title)}</a>`:esc(e.title)}</span></li>`).join("")}</ul>`;
+  return `<ul class="cal-list">${ev.map(e=>`<li><span class="cal-dot cal-${e.kind}" aria-hidden="true"></span><span class="cal-date">${esc(fmtDate(e.date))}</span><span>${/^https:\/\//.test(e.url)?`<a href="${esc(e.url)}" target="_blank" rel="noopener">${esc(e.title)}</a>`:esc(e.title)}${/^https:\/\//.test(e.prep_url||"")?` <a class="cal-prep" href="${esc(e.prep_url)}" target="_blank" rel="noopener">Prep</a>`:""}</span></li>`).join("")}</ul>`;
 }
 function view(){
   ensure();
@@ -39,7 +45,7 @@ function view(){
      <h2 id="calTitle" aria-live="polite">${MONTHS[CA.m]} ${CA.y}</h2>
      <button class="btn small" type="button" data-cal="1" aria-label="Next month">→</button>
      <button class="btn small" type="button" data-cal="0">Today</button>
-     <span class="cal-legend s"><span class="cal-dot cal-deadline"></span>Deadline <span class="cal-dot cal-interview"></span>Interview <span class="cal-dot cal-followup"></span>Follow up</span></div>
+     <span class="cal-legend s">${Object.keys(KIND).map(k=>`<span class="cal-dot cal-${k}"></span>${esc(KIND[k])}`).join(" ")}</span></div>
     ${CA.events===null?'<p class="s">Loading…</p>':grid()+list()}</div>`;
 }
 async function load(){

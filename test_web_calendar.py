@@ -71,6 +71,34 @@ class CalendarScreenTests(Base):
         page.locator("#calTitle", has_text=self.title(today)).wait_for()
         self.assertEqual(self.errors, [])
 
+    def test_assessment_event_renders_with_its_label_and_prep_link(self):
+        import assessment_dates
+        nxt = month_after(date.today(), 1)
+        self.b = self.box([row("Example Capital", "new")])
+        assessment_dates.add(self.b.person, {"url": "https://x.test/a", "firm": "Example Capital", "vendor": "HireVue",
+                                             "due": nxt.replace(day=14).isoformat()})
+        self.w = self.web(self.b)
+        page = self.browser.new_page()
+        self.addCleanup(page.close)
+        self.errors = []
+        page.on("pageerror", lambda e: self.errors.append(str(e)))
+        page.goto(self.w.base)
+        page.locator('#nav [data-s="calendar"]').click()
+        page.locator(".cal-empty").wait_for()
+        page.locator('[data-cal="1"]').click()
+        page.locator("#calTitle", has_text=self.title(nxt)).wait_for()
+        self.assertIn("Assessment due: Example Capital", page.locator(".cal-grid .cal-assessment").first.inner_text())
+        self.assertIn("Assessment due: Example Capital (HireVue)", page.locator(".cal-list").inner_text())
+        self.assertEqual(page.locator(".cal-list a.cal-prep").get_attribute("href"), assessment_dates.PREP_LINKS["HireVue"])
+        # a later feature can hide kinds and add its own
+        page.evaluate("HO.calendarFilter.push(e=>e.kind!=='assessment')")
+        page.locator('[data-cal="0"]').click()
+        page.locator('[data-cal="1"]').click()
+        page.locator("#calTitle", has_text=self.title(nxt)).wait_for()
+        self.assertEqual(page.locator(".cal-grid .cal-ev").count(), 0)
+        self.assertEqual(page.evaluate("(()=>{HO.calendarKind('zz','Zed');return typeof HO.calendarKind})()"), "function")
+        self.assertEqual(self.errors, [])
+
     def test_export_link_downloads_ics_dark(self):
         page, _ = self.open(dark=True)
         with page.expect_download() as dl:

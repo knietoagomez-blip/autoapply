@@ -46,3 +46,25 @@ Normal runs pause before the final application submission so you can review the 
 Profiles, resumes, trackers, notes, and browser sign-ins stay on your computer and are excluded from Git. The app can optionally read connected mail for suggestions or verification codes; those mail features do not send, delete, or mark messages as read. Share logs or problem reports only after checking them for personal information.
 
 See the [Master Guide](START_HERE.md) for setup, safety controls, privacy details, migrations, and feature instructions.
+
+
+## New in December 2026
+This update adds the plumbing for AI drafts (your own Anthropic key, optional), firm headlines, assessment due dates on the Calendar and more settings. See START_HERE.md for each feature as it lands.
+
+### M1 Job tags
+_pending_
+
+### M2 Inbox reader
+_pending_
+
+### M3 Calendar additions
+_pending_
+
+### M4 Interview prep and drafts
+_pending_
+
+### M5 Essay warnings, fill counts, essays export
+_pending_
+
+### M6 Guided setup
+_pending_

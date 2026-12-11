@@ -73,6 +73,7 @@ ROUTES = {  # (method, path) -> "module.function"
     ("GET", "/api/firm-news"): "firm_news.handle_get",  # M0: headlines about a firm (Google News RSS, firm name only)
     # Dec 2026 update: each PR adds its routes directly under its own anchor and never edits the anchor lines.
     # ANCHOR M1
+    ("GET", "/api/job-tags"): "job_tags.handle_get",  # M1: class year and sponsorship tags per job link
 
     # ANCHOR M2
 

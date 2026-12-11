@@ -233,7 +233,7 @@ Short notes on each new feature. They are filled in as the features arrive.
 HandsOff can now use your own Anthropic key (Settings > Keys > AI drafts) for drafts you read and edit yourself. Nothing is sent or filled by itself. Firm headlines come from Google News and only the firm's name is sent.
 
 ### M1 Job tags
-_pending_
+**Class year and visa filters.** After a job search, Applications shows small badges such as Sophomores, No sponsorship and US work auth, taken from the posting text. Set your class year and whether you need visa sponsorship in Settings > Job filters. Applications then starts on your class year, and a box lets you hide jobs that say they won't sponsor. Jobs that say nothing are never hidden. These are hints from the words in the posting, so read the posting before you rely on them. Older jobs found before this update have no badges until a search sees them again.
 
 ### M2 Inbox reader
 _pending_

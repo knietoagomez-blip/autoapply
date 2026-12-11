@@ -71,4 +71,4 @@ Firms > a firm > Interview prep opens a printable page: about, recent headlines,
 - **Share fill counts** (Settings > Privacy, off by default). Counts only: job system, step reached, how many fields were filled or left blank. Never what you typed, never which jobs.
 
 ### M6 Guided setup
-_pending_
+Guided setup and resume import: the Get started card offers a short walkthrough. Importing from a resume PDF happens on your Mac (nothing uploaded, nothing kept), and only the details you tick are saved into blank fields.

@@ -99,6 +99,8 @@ ROUTES = {  # (method, path) -> "module.function"
     ("GET", "/api/essays/export"): "profile_edit.handle_essays_export",  # M5: handsoff-essays v1 for the extension
 
     # ANCHOR M6
+    ("POST", "/api/profile/import-resume"): "resume_import.handle_preview",  # M6
+    ("POST", "/api/profile/import-resume/apply"): "resume_import.handle_apply",  # M6
 
 }
 

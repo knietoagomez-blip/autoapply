@@ -9,8 +9,8 @@ from playwright.sync_api import sync_playwright
 import csvstore
 from test_approval import Base, REPO, row, echo_page_problems
 
-JS_NAMES = "theme sidebar charts celebrate logos bulk views export notify retry deadlines keys settings accounts details runconsole density focus palette ats programs email learn report howitworks doctor filled followup location version season thumb firstrun queue whatsnew secrets-move profileform profilecard scholarships gaps firms movemac calendar jobextras dropdown aikey jobtags inbox earlycal prep applybetter".split()
-CSS_NAMES = "theme sidebar charts celebrate logos bulk views notify retry deadlines keys settings accounts details runconsole density focus palette visual ats programs email learn report doctor howitworks filled followup location version season thumb firstrun queue whatsnew secrets-move profileform profilecard scholarships gaps firms movemac calendar jobextras dropdown aikey jobtags inbox earlycal prep applybetter".split()
+JS_NAMES = "theme sidebar charts celebrate logos bulk views export notify retry deadlines keys settings accounts details runconsole density focus palette ats programs email learn report howitworks doctor filled followup location version season thumb firstrun queue whatsnew secrets-move profileform profilecard scholarships gaps firms movemac calendar jobextras dropdown aikey jobtags inbox earlycal prep applybetter setupguide".split()
+CSS_NAMES = "theme sidebar charts celebrate logos bulk views notify retry deadlines keys settings accounts details runconsole density focus palette visual ats programs email learn report doctor howitworks filled followup location version season thumb firstrun queue whatsnew secrets-move profileform profilecard scholarships gaps firms movemac calendar jobextras dropdown aikey jobtags inbox earlycal prep applybetter setupguide".split()
 SLOTS = ["side-card", "overview-actions", "overview-after-stats", "overview-side", "apps-actions", "apps-above-table",
          "row-lead", "row-badges", "row-menu", "help", "settings", "discover-empty", "run-empty", "fits-head", "profile-side"]
 

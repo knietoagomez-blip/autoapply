@@ -391,7 +391,7 @@ def _gmail_messages(access, after):
         attachments = _gmail_calendar_attachments(access, item["id"], payload)
         if attachments:
             body = (body + "\n" + "\n".join(attachments))[:24000]
-        out.append((headers.get("subject", ""), body, headers.get("from", ""), headers.get("date", "")))
+        out.append((headers.get("subject", ""), body, headers.get("from", ""), headers.get("date", ""), item["id"]))
     return out
 
 
@@ -440,7 +440,7 @@ def _outlook_messages(access, after):
     if resp.status_code >= 400:
         raise ValueError("Outlook could not be scanned. Reconnect and check the Microsoft OAuth app's Mail.Read permission.")
     return [(m.get("subject", ""), m.get("body", {}).get("content", ""),
-             m.get("from", {}).get("emailAddress", {}).get("address", ""), m.get("receivedDateTime", ""))
+             m.get("from", {}).get("emailAddress", {}).get("address", ""), m.get("receivedDateTime", ""), m.get("id", ""))
             for m in resp.json().get("value", [])[:100]]
 
 
@@ -467,20 +467,34 @@ def scan(web, name, args):
     after = (dt.date.today() - dt.timedelta(days=days)).strftime("%Y/%m/%d")
     current = _read_queue(web, name); known = {x.get("id") for x in current}
     added = 0
+    every = []
+    connected = False
     for provider in _SCOPES:
         if not _load_token(name, provider):
             continue
+        connected = True
         access = _access(name, provider)
         try:
             messages = _gmail_messages(access, after) if provider == "gmail" else _outlook_messages(access, after)
         except requests.RequestException:
             raise ValueError(f"Could not reach {provider} email. Check your connection and try again.")
-        for subject, body, sender, received in messages:
+        every.extend(messages)
+        for msg in messages:
+            subject, body, sender, received = msg[:4]
             row = _suggest(subject, body, sender, received, provider)
             if row and row["id"] not in known:
                 current.insert(0, row); known.add(row["id"]); added += 1
     _write_queue(web, name, current)
-    return {"added": added, "suggestions": current}
+    outcomes = {"auto": 0, "suggested": 0}
+    try:  # M2: set outcomes from the same messages; never lets a problem here break the scan
+        import inbox_outcomes
+        if not connected and inbox_outcomes.imap_available(web, name):
+            every = inbox_outcomes.imap_messages(web, name, days)  # read-only IMAP fallback (BODY.PEEK)
+        if every:
+            outcomes = inbox_outcomes.process(web, name, every)
+    except Exception as exc:
+        print(f"[inbox] outcomes skipped: {type(exc).__name__}", flush=True)
+    return {"added": added, "suggestions": current, "outcomes": outcomes}
 
 
 def review(web, name, args):

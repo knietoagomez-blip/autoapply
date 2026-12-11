@@ -163,7 +163,8 @@ Plan: /mnt/project-files/plans/brainstorm-build-2026-12-11/PLAN.md. Each PR fill
 _pending_
 
 ### M2 Inbox reader
-_pending_
+`inbox_outcomes.py` (+ `webapp/app/inbox.js/.css`, `test_inbox_outcomes.py`, `test_web_inbox.py`, `tests/fixtures/inbox/`). `email_integration.scan()` passes every message (subject, body, sender, received, message id) to `inbox_outcomes.process()` inside try/except; scan returns `outcomes: {auto, suggested}`. `classify()`: offer > rejected > superday > first_round > assessment > received; vendor from link hosts; `due` from "complete by" / "within N days". `match()` needs ONE sent or interviewing row (sender name, `firm_domains.yaml`, `firm_info` website, subject prefix; ATS sender domains only when the firm is named in the text; role words narrow several jobs at one firm). Auto-set only when `prefs.inbox_auto` (default on), strong wording, unique match, and the outcome is blank or equals the value HandsOff set (ledger `auto`). A hand-set outcome is never overwritten, no downgrades, offer and "received" are suggestions only. Writes go through `web.annotate`. Assessment due dates go to `assessment_dates`. Ledger `profiles/<n>/inbox_outcomes.json` (0600, git-ignored, not in support reports). IMAP fallback: `select("INBOX", readonly=True)`, `BODY.PEEK[]`, app password from secret_store or secrets.env. GET/POST `/api/inbox` (apply / dismiss / undo; undo only while the cell still equals the auto value). Page: overview-side card, "From email" badge, Settings > Inbox reader, scan every 6 h while open.
+
 
 ### M3 Calendar additions
 _pending_

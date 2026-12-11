@@ -55,7 +55,8 @@ This update adds the plumbing for AI drafts (your own Anthropic key, optional), 
 _pending_
 
 ### M2 Inbox reader
-_pending_
+HandsOff can read your recruiting email (read-only) and set outcomes like assessment, first round, superday or rejected on the matching job. Sure matches are set for you with an Undo; offers and "we received your application" are only suggested. An outcome you set yourself is never changed. Settings > Inbox reader turns it off.
+
 
 ### M3 Calendar additions
 _pending_

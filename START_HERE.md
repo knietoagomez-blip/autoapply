@@ -236,7 +236,8 @@ HandsOff can now use your own Anthropic key (Settings > Keys > AI drafts) for dr
 _pending_
 
 ### M2 Inbox reader
-_pending_
+**Inbox reader.** Connect Gmail or Outlook in Settings > Email (or give an email app password), then Settings > Inbox reader > Scan now. HandsOff only reads mail; it never sends, deletes or marks anything. For each job you have sent it looks for assessments, interview invitations, offers and rejections. Sure matches are set on the job for you and listed under "From your inbox" on Overview with an Undo. Anything unsure, every offer, and "we received your application" emails are suggestions: Apply or Dismiss. Outcomes you set yourself are never overwritten. Assessment due dates appear on the Calendar. Turn off the automatic part in Settings > Inbox reader.
+
 
 ### M3 Calendar additions
 _pending_

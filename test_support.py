@@ -241,6 +241,15 @@ class SupportTests(Base):
         self.assertNotIn("secret-draft-zz", "\n".join(files.values()))
         self.assertNotIn("secret-ty-zz", "\n".join(files.values()))
 
+    def test_essay_log_and_fill_count_files_never_reach_a_report(self):  # M5
+        (self.box_.person / "essay_log.json").write_text('[{"firm": "secret-essay-firm-zz"}]', encoding="utf-8")
+        for n in ("install_id", "fill_stats_outbox.json"):
+            (self.box_.root / n).write_text("secret-install-zz", encoding="utf-8")
+        files = self.zipped(self.build())
+        self.assertFalse(any(n in ("essay_log.json", "install_id", "fill_stats_outbox.json") for n in files))
+        self.assertNotIn("secret-essay-firm-zz", "\n".join(files.values()))
+        self.assertNotIn("secret-install-zz", "\n".join(files.values()))
+
     def test_counts_file_has_counts_only(self):
         counts = self.zipped(self.build())["tracker-counts.json"]
         self.assertNotIn("http", counts)

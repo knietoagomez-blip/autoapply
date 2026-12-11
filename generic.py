@@ -912,15 +912,22 @@ FILE_NEAR_JS = """el => {
 }"""
 
 
-def desk_resume(profile, done):
+def desk_resume(profile, done, page=None):
     """R16: the resume for this job's desk (resumes_by_desk), or None. Looked up once per application;
-    the answer is kept in `done` as "resume-pick:<path>" ("resume-pick:" = none)."""
+    the answer is kept in `done` as "resume-pick:<path>" ("resume-pick:" = none).
+    M5: when the desk and title match nothing, the posting words on the page (first 20,000 characters, read once) are tried."""
     for item in done:
         if isinstance(item, str) and item.startswith("resume-pick:"):
             return item[len("resume-pick:"):] or None
     first = None
     try:
-        first, why = resume_pick.choose(profile, placeholders.current(), paths.ACTIVE.dir)
+        job = dict(placeholders.current() or {})
+        if page is not None and resume_pick.settings(profile):
+            try:
+                job["desc"] = page.locator("body").inner_text(timeout=3000)[:20000]
+            except Exception:
+                pass
+        first, why = resume_pick.choose(profile, job, paths.ACTIVE.dir)
         if why:
             print(f"  note: {why}")
     except Exception:
@@ -941,7 +948,7 @@ def upload_files(page, profile, done):
             if kind not in KIND_PATH or kind in done:
                 continue
             allowed, max_bytes = file_limits.limits(inp.evaluate(FILE_NEAR_JS), inp.get_attribute("accept"))
-            first = desk_resume(profile, done) if kind == "resume" else None
+            first = desk_resume(profile, done, page) if kind == "resume" else None
             path, why = file_limits.pick(kind, profile, allowed, max_bytes, first)
             if why:  # "PDF only" / "1MB max" and none of her files fit: leave it to her
                 print(f"  can't upload: {why}")

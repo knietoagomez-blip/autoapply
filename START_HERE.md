@@ -252,7 +252,13 @@ HandsOff can now use your own Anthropic key (Settings > Keys > AI drafts) for dr
 **Thank-you notes.** For 14 days after an interview date you saved on Firms, the Overview shows a Thank-you notes card. Draft makes a plain template, with no key needed. Draft with AI uses your key. Copy it and send it yourself. HandsOff never sends it.
 
 ### M5 Essay warnings, fill counts, essays export
-_pending_
+**Same essay warning.** If you use the same essay answer for one firm's different desks, the pause screen says so and the job gets a "Same essay" badge. Check that it still fits.
+
+**Resume per desk.** In Profile, "Resume per desk" lets you pick a resume file for IB, S&T and other kinds of job. Put the files in your HandsOff folder first.
+
+**Essays in Chrome.** In Profile, "Use your essays in Chrome" downloads your saved essays as a file. Import it in the HandsOff Chrome extension. It stays on your computer.
+
+**Share fill counts.** Settings > Privacy. Off unless you turn it on. It sends counts only: job system, step reached, how many fields were filled or left blank. Never what you typed, never which jobs.
 
 ### M6 Guided setup
 _pending_

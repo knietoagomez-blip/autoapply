@@ -93,6 +93,10 @@ ROUTES = {  # (method, path) -> "module.function"
     ("POST", "/api/thankyou"): "thankyou.handle_post",  # M4: draft / copied / dismiss; nothing is sent
 
     # ANCHOR M5
+    ("GET", "/api/essay-dupes"): "essay_log.handle_get",  # M5: same essay sent to one firm for another desk
+    ("GET", "/api/profile/resumes-by-desk"): "profile_edit.handle_resumes_get",  # M5
+    ("POST", "/api/profile/resumes-by-desk"): "profile_edit.handle_resumes_post",  # M5
+    ("GET", "/api/essays/export"): "profile_edit.handle_essays_export",  # M5: handsoff-essays v1 for the extension
 
     # ANCHOR M6
 

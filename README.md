@@ -61,7 +61,7 @@ _pending_
 _pending_
 
 ### M4 Interview prep and drafts
-_pending_
+Firms > a firm > Interview prep opens a printable page: about, recent headlines, your jobs there, technical topics by desk to tick off, behavioral questions, your contacts and notes, and assessments. It can also draft a "Why this firm" answer. After an interview, the Overview offers a thank-you note you can edit and copy. Drafts need your own Anthropic key (Settings > Keys). They are only shown to you: HandsOff never sends, fills or saves them by itself.
 
 ### M5 Essay warnings, fill counts, essays export
 _pending_

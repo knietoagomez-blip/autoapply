@@ -169,7 +169,7 @@ _pending_
 _pending_
 
 ### M4 Interview prep and drafts
-_pending_
+`prep.py` (GET `/api/prep?firm=`): one dict per firm: about (firm_info), news (firm_news), jobs with roles, desks, technicals per role from `prep_technicals.yaml` (own wording, needs Ken's review; `reviewed_by` blank), behavioral list, contacts / notes / interviews (firm_notes), assessments, saved drafts. Read only. `why_firm.py` (POST `/api/prep/why`, `/api/prep/why/save-essay`): "Why this firm" draft through `ai_client`; the prompt holds only the firm's about text (1,200 chars), up to 8 headlines, the desk and profile `school` / `major` / `class_year`; asks for `[check]` marks; stores `drafts.json` (newest 200); Save as essay refuses text with `[check]` left, goes through `profile_edit._save` (409 during a run). `thankyou.py` (GET/POST `/api/thankyou`): interviews dated today-14 to yesterday with no draft or dismissal; template by default, `ai: true` sends only firm, date, contact, round note, first name; `thankyou.json`. `draft_store.py` = shared atomic 0600 JSON store. Drafts are never filled, saved or sent by themselves; `outreach.write_draft/send` stay unbuilt. UI `webapp/app/prep.js/.css`: "Interview prep" button in `firm-detail`, `#prepDlg`, "Thank-you notes" card in `overview-side`. Tests: test_prep, test_why_firm, test_thankyou, test_web_prep, test_support (drafts files never in a report).
 
 ### M5 Essay warnings, fill counts, essays export
 _pending_

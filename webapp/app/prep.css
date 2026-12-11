@@ -1,0 +1,22 @@
+/* M4: interview prep dialog and thank-you card */
+.prep-dialog{width:min(900px,96vw);height:calc(100vh - 32px);max-height:none;padding:0;overflow:hidden}
+.prep-dialog[open]{display:flex;flex-direction:column}
+.prep-body{flex:1;overflow:auto;padding:20px 24px}
+.prep-head{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:8px}
+.prep-head h2{margin:0}
+.prep-sec{margin:18px 0;padding-top:10px;border-top:1px solid var(--line,rgba(0,0,0,.15))}
+.prep-sec h3{margin:0 0 8px}
+.prep-sec h4{margin:12px 0 4px}
+.prep-list,.prep-checks{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:6px}
+.prep-checks label{display:flex;gap:8px;align-items:baseline;cursor:pointer}
+.prep-why{display:flex;flex-direction:column;gap:8px;align-items:flex-start}
+.prep-why .firm-text{width:100%}
+.prep-notes{white-space:pre-wrap}
+.ty-card .ty-row{display:flex;flex-direction:column;gap:6px;padding:8px 0;border-top:1px solid var(--line,rgba(0,0,0,.12))}
+.ty-card .firm-text{width:100%}
+@media print{
+  body>*:not(#prepDlg){display:none!important}
+  .prep-dialog{position:static;width:auto;height:auto;overflow:visible;border:0;box-shadow:none}
+  .prep-body{overflow:visible;padding:0}
+  .prep-head .row,.prep-why,#prepDlg button{display:none!important}
+}

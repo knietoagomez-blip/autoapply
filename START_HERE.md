@@ -242,7 +242,11 @@ _pending_
 _pending_
 
 ### M4 Interview prep and drafts
-_pending_
+**Interview prep.** On Firms, pick a firm and press Interview prep. You get a short about, recent headlines, the jobs you have there, technical topics for each desk (tick them off as you study), behavioral questions, your notes and any assessment dates. Print it if you like.
+
+**"Why this firm" draft.** Pick a desk and press Draft. HandsOff sends Claude only the firm's description and headlines, the desk, and your school, major and class year. The text appears in a box you can edit. Words marked [check] are guesses: verify or delete them. Save as essay adds it to your Profile essays, only when you press it. It needs your Anthropic key in Settings > Keys.
+
+**Thank-you notes.** For 14 days after an interview date you saved on Firms, the Overview shows a Thank-you notes card. Draft makes a plain template, with no key needed. Draft with AI uses your key. Copy it and send it yourself. HandsOff never sends it.
 
 ### M5 Essay warnings, fill counts, essays export
 _pending_

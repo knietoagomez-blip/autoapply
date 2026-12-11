@@ -352,9 +352,12 @@ def _may_auto(prefs_on, kind, cur, led_auto, url, no_auto):
         return False, "This kind is always your call."
     if url in no_auto:
         return False, "You undid an automatic change for this job."
+    mine = led_auto.get(url, {}).get("outcome")
+    if mine and mine != cur:  # HandsOff set it once and the person changed (or cleared) it since
+        return False, "You set this outcome yourself."
     if cur == "":
         return True, ""
-    if led_auto.get(url, {}).get("outcome") != cur:
+    if mine != cur:
         return False, "You set this outcome yourself."
     if cur == "rejected":
         return False, "Already rejected."

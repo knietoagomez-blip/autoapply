@@ -156,6 +156,14 @@ class AutoTests(Mixin, Base):
         self.assertEqual(self.rows()[url("Acme Capital")]["outcome"], "assessment")
         self.assertEqual(len(self.ledger()["suggestions"]), 1)
 
+    def test_an_outcome_the_person_cleared_stays_blank(self):  # W2M review
+        self.setup_web([sent_row()])
+        self.process(msg("first_round"))
+        self.hand_set(url("Acme Capital"), "")  # the person cleared HandsOff's value by hand
+        self.process(msg("superday", id="m-2"))
+        self.assertEqual(self.rows()[url("Acme Capital")]["outcome"], "")
+        self.assertEqual(self.ledger()["suggestions"][0]["kind"], "superday")
+
     def test_our_own_value_can_move_up_but_never_down(self):
         self.setup_web([sent_row()])
         self.process(msg("first_round"))

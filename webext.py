@@ -86,6 +86,11 @@ ROUTES = {  # (method, path) -> "module.function"
     ("POST", "/api/assessments"): "assessments_api.handle_post",  # M3
 
     # ANCHOR M4
+    ("GET", "/api/prep"): "prep.handle_get",  # M4: interview prep page for one firm
+    ("POST", "/api/prep/why"): "why_firm.handle_why",  # M4: "why this firm" draft (needs a key and a click)
+    ("POST", "/api/prep/why/save-essay"): "why_firm.handle_save_essay",  # M4: only a click saves it as an essay
+    ("GET", "/api/thankyou"): "thankyou.handle_get",  # M4
+    ("POST", "/api/thankyou"): "thankyou.handle_post",  # M4: draft / copied / dismiss; nothing is sent
 
     # ANCHOR M5
 

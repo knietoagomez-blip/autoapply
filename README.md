@@ -62,7 +62,7 @@ HandsOff can read your recruiting email (read-only) and set outcomes like assess
 The Calendar can show estimated opening dates for early programs (guessed from last year, or stated by the firm), a "Suggested early programs" card on Programs with Add to Programs, and assessment due dates added from an application's menu. Programs stay tracking only.
 
 ### M4 Interview prep and drafts
-_pending_
+Firms > a firm > Interview prep opens a printable page: about, recent headlines, your jobs there, technical topics by desk to tick off, behavioral questions, your contacts and notes, and assessments. It can also draft a "Why this firm" answer. After an interview, the Overview offers a thank-you note you can edit and copy. Drafts need your own Anthropic key (Settings > Keys). They are only shown to you: HandsOff never sends, fills or saves them by itself.
 
 ### M5 Essay warnings, fill counts, essays export
 _pending_

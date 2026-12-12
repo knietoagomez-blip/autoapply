@@ -10,7 +10,9 @@
   const YEARS=["freshman","sophomore","junior","senior"];
   const PLURAL={freshman:"Freshmen",sophomore:"Sophomores",junior:"Juniors",senior:"Seniors",graduate:"Grad students"};
   const T={tags:{},prefs:null,forPerson:null,at:0};
-let qt=null;const quiet=()=>{clearTimeout(qt);if((typeof menuOpen==="function"&&menuOpen())||document.querySelector("dialog[open]")){qt=setTimeout(quiet,400);return}render()};  // background loads never close an open row menu or dialog
+/* background loads redraw only a screen that shows their data, and never under an open row menu, an open dialog or a box being typed in */
+let qt=null;const quiet=(...screens)=>{clearTimeout(qt);if(screens.length&&!screens.includes(S.screen))return;const a=document.activeElement;
+  if((typeof menuOpen==="function"&&menuOpen())||document.querySelector("dialog[open]")||(a&&a.closest&&a.closest("#view")&&a.matches("input,textarea,select,[contenteditable]"))){qt=setTimeout(()=>quiet(...screens),400);return}render()};
   const cy=()=>{const v=S.cy!==undefined?S.cy:(T.prefs&&T.prefs.class_year)||"";return v==="any"?"":v};
   const tagOf=r=>T.tags[r.url]||null;
   const classOk=r=>{const c=cy(),t=tagOf(r);return!c||!t||!t.class_years.length||t.class_years.includes(c)};

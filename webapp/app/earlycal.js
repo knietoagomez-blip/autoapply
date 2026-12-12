@@ -5,7 +5,9 @@
 (()=>{
 const ES={items:null,for:null,loading:false,error:"",open:false};
 const on=()=>localGet("opens")!=="0";
-let qt=null;const quiet=()=>{clearTimeout(qt);if((typeof menuOpen==="function"&&menuOpen())||document.querySelector("dialog[open]")){qt=setTimeout(quiet,400);return}render()};  // background loads never close an open row menu or dialog
+/* background loads redraw only a screen that shows their data, and never under an open row menu, an open dialog or a box being typed in */
+let qt=null;const quiet=(...screens)=>{clearTimeout(qt);if(screens.length&&!screens.includes(S.screen))return;const a=document.activeElement;
+  if((typeof menuOpen==="function"&&menuOpen())||document.querySelector("dialog[open]")||(a&&a.closest&&a.closest("#view")&&a.matches("input,textarea,select,[contenteditable]"))){qt=setTimeout(()=>quiet(...screens),400);return}render()};
 HO.calendarFilter.push(e=>e.kind!=="opens"||on());
 
 /* ----- Calendar ----- */
@@ -27,7 +29,7 @@ async function load(){
   try{const j=await api("/api/early-programs");if(who!==S.person)return;ES.items=j.items;ES.error=""}
   catch(e){if(who!==S.person)return;ES.items=[];ES.error=e.message}
   finally{ES.loading=false;ES.for=who}
-  if(S.screen==="programs")quiet();
+  quiet("programs");
 }
 function card(){
   if(ES.for!==S.person&&!ES.loading)load();

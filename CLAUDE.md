@@ -154,7 +154,21 @@ wait_until_stable -> if the form is in an iframe (EMBED_HOSTS: iCIMS, Taleo, Suc
 
 
 ## Dec 2026 update
-Plan: /mnt/project-files/plans/brainstorm-build-2026-12-11/PLAN.md. Each PR fills only its own `###` section below.
+Plan: /mnt/project-files/plans/brainstorm-build-2026-12-11/PLAN.md. Each PR filled its own `###` section below (all M0 to M6 landed; R1 swept them).
+
+New modules, one line each (details in the sections below):
+- `job_end.py` (M0): listeners run after a job's status is set (`essay_log`, `fill_stats`).
+- `assessment_dates.py` (M0) / `assessments_api.py` (M3): assessment due dates store and its `/api/assessments` route.
+- `ai_client.py` (M0) + `webapp/app/aikey.js` (Settings > Keys > AI drafts): Claude calls with the person's own key.
+- `draft_store.py` (M4): shared 0600 atomic JSON store for drafts.
+- `firm_news.py` (M0): Google News headlines per firm.
+- `job_tags.py` + `jobtags.js` (M1): class year / sponsorship / US auth tags and filters.
+- `inbox_outcomes.py` + `inbox.js` (M2): outcomes read from recruiting email.
+- `opens_soon.py`, `early_programs.py`, `early_calendar.json` + `earlycal.js` (M3): estimated openings and early programs.
+- `prep.py`, `why_firm.py`, `thankyou.py`, `prep_technicals.yaml` + `prep.js` (M4): interview prep and drafts.
+- `essay_log.py`, `fill_stats.py` + `applybetter.js` (M5): same-essay warnings, opt-in fill counts, essays export.
+- `resume_import.py` + `setupguide.js` (M6): guided setup and resume import.
+- `cloud_public.json` (M0): public cloud url + anon key for fill counts (empty = off).
 
 ### M0 Foundation (hooks, AI client, news, assessment store)
 `job_end.py`: `after(folder, job)` runs each module in `LISTENERS` (`essay_log`, `fill_stats`; a missing module is skipped, any error is swallowed to one stderr line) with `on_job_end(folder, job)`; `apply.set_result` calls it after the status is set. `assessment_dates.py`: `profiles/<n>/assessments.json` (0600, atomic; `add` dedupes on url + vendor and the later due date wins; `set_done`, `remove`, `events`), `PREP_LINKS` = the vendor's own practice page (verified Dec 11; vendors without one have none). `ai_client.py`: `complete(web, name, system, user, max_tokens)` with the person's own `ANTHROPIC_API_KEY` (env, root secrets.env, person's secrets.env; Settings > Keys > AI drafts), model `claude-sonnet-5-5`, `output_config.effort=medium`, no temperature, beta `server-side-fallback-2026-07-01` with `fallbacks="default"`; refusal = error; em dashes become commas; `HANDSOFF_NO_AI=1` = fixed fake text; `use_transport(fn)` for tests. Callers send named fields only, never profile.yaml whole. Drafts are only shown, never filled or sent. `firm_news.py`: `GET /api/firm-news?firm=` headlines from Google News RSS (firm name only; 8 items, 60 days; cache `firm-news.json` 24 h / 6 h; `HANDSOFF_NO_NEWS=1`). `calendar_feed.EXTRA_SOURCES` (`assessment_dates`, `opens_soon`) add events (optional `prep_url`, written to the .ics DESCRIPTION); calendar.js has `HO.calendarKind(key,label)` and `HO.calendarFilter`; firms.js has the `firm-detail` slot. `prefs.py` now holds `class_year`, `needs_sponsorship`, `fill_stats`, `inbox_auto`, `opens_all`, `terms_ack` besides roles (POST merges only the keys sent). `cloud_public.json` = `{url, anon_key}` public values for cloud reporting (empty = off). webext.py and index.html carry `ANCHOR M1..M6` lines: add your routes / script / link tags directly under your anchor. requirements.txt adds `anthropic==2.20.0` (API version 2026-10-21, httpx2) and `pypdf` (one env rebuild).

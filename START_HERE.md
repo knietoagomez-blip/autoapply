@@ -227,7 +227,7 @@ For project context and implementation details, see [CLAUDE.md](CLAUDE.md). For 
 
 
 ## New in December 2026
-Short notes on each new feature. They are filled in as the features arrive.
+Short notes on each new feature.
 
 ### Behind the scenes
 HandsOff can now use your own Anthropic key (Settings > Keys > AI drafts) for drafts you read and edit yourself. Nothing is sent or filled by itself. Firm headlines come from Google News and only the firm's name is sent.

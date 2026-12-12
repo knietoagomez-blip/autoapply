@@ -46,7 +46,7 @@
   HO.slot("apps-above-table",()=>{
     if(!T.prefs||!Object.keys(T.tags).length)return"";
     const c=cy();
-    const sel=`<label for="cyFilter">Class year</label><select class="sel" id="cyFilter"><option value="any" ${c?"":"selected"}>Any</option>${YEARS.map(y=>`<option value="${y}" ${c===y?"selected":""}>${esc(y[0].toUpperCase()+y.slice(1))}</option>`).join("")}</select>`;
+    const sel=`<label for="cyFilter">Class year</label><select class="sel" id="cyFilter"><option value="any" ${c?"":"selected"}>Any</option>${YEARS.concat(c==="graduate"?["graduate"]:[]).map(y=>`<option value="${y}" ${c===y?"selected":""}>${esc(y[0].toUpperCase()+y.slice(1))}</option>`).join("")}</select>`;
     const sp=T.prefs.needs_sponsorship?`<label class="jt-check"><input type="checkbox" id="nosponFilter" ${S.nospon?"checked":""}> Hide jobs that won't sponsor</label>`:"";
     return `<div class="locbar jt-bar">${sel}${sp}</div>`;
   },24);

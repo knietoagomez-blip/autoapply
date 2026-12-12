@@ -84,6 +84,12 @@ class Thanks(unittest.TestCase):
         with self.assertRaises(ValueError):
             thankyou.draft(self.w, "p", "Acme Capital", "2026-13-40")
 
+    def test_dismiss_checks_the_request_too(self):  # W2M review: route input is validated before anything is stored
+        for firm, d in (("Acme Capital", "soon"), ("Acme Capital", None), ("", day(-1)), ("A" * 201, day(-1))):
+            with self.subTest(firm=firm[:10], d=d), self.assertRaises(ValueError):
+                thankyou.handle_post(self.w, "p", {"action": "dismiss", "firm": firm, "date": d})
+        self.assertEqual(thankyou.load(self.w.dir), [])
+
 
 if __name__ == "__main__":
     unittest.main()

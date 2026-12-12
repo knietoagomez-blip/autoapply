@@ -497,7 +497,8 @@ def handle_resumes_post(web, name, args):
             raise Conflict("profile.yaml changed since this page loaded. Reload and try again.")
         mapping = {k: v for k, v in mapping.items() if k or v}
         have = set(_files(web.folder(name)))
-        was = {str(k): str(v) for k, v in ((_load(raw).get(MAPPING_BLOCK)) or {}).items()}
+        old = _load(raw).get(MAPPING_BLOCK)
+        was = {str(k): str(v) for k, v in old.items()} if isinstance(old, dict) else {}
         for k, v in mapping.items():
             if v != was.get(k) and v not in have:
                 raise ValueError(f"Pick {v or 'a resume'} from the files in your folder.")

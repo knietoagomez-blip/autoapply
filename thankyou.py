@@ -85,15 +85,23 @@ def ai_draft(web, name, firm, day, contact, note, me):
     return {"subject": subject or f"Thank you, {firm}", "body": body}
 
 
-def draft(web, name, firm, day, contact="", ai=False, today=None):
+def _check(firm, day):
+    """(firm, day) from a request: a firm name up to 200 characters and a real YYYY-MM-DD date."""
     firm = str(firm or "").strip()
-    contact = str(contact or "").strip()[:200]
+    day = str(day or "")
     try:
-        date.fromisoformat(str(day))
+        if len(day) != 10 or date.fromisoformat(day).isoformat() != day:
+            raise ValueError
     except ValueError:
-        raise ValueError("Pick a valid interview date.")
-    if not firm_notes.key(firm):
+        raise ValueError("Pick a valid interview date.") from None
+    if not firm_notes.key(firm) or len(firm) > 200:
         raise ValueError("Pick a firm.")
+    return firm, day
+
+
+def draft(web, name, firm, day, contact="", ai=False, today=None):
+    firm, day = _check(firm, day)
+    contact = str(contact or "").strip()[:200]
     folder = web.folder(name)
     me = first_name(folder)
     note = ""
@@ -114,6 +122,7 @@ def draft(web, name, firm, day, contact="", ai=False, today=None):
 def set_status(web, name, firm, day, status):
     if status not in STATUSES:
         raise ValueError("Unknown status.")
+    firm, day = _check(firm, day)
     folder = web.folder(name)
     i = _id(firm, day)
     with draft_store.LOCK:

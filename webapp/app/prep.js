@@ -92,7 +92,7 @@ document.addEventListener("click",e=>{const b=e.target.closest("[data-prep-open]
 function load(){
   if(T.loading||!S.person)return;
   const who=S.person;T.loading=true;
-  api("/api/thankyou").then(r=>{T.data=r},()=>{T.data={due:[],drafts:[]}}).then(()=>{T.loading=false;T.for=who;if(S.person===who&&S.screen==="overview"&&!document.querySelector("dialog[open]"))render()});
+  api("/api/thankyou").then(r=>{T.data=r},()=>{T.data={due:[],drafts:[]}}).then(()=>{T.loading=false;T.for=who;if(S.person===who&&S.screen==="overview"&&!document.querySelector("dialog[open]")&&!(typeof menuOpen==="function"&&menuOpen()))render()});
 }
 function tcard(){
   if(T.for!==S.person){load();return ""}

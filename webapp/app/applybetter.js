@@ -9,16 +9,17 @@ const DEFAULT_PATTERNS={"IB":"IB|investment banking","S&T":"S&T|sales|trading","
   "Consulting":"consulting","SWE":"software|engineer","Other":""};
 const X={dupes:null,urls:new Set(),resumes:null,draft:null,prefs:null,person:null,err:"",busy:false};
 const when=s=>{const d=new Date(String(s||"")+"T12:00:00");return isNaN(d)?"":d.toLocaleDateString(undefined,{month:"short",day:"numeric"})};
+let qt=null;const quiet=()=>{clearTimeout(qt);if((typeof menuOpen==="function"&&menuOpen())||document.querySelector("dialog[open]")){qt=setTimeout(quiet,400);return}render()};  // background loads never close an open row menu or dialog
 
 async function loadUrls(){
   try{const j=await api("/api/essay-dupes");X.urls=new Set(j.urls||[]);X.dupes=j.warnings||[]}catch(e){X.urls=new Set();X.dupes=[]}
-  render();
+  quiet();
 }
 async function loadResumes(){
   X.person=S.person;X.err="";
   try{const j=await api("/api/profile/resumes-by-desk");if(X.person!==S.person)return;X.resumes=j;X.draft=j.rows.map(r=>({...r}))}
   catch(e){X.err=e.message;X.resumes=null}
-  render();
+  quiet();
 }
 async function loadPrefs(){try{X.prefs=await api("/api/prefs")}catch(e){X.prefs=null}paintFill()}
 

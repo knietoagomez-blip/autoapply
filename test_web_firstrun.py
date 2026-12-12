@@ -82,6 +82,13 @@ class WebFirstRun(Base):
         self.assertEqual(page.locator(".firstrun-card").count(), 1)
         self.assertIn("0 of 4 steps done", page.locator(".firstrun-card").inner_text())
 
+    def test_an_open_checklist_stays_open_when_the_sidebar_redraws(self):  # W2M review: late loads redraw the card
+        _, _, page, _ = self.open()
+        page.locator(".firstrun-card [data-fr-toggle]").click()
+        page.evaluate("()=>renderSide()")
+        self.assertEqual(page.locator(".firstrun-card [data-fr-toggle]").get_attribute("aria-expanded"), "true")
+        self.assertTrue(page.locator("#firstrun-body").is_visible())
+
     # ---- M6: guided setup ----
     def test_card_offers_guided_setup_until_terms_are_accepted(self):
         _, web, page, _ = self.open()

@@ -10,6 +10,7 @@
   const YEARS=["freshman","sophomore","junior","senior"];
   const PLURAL={freshman:"Freshmen",sophomore:"Sophomores",junior:"Juniors",senior:"Seniors",graduate:"Grad students"};
   const T={tags:{},prefs:null,forPerson:null,at:0};
+let qt=null;const quiet=()=>{clearTimeout(qt);if((typeof menuOpen==="function"&&menuOpen())||document.querySelector("dialog[open]")){qt=setTimeout(quiet,400);return}render()};  // background loads never close an open row menu or dialog
   const cy=()=>{const v=S.cy!==undefined?S.cy:(T.prefs&&T.prefs.class_year)||"";return v==="any"?"":v};
   const tagOf=r=>T.tags[r.url]||null;
   const classOk=r=>{const c=cy(),t=tagOf(r);return!c||!t||!t.class_years.length||t.class_years.includes(c)};
@@ -27,7 +28,7 @@
       if(who!==S.person)return;
       const changed=JSON.stringify(t.tags)!==JSON.stringify(T.tags)||JSON.stringify(p)!==JSON.stringify(T.prefs);
       T.tags=t.tags||{};T.prefs=p;
-      if(changed&&(S.screen==="apps"||S.screen==="overview"))render();
+      if(changed&&(S.screen==="apps"||S.screen==="overview"))quiet();
     }catch(e){/* an older server: no tags, nothing is hidden */}
   }
   HO.on("person",()=>{T.tags={};T.prefs=null;T.forPerson=null;T.at=0;S.cy=undefined;S.nospon=false;load(true)});

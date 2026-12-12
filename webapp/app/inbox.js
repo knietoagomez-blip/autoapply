@@ -7,13 +7,14 @@ const I={for:null,auto:[],sug:[],urls:{},can:false,auto_on:true,msg:"",busy:fals
 const KIND={assessment:"an assessment",first_round:"a first round interview",superday:"a superday",offer:"an offer",rejected:"a rejection",received:"your application was received"};
 const OUT={assessment:"Assessment",first_round:"First round",superday:"Superday",offer:"Offer",rejected:"Rejected"};
 const running=()=>typeof busy==="function"?busy():false;
+let qt=null;const quiet=()=>{clearTimeout(qt);if((typeof menuOpen==="function"&&menuOpen())||document.querySelector("dialog[open]")){qt=setTimeout(quiet,400);return}render()};  // background loads never close an open row menu or dialog
 async function load(){
   const who=S.person;if(!who)return;
   try{
     const [r,p]=await Promise.all([api("/api/inbox"),api("/api/prefs")]);
     if(who!==S.person)return;
     I.auto=r.auto_recent||[];I.sug=r.suggestions||[];I.urls=r.auto_urls||{};I.can=!!r.can_scan;I.auto_on=p.inbox_auto!==false;I.for=who;
-    typeof render==="function"&&render();
+    quiet();
   }catch(e){/* an older server: nothing to show */}
 }
 const day=s=>String(s||"").slice(0,10);
@@ -55,7 +56,7 @@ async function scan(manual){
     const r=await api("/api/email/scan",{days:manual?30:14});
     const o=r.outcomes||{auto:0,suggested:0};
     if(m)m.textContent=`Set ${o.auto} by itself, ${o.suggested} to check.`;
-    await load();await loadTracker();typeof render==="function"&&render();
+    await load();await loadTracker();quiet();
   }catch(e){if(m)m.textContent=e.message}
   finally{I.busy=false}
 }

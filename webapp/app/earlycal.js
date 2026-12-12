@@ -5,6 +5,7 @@
 (()=>{
 const ES={items:null,for:null,loading:false,error:"",open:false};
 const on=()=>localGet("opens")!=="0";
+let qt=null;const quiet=()=>{clearTimeout(qt);if((typeof menuOpen==="function"&&menuOpen())||document.querySelector("dialog[open]")){qt=setTimeout(quiet,400);return}render()};  // background loads never close an open row menu or dialog
 HO.calendarFilter.push(e=>e.kind!=="opens"||on());
 
 /* ----- Calendar ----- */
@@ -26,7 +27,7 @@ async function load(){
   try{const j=await api("/api/early-programs");if(who!==S.person)return;ES.items=j.items;ES.error=""}
   catch(e){if(who!==S.person)return;ES.items=[];ES.error=e.message}
   finally{ES.loading=false;ES.for=who}
-  if(S.screen==="programs")render();
+  if(S.screen==="programs")quiet();
 }
 function card(){
   if(ES.for!==S.person&&!ES.loading)load();

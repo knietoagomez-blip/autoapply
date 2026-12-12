@@ -164,6 +164,21 @@ class AutoTests(Mixin, Base):
         self.assertEqual(self.rows()[url("Acme Capital")]["outcome"], "")
         self.assertEqual(self.ledger()["suggestions"][0]["kind"], "superday")
 
+    def test_a_hand_set_made_while_the_scan_reads_is_kept(self):  # W2M review: compare-and-set under web.LOCK
+        self.setup_web([sent_row()])
+        real = self.web_.load_rows
+
+        def load_then_person_edits(path):
+            rows = real(path)
+            self.web_.load_rows = real
+            self.hand_set(url("Acme Capital"), "first_round")  # lands after process() read the rows
+            return rows
+        self.web_.load_rows = load_then_person_edits
+        out = self.process(msg("rejected"))
+        self.assertEqual(out, {"auto": 0, "suggested": 1})
+        self.assertEqual(self.rows()[url("Acme Capital")]["outcome"], "first_round")
+        self.assertEqual(self.ledger()["auto"], {})
+
     def test_our_own_value_can_move_up_but_never_down(self):
         self.setup_web([sent_row()])
         self.process(msg("first_round"))

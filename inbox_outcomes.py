@@ -427,9 +427,11 @@ def process(web, name, messages):
                     iv = None
                     if kind in ("first_round", "superday") and not (row.get("interviewing") or "").strip():
                         iv, interviewing_set = True, True
-                    web.annotate(name, url, interviewing=iv, outcome=kind)
-                except ValueError:
-                    sug_n += _suggest(led, mid, row, cands, kind, c, "The job could not be updated.", received)
+                    web.annotate(name, url, interviewing=iv, outcome=kind, if_outcome=cur)
+                except ValueError as exc:
+                    why_not = ("You set this outcome yourself." if type(exc).__name__ == "OutcomeChanged"
+                               else "The job could not be updated.")
+                    sug_n += _suggest(led, mid, row, cands, kind, c, why_not, received)
                     continue
                 prior_auto = led["auto"].get(url)
                 led["auto"][url] = {"id": _hash(url, mid), "outcome": kind, "prior": cur, "prior_auto": prior_auto,
@@ -517,7 +519,12 @@ def handle_post(web, name, args):
                 _save(folder, led)
                 raise webext.Conflict("You changed this outcome yourself since, so HandsOff left it alone.")
             iv = False if e.get("interviewing_set") and (row.get("interviewing") or "") == "yes" else None
-            web.annotate(name, url, interviewing=iv, outcome=e.get("prior") or "")
+            try:
+                web.annotate(name, url, interviewing=iv, outcome=e.get("prior") or "", if_outcome=e.get("outcome") or "")
+            except getattr(web, "OutcomeChanged", ()) as exc:
+                led["auto"].pop(url, None)
+                _save(folder, led)
+                raise webext.Conflict("You changed this outcome yourself since, so HandsOff left it alone.") from exc
             if e.get("prior_auto"):
                 led["auto"][url] = e["prior_auto"]
             else:

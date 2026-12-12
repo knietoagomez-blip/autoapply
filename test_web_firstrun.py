@@ -82,6 +82,58 @@ class WebFirstRun(Base):
         self.assertEqual(page.locator(".firstrun-card").count(), 1)
         self.assertIn("0 of 4 steps done", page.locator(".firstrun-card").inner_text())
 
+    def test_an_open_checklist_stays_open_when_the_sidebar_redraws(self):  # W2M review: late loads redraw the card
+        _, _, page, _ = self.open()
+        page.locator(".firstrun-card [data-fr-toggle]").click()
+        page.evaluate("()=>renderSide()")
+        self.assertEqual(page.locator(".firstrun-card [data-fr-toggle]").get_attribute("aria-expanded"), "true")
+        self.assertTrue(page.locator("#firstrun-body").is_visible())
+
+    # ---- M6: guided setup ----
+    def test_card_offers_guided_setup_until_terms_are_accepted(self):
+        _, web, page, _ = self.open()
+        btn = page.locator(".firstrun-card [data-fr-guide]")
+        page.locator(".firstrun-card [data-fr-toggle]").click()
+        btn.wait_for()
+        self.assertIn("Start guided setup", btn.inner_text())
+        btn.click()
+        dlg = page.locator("#guideDlg")
+        dlg.wait_for()
+        self.assertIn("Step 1 of 8", dlg.inner_text())
+        self.assertIn("never submits", dlg.inner_text())
+        self.assertIn("You are responsible for everything you submit", dlg.inner_text())
+        nxt = dlg.locator("[data-g-next='1']")
+        self.assertTrue(nxt.is_disabled())  # cannot go on without the box
+        dlg.locator("#guideAck").check()
+        nxt.click()
+        dlg.get_by_text("Step 2 of 8").wait_for()
+        self.assertRegex(page.evaluate("fetch('/api/prefs?person=tester',{headers:{'X-Token':TOKEN}}).then(r=>r.json()).then(j=>j.terms_ack)"),
+                         r"^\d{4}-\d{2}-\d{2}$")
+        dlg.locator("[data-g-close]").click()
+        page.wait_for_function("document.querySelector('.firstrun-card [data-fr-guide]')===null")
+
+    def test_resume_preview_saves_only_ticked_fields(self):
+        from test_resume_import import PDF
+        box, web, page, _ = self.open()
+        page.evaluate("HO.setupGuide.open()")
+        dlg = page.locator("#guideDlg")
+        dlg.locator("#guideAck").check()
+        dlg.locator("[data-g-next='1']").click()
+        dlg.get_by_text("Step 2 of 8").wait_for()
+        tmp = box.root / "upload-source.pdf"
+        tmp.write_bytes(PDF)
+        dlg.locator("#guideFile").set_input_files(str(tmp))
+        dlg.locator("[data-g-v='email']").wait_for()
+        self.assertEqual(dlg.locator("[data-g-v='email']").input_value(), "jordan.sample@example.test")
+        self.assertTrue(dlg.locator("[data-g-f='first_name']").is_disabled())  # already filled in the sandbox profile
+        dlg.locator("[data-g-f='gpa']").uncheck()
+        dlg.locator("[data-g-apply]").click()
+        dlg.get_by_text("Saved").wait_for()
+        import yaml
+        prof = yaml.safe_load((box.root / "profiles" / "tester" / "profile.yaml").read_text())
+        self.assertEqual(prof["email"], "jordan.sample@example.test")
+        self.assertFalse(prof.get("gpa"))
+
 
 if __name__ == "__main__":
     import unittest

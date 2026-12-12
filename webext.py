@@ -73,16 +73,34 @@ ROUTES = {  # (method, path) -> "module.function"
     ("GET", "/api/firm-news"): "firm_news.handle_get",  # M0: headlines about a firm (Google News RSS, firm name only)
     # Dec 2026 update: each PR adds its routes directly under its own anchor and never edits the anchor lines.
     # ANCHOR M1
+    ("GET", "/api/job-tags"): "job_tags.handle_get",  # M1: class year and sponsorship tags per job link
 
     # ANCHOR M2
+    ("GET", "/api/inbox"): "inbox_outcomes.handle_get",  # M2
+    ("POST", "/api/inbox"): "inbox_outcomes.handle_post",  # M2
 
     # ANCHOR M3
+    ("GET", "/api/early-programs"): "early_programs.handle_list",  # M3
+    ("POST", "/api/early-programs/add"): "early_programs.handle_add",  # M3
+    ("GET", "/api/assessments"): "assessments_api.handle_get",  # M3
+    ("POST", "/api/assessments"): "assessments_api.handle_post",  # M3
 
     # ANCHOR M4
+    ("GET", "/api/prep"): "prep.handle_get",  # M4: interview prep page for one firm
+    ("POST", "/api/prep/why"): "why_firm.handle_why",  # M4: "why this firm" draft (needs a key and a click)
+    ("POST", "/api/prep/why/save-essay"): "why_firm.handle_save_essay",  # M4: only a click saves it as an essay
+    ("GET", "/api/thankyou"): "thankyou.handle_get",  # M4
+    ("POST", "/api/thankyou"): "thankyou.handle_post",  # M4: draft / copied / dismiss; nothing is sent
 
     # ANCHOR M5
+    ("GET", "/api/essay-dupes"): "essay_log.handle_get",  # M5: same essay sent to one firm for another desk
+    ("GET", "/api/profile/resumes-by-desk"): "profile_edit.handle_resumes_get",  # M5
+    ("POST", "/api/profile/resumes-by-desk"): "profile_edit.handle_resumes_post",  # M5
+    ("GET", "/api/essays/export"): "profile_edit.handle_essays_export",  # M5: handsoff-essays v1 for the extension
 
     # ANCHOR M6
+    ("POST", "/api/profile/import-resume"): "resume_import.handle_preview",  # M6
+    ("POST", "/api/profile/import-resume/apply"): "resume_import.handle_apply",  # M6
 
 }
 

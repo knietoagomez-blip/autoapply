@@ -233,19 +233,34 @@ Short notes on each new feature. They are filled in as the features arrive.
 HandsOff can now use your own Anthropic key (Settings > Keys > AI drafts) for drafts you read and edit yourself. Nothing is sent or filled by itself. Firm headlines come from Google News and only the firm's name is sent.
 
 ### M1 Job tags
-_pending_
+**Class year and visa filters.** After a job search, Applications shows small badges such as Sophomores, No sponsorship and US work auth, taken from the posting text. Set your class year and whether you need visa sponsorship in Settings > Job filters. Applications then starts on your class year, and a box lets you hide jobs that say they won't sponsor. Jobs that say nothing are never hidden. These are hints from the words in the posting, so read the posting before you rely on them. Older jobs found before this update have no badges until a search sees them again.
 
 ### M2 Inbox reader
-_pending_
+**Inbox reader.** Connect Gmail or Outlook in Settings > Email (or give an email app password), then Settings > Inbox reader > Scan now. HandsOff only reads mail; it never sends, deletes or marks anything. For each job you have sent it looks for assessments, interview invitations, offers and rejections. Sure matches are set on the job for you and listed under "From your inbox" on Overview with an Undo. Anything unsure, every offer, and "we received your application" emails are suggestions: Apply or Dismiss. Outcomes you set yourself are never overwritten. Assessment due dates appear on the Calendar. Turn off the automatic part in Settings > Inbox reader.
+
 
 ### M3 Calendar additions
-_pending_
+- **Opens (est.)** on the Calendar: when a program usually opens, guessed from last year or taken from the firm's page when it states a date. It always says so, so check the firm's site. It shows firms you already track (turn on `opens_all` in prefs to see all) and follows your class year. Hide it with "Show estimated openings".
+- **Suggested early programs** on Programs: insight, diversity and early-ID programs. "Add to Programs" tracks one. HandsOff never applies to Programs for you.
+- **Assessment due dates**: in an application's menu choose "Add assessment due date". It appears on the Calendar with a link to practice.
 
 ### M4 Interview prep and drafts
-_pending_
+**Interview prep.** On Firms, pick a firm and press Interview prep. You get a short about, recent headlines, the jobs you have there, technical topics for each desk (tick them off as you study), behavioral questions, your notes and any assessment dates. Print it if you like.
+
+**"Why this firm" draft.** Pick a desk and press Draft. HandsOff sends Claude only the firm's description and headlines, the desk, and your school, major and class year. The text appears in a box you can edit. Words marked [check] are guesses: verify or delete them. Save as essay adds it to your Profile essays, only when you press it. It needs your Anthropic key in Settings > Keys.
+
+**Thank-you notes.** For 14 days after an interview date you saved on Firms, the Overview shows a Thank-you notes card. Draft makes a plain template, with no key needed. Draft with AI uses your key. Copy it and send it yourself. HandsOff never sends it.
 
 ### M5 Essay warnings, fill counts, essays export
-_pending_
+**Same essay warning.** If you use the same essay answer for one firm's different desks, the pause screen says so and the job gets a "Same essay" badge. Check that it still fits.
+
+**Resume per desk.** In Profile, "Resume per desk" lets you pick a resume file for IB, S&T and other kinds of job. Put the files in your HandsOff folder first.
+
+**Essays in Chrome.** In Profile, "Use your essays in Chrome" downloads your saved essays as a file. Import it in the HandsOff Chrome extension. It stays on your computer.
+
+**Share fill counts.** Settings > Privacy. Off unless you turn it on. It sends counts only: job system, step reached, how many fields were filled or left blank. Never what you typed, never which jobs.
 
 ### M6 Guided setup
-_pending_
+**Guided setup.** The Get started card on the Overview has a "Start guided setup" button until you accept the terms. It walks through eight short steps: read the terms, import details from your resume, check your details, pick roles, class year and sponsorship, choose firms to watch, add your Apify key, connect your inbox (optional) and run a first search. Every step except the first can be skipped.
+
+**Import from your resume.** Choose a PDF (or use the resume saved in your profile). HandsOff reads it on your Mac; the file is not uploaded and not kept. You see a table of what it found, tick what to save and fix any value. Details already in your profile are never replaced, and work history is only added when your profile has none. Scanned resumes with no text can't be read.

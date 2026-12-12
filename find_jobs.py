@@ -29,6 +29,7 @@ import ats
 import removed
 import dedupe
 import deadlines
+import job_tags
 import eligibility
 from classify import categorize, profile_settings, tier
 from tracker import load_rows, save_rows
@@ -340,6 +341,7 @@ def add_to_tracker(person, batches, s):
     has_ats = ats.tracked(rows)  # T50: only a tracker that already has the column gets it filled in
     new = 0
     tally = {}
+    tagged = {}  # M1: class year / sponsorship tags, saved beside the tracker (never in it)
     # Workday lists come without descriptions. Eligibility needs one, so fetch it (free public JSON),
     # at most this many per run
     budget = int(s.get("max_detail_fetches", 100)) if s.get("eligibility") else 0
@@ -379,6 +381,7 @@ def add_to_tracker(person, batches, s):
             if "eligibility" in extra:
                 tally[extra["eligibility"]] = tally.get(extra["eligibility"], 0) + 1
             closes = deadlines.find_close_date(j.get("desc") or "", j.get("posted") or "")  # T41
+            tagged[j["url"]] = job_tags.tags(j.get("title") or "", j.get("desc") or "")
             j = {k: v for k, v in j.items() if k not in ("desc", "_detail")}
             rows.append({**j, "firm": j.get("firm") or firm_name, "desk": desk, "status": status,
                          "notes": " ".join(x for x in (j.get("notes", ""), flag) if x),
@@ -389,6 +392,10 @@ def add_to_tracker(person, batches, s):
         new += added
         print(f"  {label}: {added} new")
     save_rows(rows, person.tracker)
+    try:
+        job_tags.save_many(Path(person.tracker).parent, tagged)
+    except Exception as e:  # tags are a hint; never fail a search over them
+        print(f"  couldn't save job tags ({e})")
     if tally:
         print("  " + ", ".join(f"{k}: {v}" for k, v in sorted(tally.items())))
     print(f"{new} new postings added to {_display_path(person.tracker)}")

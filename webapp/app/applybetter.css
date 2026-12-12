@@ -1,0 +1,7 @@
+/* M5: apply better (essay warning, Same essay badge, Profile cards, fill counts setting). */
+.ab-warn{border-left:4px solid var(--warn,#c47f00)}
+.ab-warn p{margin:4px 0}
+.ab-same{background:var(--panel2);border:1px solid var(--line)}
+.ab-card .ab-row{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) auto;gap:6px;margin:6px 0}
+.ab-card .row{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+fieldset.fillstats label.row{display:flex;gap:8px;align-items:center}

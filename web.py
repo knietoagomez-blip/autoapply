@@ -224,6 +224,11 @@ def save_profile_basics(name, values):
             raise ValueError(f"Check {key.replace('_', ' ')} and try again.")
         changes[key] = value
     changes["accept_terms"] = bool(values.get("accept_terms"))
+    if "grad_month" in values:  # M6: only when sent, so other saves never blank it
+        gm = str(values.get("grad_month") or "").strip()
+        if len(gm) > 20 or "\n" in gm:
+            raise ValueError("Check grad month and try again.")
+        changes["grad_month"] = gm
     lines = prof_file.read_text(encoding="utf-8").splitlines()
     for key, value in changes.items():
         pattern = re.compile(r"^\s*#?\s*" + re.escape(key) + r"\s*:")
@@ -655,9 +660,15 @@ NOTE_MAX = 4000
 CLOSES = re.compile(r"^\d{4}-\d{2}-\d{2}$")
 
 
-def annotate(name, url, interviewing=None, my_notes=None, closes=None, favorite=None, outcome=None, role=None):
+class OutcomeChanged(ValueError):
+    """annotate(if_outcome=...) found a different outcome on disk: nothing was written."""
+
+
+def annotate(name, url, interviewing=None, my_notes=None, closes=None, favorite=None, outcome=None, role=None,
+             if_outcome=None):
     """The person's own flags and notes on one job (csvstore.USER_COLS). Allowed during a run: every other
-    save keeps these columns as they are on disk (csvstore.save_rows)."""
+    save keeps these columns as they are on disk (csvstore.save_rows). if_outcome (M2 inbox reader): write only
+    when the row's outcome on disk still equals it, checked under LOCK, else raise OutcomeChanged."""
     if all(v is None for v in (interviewing, my_notes, closes, favorite, outcome, role)):
         raise ValueError("Nothing to save.")
     if interviewing is not None and not isinstance(interviewing, bool):
@@ -690,6 +701,8 @@ def annotate(name, url, interviewing=None, my_notes=None, closes=None, favorite=
         hit = next((r for r in rows if r["url"] == url), None)
         if not hit:
             raise ValueError("That job isn't in the tracker.")
+        if if_outcome is not None and (hit.get("outcome") or "").strip() != if_outcome:
+            raise OutcomeChanged("The outcome was changed since.")
         if closes is not None:
             hit["closes"] = closes
         if interviewing is not None:
@@ -923,9 +936,11 @@ class Handler(BaseHTTPRequestHandler):
             return self._send(403, {"error": "bad token, reload the page"})
         try:
             size = int(self.headers.get("Content-Length") or 0)
-            max_size = {"/api/profile/upload": 30_000_000, "/api/move/import": 120_000_000}.get(u.path, 8_000_000)  # R19
+            max_size = {"/api/profile/upload": 30_000_000, "/api/move/import": 120_000_000,
+                        "/api/profile/import-resume": 14_500_000}.get(u.path, 8_000_000)  # R19, M6
             if size > max_size:
                 message = ("That move file is too large (up to 85 MB)." if u.path == "/api/move/import"
+                           else "That resume is too large (up to 10 MB)." if u.path == "/api/profile/import-resume"
                            else "That request is too large. PDFs can be up to 20 MB." if max_size > 8_000_000
                            else "That's too big to send. Imports can be up to 5 MB.")
                 return self._send(413, {"error": message})

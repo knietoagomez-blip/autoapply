@@ -1,0 +1,8 @@
+/* M3: early-recruiting extras */
+.earlycal-opts{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.earlyprog{margin-bottom:14px}
+.earlylist{list-style:none;margin:10px 0;padding:0;display:flex;flex-direction:column;gap:10px}
+.earlylist li{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.earlylist a{color:var(--ink);font-weight:600}
+.asmtform{display:flex;flex-direction:column;gap:10px;min-width:min(360px,80vw)}
+.asmtform .mrow{display:flex;flex-direction:column;gap:4px}

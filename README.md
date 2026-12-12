@@ -52,19 +52,23 @@ See the [Master Guide](START_HERE.md) for setup, safety controls, privacy detail
 This update adds the plumbing for AI drafts (your own Anthropic key, optional), firm headlines, assessment due dates on the Calendar and more settings. See START_HERE.md for each feature as it lands.
 
 ### M1 Job tags
-_pending_
+HandsOff reads the posting text it sees during a job search and tags jobs that name a class year (freshman to senior) or say they won't sponsor a visa or need US work authorization. Tags show as small badges and as filters on Applications; they never hide a job that says nothing. They are hints from the words, so check the posting. Tags stay on your computer in your profile folder.
 
 ### M2 Inbox reader
-_pending_
+HandsOff can read your recruiting email (read-only) and set outcomes like assessment, first round, superday or rejected on the matching job. Sure matches are set for you with an Undo; offers and "we received your application" are only suggested. An outcome you set yourself is never changed. Settings > Inbox reader turns it off.
+
 
 ### M3 Calendar additions
-_pending_
+The Calendar can show estimated opening dates for early programs (guessed from last year, or stated by the firm), a "Suggested early programs" card on Programs with Add to Programs, and assessment due dates added from an application's menu. Programs stay tracking only.
 
 ### M4 Interview prep and drafts
-_pending_
+Firms > a firm > Interview prep opens a printable page: about, recent headlines, your jobs there, technical topics by desk to tick off, behavioral questions, your contacts and notes, and assessments. It can also draft a "Why this firm" answer. After an interview, the Overview offers a thank-you note you can edit and copy. Drafts need your own Anthropic key (Settings > Keys). They are only shown to you: HandsOff never sends, fills or saves them by itself.
 
 ### M5 Essay warnings, fill counts, essays export
-_pending_
+- **Same essay warning.** If you send the same essay answer to one firm for two different desks, HandsOff tells you at the pause ("This essay also went to ... at ... Check it fits.") and marks the jobs "Same essay". It keeps only a fingerprint of each essay, not the text.
+- **Resume per desk.** Profile > "Resume per desk" picks a different resume for each kind of job. If the desk and title don't decide it, the words of the posting do.
+- **Essays in Chrome.** Profile > "Use your essays in Chrome" downloads your saved essays as a file for the HandsOff Chrome extension. The file stays on your computer.
+- **Share fill counts** (Settings > Privacy, off by default). Counts only: job system, step reached, how many fields were filled or left blank. Never what you typed, never which jobs.
 
 ### M6 Guided setup
-_pending_
+Guided setup and resume import: the Get started card offers a short walkthrough. Importing from a resume PDF happens on your Mac (nothing uploaded, nothing kept), and only the details you tick are saved into blank fields.

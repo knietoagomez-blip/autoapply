@@ -61,6 +61,28 @@ class Pick(unittest.TestCase):
         pdf(f)
         self.assertEqual(self.choose({"desk": "IB"}, {"IB": str(f)}), (str(f), None))
 
+    def test_posting_text_is_the_last_fallback(self):  # M5
+        self.assertEqual(self.choose({"desk": "", "title": "Summer Analyst", "desc": "Join our investment banking team"})[0],
+                         str(self.dir / "resume-ib.pdf"))
+        # desk and title win over the posting text
+        self.assertEqual(self.choose({"desk": "Trading", "title": "", "desc": "investment banking"})[0], str(self.dir / "resume-st.pdf"))
+        self.assertEqual(self.choose({"desk": "Research", "desc": "Nothing relevant here"}), (None, None))
+        self.assertEqual(self.choose({"desk": "Research", "desc": ""}), (None, None))
+
+    def test_suggest_role_and_file(self):  # M5
+        prof = {"resumes_by_desk": RULES}
+        self.assertEqual(resume_pick.suggest(prof, "We are hiring summer interns in Investment Banking"), ("IB", "resume-ib.pdf"))
+        self.assertEqual(resume_pick.suggest(prof, "Sales and trading analyst, global markets"), ("S&T", "resume-st.pdf"))
+        self.assertEqual(resume_pick.suggest(prof, "Equity research associate intern"), ("Research", None))
+        self.assertEqual(resume_pick.suggest({}, "private equity internship"), ("PE", None))
+        self.assertEqual(resume_pick.suggest(prof, "Front desk receptionist"), (None, None))
+        self.assertEqual(resume_pick.suggest(prof, ""), (None, None))
+        self.assertEqual(resume_pick.suggest({"resumes_by_desk": {"(bad": "a.pdf"}}, "software engineer"), ("SWE", None))
+
+    def test_every_pattern_role_is_a_known_role(self):  # M5
+        from job_labels import ROLES
+        self.assertTrue(set(resume_pick.ROLE_PATTERNS) <= set(ROLES))
+
     def test_bad_settings(self):
         with self.assertRaises(ValueError) as cm:
             resume_pick.settings({"resumes_by_desk": {"(IB": "a.pdf"}})
@@ -130,6 +152,25 @@ class Upload(unittest.TestCase):
     def test_desk_picks_file(self):
         self.assertEqual(self.upload({"desk": "Investment Banking", "title": "Analyst"}), "resume-ib.pdf")
         self.assertEqual(self.upload({"desk": "Sales & Trading"}), "resume-st.pdf")
+
+    def test_posting_text_on_the_page_picks_file_once(self):  # M5
+        page_html = "data:text/html,<body><h1>Summer Analyst</h1><p>Our investment banking group</p><label>Resume</label><input type=file id=resume name=resume></body>"
+        profile = {"resume_path": str(self.dir / "resume.pdf"), "resumes_by_desk": RULES}
+        page = self.browser.new_page()
+        real = page.wait_for_timeout
+        page.wait_for_timeout = lambda ms: real(min(ms, 50))
+        try:
+            page.goto(page_html)
+            page.evaluate("window.got={};document.querySelector('input').addEventListener('change',i=>{window.got.resume=i.target.files[0].name})")
+            placeholders.set_job({"desk": "", "title": "Summer Analyst"})
+            done = set()
+            with mock.patch.object(generic.paths.ACTIVE, "dir", self.dir, create=True):
+                generic.upload_files(page, profile, done)
+            self.assertEqual(page.evaluate("window.got").get("resume"), "resume-ib.pdf")
+            self.assertIn("resume-pick:" + str(self.dir / "resume-ib.pdf"), done)
+        finally:
+            placeholders.clear()
+            page.close()
 
     def test_no_match_uses_resume_path(self):
         self.assertEqual(self.upload({"desk": "Research", "title": "Analyst"}), "resume.pdf")

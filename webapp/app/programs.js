@@ -2,7 +2,7 @@
    plus internships done by hand. Tracking only: there is no apply button on this screen, and these rows
    never reach the job tracker or apply.py. Data: GET /api/programs (from data/programs.db, filled by
    import_programs.py). Only my_status, my_notes and submitted_at can be changed here.
-   Only registers with HO at load; everything else runs later from the screen's view and bind. */
+   Slot programs-top (M3) sits above the table. Only registers with HO at load; everything else runs later from the screen's view and bind. */
 (()=>{
 const PG={rows:null,for:null,loading:false,error:"",kind:"program",prio:null,open:new Set(),
   f:{type:"",status:"",priority:"",my:"",within:""},meta:{},files:[],folder:""};
@@ -93,6 +93,7 @@ function view(){
   const list=shown(),n=k=>(PG.rows||[]).filter(r=>r.kind===k).length,f=PG.f;
   return `<div class="hero"><div><h1>Programs.</h1><p class="sub">Fellowships, ambassador roles, insight and leadership programs, and internships you apply to by hand. Tracking only: nothing here is ever auto-applied.</p></div>
     <div class="row">${PG.files.length?`<select class="sel" id="pgFile" aria-label="CSV to re-import">${PG.files.map(x=>opt(x,x,"")).join("")}</select><button class="btn" id="pgImport">${ic("doc")}Re-import</button>`:""}</div></div>
+   ${HO.fill("programs-top")}
    ${PG.error?`<div class="needs" role="alert"><div class="what"><h2>Programs can't be loaded.</h2><p>${esc(PG.error)}</p></div></div>`:""}
    <div class="panel apps pgpanel"><div class="tabsbar">${KINDS.map(([k,l])=>`<button class="tab ${PG.kind===k?"on":""}" data-pgk="${k}">${l}<span class="c">${n(k)}</span></button>`).join("")}</div>
     <div class="pgbar">${filt("type","Type",TYPE_L)}${filt("status","Status",STATUS_L)}${filt("priority","Priority",PRIO_L)}${filt("my","My status",MY_L)}
@@ -135,6 +136,8 @@ function bind(){
     catch(e){toast(e.message,true)}finally{imp.disabled=false}};
 }
 
+/* M3: the Suggested early programs card asks for a fresh list after it adds one */
+HO.programsReload=()=>{PG.for=null;if(S.screen==="programs")render()};
 HO.on("person",()=>{PG.rows=null;PG.for=null;PG.open.clear();PG.error=""});
 HO.screen("programs","Programs",'<path d="M12 3 3 8l9 5 9-5z"/><path d="M7 10.5V16c0 1.5 2.2 3 5 3s5-1.5 5-3v-5.5M21 8v6"/>',view,bind,"apps");
 })();

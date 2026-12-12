@@ -1,0 +1,79 @@
+{
+ "offer": {
+  "subject": "Your offer from Acme Capital",
+  "body": "We are pleased to extend you an offer of employment for the Summer Analyst role at Acme Capital.",
+  "sender": "Acme Capital Recruiting <careers@acmecapital.example>",
+  "received": "Mon, 7 Dec 2026 10:00:00 +0000",
+  "id": "m-offer"
+ },
+ "rejected": {
+  "subject": "Update on your application",
+  "body": "Thank you for your interest in Acme Capital. Unfortunately, we are not moving forward with your application at this time.",
+  "sender": "Acme Capital Recruiting <careers@acmecapital.example>",
+  "received": "Mon, 7 Dec 2026 10:00:00 +0000",
+  "id": "m-rej"
+ },
+ "superday": {
+  "subject": "Acme Capital Superday invitation",
+  "body": "We would like to invite you to our Superday on January 20. Final round interviews run all day.",
+  "sender": "Acme Capital Recruiting <careers@acmecapital.example>",
+  "received": "Mon, 7 Dec 2026 10:00:00 +0000",
+  "id": "m-super"
+ },
+ "first_round": {
+  "subject": "Acme Capital first round interview",
+  "body": "We would like to invite you to an interview. This is the first round interview with our team.",
+  "sender": "Acme Capital Recruiting <careers@acmecapital.example>",
+  "received": "Mon, 7 Dec 2026 10:00:00 +0000",
+  "id": "m-first"
+ },
+ "assessment": {
+  "subject": "Acme Capital: your online assessment",
+  "body": "Please complete your online assessment by December 18, 2026: https://app.hirevue.com/invite/abc123",
+  "sender": "Acme Capital Recruiting <noreply@acmecapital.example>",
+  "received": "Mon, 7 Dec 2026 10:00:00 +0000",
+  "id": "m-assess"
+ },
+ "assessment_rel": {
+  "subject": "Acme Capital assessment",
+  "body": "Please complete the coding challenge within 5 days. https://app.codility.com/c/xyz",
+  "sender": "Acme Capital <noreply@acmecapital.example>",
+  "received": "Mon, 7 Dec 2026 10:00:00 +0000",
+  "id": "m-assess2"
+ },
+ "received": {
+  "subject": "Thank you for applying to Acme Capital",
+  "body": "We have received your application. If selected, we will invite you to a first round interview.",
+  "sender": "Acme Capital <no-reply@acmecapital.example>",
+  "received": "Mon, 7 Dec 2026 10:00:00 +0000",
+  "id": "m-recv"
+ },
+ "ats_rejected": {
+  "subject": "Your application to Acme Capital",
+  "body": "Unfortunately, we will not be moving forward with your application to Acme Capital.",
+  "sender": "Notifications <no-reply@myworkday.com>",
+  "received": "Mon, 7 Dec 2026 10:00:00 +0000",
+  "id": "m-ats"
+ },
+ "ats_other_firm": {
+  "subject": "Your application",
+  "body": "Unfortunately, we will not be moving forward with your application.",
+  "sender": "Notifications <no-reply@myworkday.com>",
+  "received": "Mon, 7 Dec 2026 10:00:00 +0000",
+  "id": "m-ats2"
+ },
+ "weak_rejected": {
+  "subject": "Hello from Acme Capital",
+  "body": "Thanks for chatting. Unfortunately we will not be moving forward with your candidacy.",
+  "sender": "Acme Capital Recruiting <careers@acmecapital.example>",
+  "received": "Mon, 7 Dec 2026 10:00:00 +0000",
+  "id": "m-weak"
+ },
+ "newsletter": {
+  "subject": "Acme Capital weekly market notes",
+  "body": "Markets were quiet. Read our outlook.",
+  "sender": "Acme Capital <news@acmecapital.example>",
+  "received": "Mon, 7 Dec 2026 10:00:00 +0000",
+  "id": "m-news"
+ }
+}

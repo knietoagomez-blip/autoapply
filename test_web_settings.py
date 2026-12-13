@@ -35,8 +35,8 @@ class SettingsWindowTests(Base):
     def test_menu_groups_and_one_section_at_a_time(self):
         page = self.open()
         items = page.locator("#setNav .sw-item").evaluate_all("bs=>bs.map(b=>b.textContent.trim())")
-        self.assertEqual(items, ["Appearance", "Notifications", "Goals & runs", "Email", "Passwords", "Keys",
-                                 "Recruiting season", "Move to a new Mac", "Report a problem"])
+        self.assertEqual(items, ["Appearance", "Notifications", "Goals & runs", "Email", "Passwords", "Keys", "Job filters",
+                                 "Recruiting season", "Move to a new Mac", "Privacy", "Report a problem"])
         self.assertNotIn("Disk use", page.locator("#settingsBody").text_content())
         self.assertEqual(page.locator("#setSection").inner_text(), "Appearance")
         self.assertEqual(self.visible_legends(page), ["Appearance", "Application list", "Celebrations", "Firm logos"])

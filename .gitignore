@@ -76,10 +76,14 @@ removed.json
 prefs.json
 firm_about.json
 firm-info.json
+firm-news.json
+assessments.json
 outreach.json
 # R19: encrypted move-to-a-new-Mac files
 /exports/
 *.handsoff
+install_id
+fill_stats_outbox.json
 
 # saved posting texts (find_jobs.save_description)
 descriptions/

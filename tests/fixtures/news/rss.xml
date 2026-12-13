@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<rss version="2.0"><channel><title>"Example Capital" - Google News</title>
+<item><title>Example Capital hires new head of M&amp;A - Example Wire</title><link>https://news.example.test/a1</link><pubDate>Wed, 09 Dec 2026 10:00:00 GMT</pubDate><source url="https://wire.example.test">Example Wire</source></item>
+<item><title>Example Capital raises a new fund - Daily Deal</title><link>https://news.example.test/a2</link><pubDate>Mon, 30 Nov 2026 08:30:00 GMT</pubDate><source url="https://deal.example.test">Daily Deal</source></item>
+<item><title>Old story - Archive</title><link>https://news.example.test/old</link><pubDate>Tue, 01 Sep 2026 08:30:00 GMT</pubDate><source url="https://a.example.test">Archive</source></item>
+<item><title>Unsafe link</title><link>http://news.example.test/http</link><pubDate>Wed, 09 Dec 2026 10:00:00 GMT</pubDate></item>
+<item><title>No date</title><link>https://news.example.test/nodate</link></item>
+</channel></rss>

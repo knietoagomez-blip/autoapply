@@ -218,6 +218,38 @@ class SupportTests(Base):
         self.assertFalse(any("filled_fields/" in n or n in ("1.json", "index.json") for n in files))
         self.assertNotIn("secret-sheet", "\n".join(files.values()))
 
+    def test_assessments_and_news_files_never_reach_a_report(self):  # M0
+        (self.box_.person / "assessments.json").write_text('{"items": [{"firm": "secret-firm-zz"}]}', encoding="utf-8")
+        (self.box_.person / "prefs.json").write_text('{"class_year": "junior"}', encoding="utf-8")
+        (self.box_.root / "firm-news.json").write_text('{"secret-news-zz": {}}', encoding="utf-8")
+        files = self.zipped(self.build())
+        self.assertFalse(any(n in ("assessments.json", "firm-news.json", "prefs.json") for n in files))
+        self.assertNotIn("secret-firm-zz", "\n".join(files.values()))
+        self.assertNotIn("secret-news-zz", "\n".join(files.values()))
+
+    def test_inbox_ledger_never_reaches_a_report(self):  # M2
+        (self.box_.person / "inbox_outcomes.json").write_text('{"auto": {"https://example.com/secret-inbox-zz": {}}}', encoding="utf-8")
+        files = self.zipped(self.build())
+        self.assertFalse(any("inbox_outcomes" in n for n in files))
+        self.assertNotIn("secret-inbox-zz", "\n".join(files.values()))
+
+    def test_prep_drafts_never_reach_a_report(self):  # M4
+        (self.box_.person / "drafts.json").write_text('{"why": [{"text": "secret-draft-zz"}]}', encoding="utf-8")
+        (self.box_.person / "thankyou.json").write_text('{"drafts": [{"firm": "secret-ty-zz"}]}', encoding="utf-8")
+        files = self.zipped(self.build())
+        self.assertFalse(any(n in ("drafts.json", "thankyou.json") for n in files))
+        self.assertNotIn("secret-draft-zz", "\n".join(files.values()))
+        self.assertNotIn("secret-ty-zz", "\n".join(files.values()))
+
+    def test_essay_log_and_fill_count_files_never_reach_a_report(self):  # M5
+        (self.box_.person / "essay_log.json").write_text('[{"firm": "secret-essay-firm-zz"}]', encoding="utf-8")
+        for n in ("install_id", "fill_stats_outbox.json"):
+            (self.box_.root / n).write_text("secret-install-zz", encoding="utf-8")
+        files = self.zipped(self.build())
+        self.assertFalse(any(n in ("essay_log.json", "install_id", "fill_stats_outbox.json") for n in files))
+        self.assertNotIn("secret-essay-firm-zz", "\n".join(files.values()))
+        self.assertNotIn("secret-install-zz", "\n".join(files.values()))
+
     def test_counts_file_has_counts_only(self):
         counts = self.zipped(self.build())["tracker-counts.json"]
         self.assertNotIn("http", counts)

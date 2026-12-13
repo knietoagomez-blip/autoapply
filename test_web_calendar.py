@@ -71,6 +71,75 @@ class CalendarScreenTests(Base):
         page.locator("#calTitle", has_text=self.title(today)).wait_for()
         self.assertEqual(self.errors, [])
 
+    def test_assessment_event_renders_with_its_label_and_prep_link(self):
+        import assessment_dates
+        nxt = month_after(date.today(), 1)
+        self.b = self.box([row("Example Capital", "new")])
+        assessment_dates.add(self.b.person, {"url": "https://x.test/a", "firm": "Example Capital", "vendor": "HireVue",
+                                             "due": nxt.replace(day=14).isoformat()})
+        self.w = self.web(self.b)
+        page = self.browser.new_page()
+        self.addCleanup(page.close)
+        self.errors = []
+        page.on("pageerror", lambda e: self.errors.append(str(e)))
+        page.goto(self.w.base)
+        page.locator('#nav [data-s="calendar"]').click()
+        page.locator(".cal-empty").wait_for()
+        page.locator('[data-cal="1"]').click()
+        page.locator("#calTitle", has_text=self.title(nxt)).wait_for()
+        self.assertIn("Assessment due: Example Capital", page.locator(".cal-grid .cal-assessment").first.inner_text())
+        self.assertIn("Assessment due: Example Capital (HireVue)", page.locator(".cal-list").inner_text())
+        self.assertEqual(page.locator(".cal-list a.cal-prep").get_attribute("href"), assessment_dates.PREP_LINKS["HireVue"])
+        # a later feature can hide kinds and add its own
+        page.evaluate("HO.calendarFilter.push(e=>e.kind!=='assessment')")
+        page.locator('[data-cal="0"]').click()
+        page.locator('[data-cal="1"]').click()
+        page.locator("#calTitle", has_text=self.title(nxt)).wait_for()
+        self.assertEqual(page.locator(".cal-grid .cal-ev").count(), 0)
+        self.assertEqual(page.evaluate("(()=>{HO.calendarKind('zz','Zed');return typeof HO.calendarKind})()"), "function")
+        self.assertEqual(self.errors, [])
+
+    def test_opens_toggle_hides_and_shows_estimated_openings(self):
+        import json
+        import tempfile
+        from pathlib import Path
+
+        import opens_soon
+        import prefs
+        nxt = month_after(date.today(), 1)
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        f = Path(tmp.name) / "early.json"
+        f.write_text(json.dumps({"version": 1, "entries": [{
+            "id": "acme-insight", "firm": "Example Capital", "program": "Insight Day", "kind": "insight", "class_years": ["sophomore"],
+            "last_open": None, "last_open_month": None, "last_close": None, "next_open": nxt.replace(day=12).isoformat(),
+            "url": "https://example.com/insight", "source_url": "https://example.com/s", "verified_on": "2026-12-11", "note": ""}]}))
+        old = opens_soon.FILE
+        opens_soon.FILE = f
+        self.addCleanup(setattr, opens_soon, "FILE", old)
+        self.b = self.box([row("Example Capital", "new")])
+        self.w = self.web(self.b)
+        page = self.browser.new_page()
+        self.addCleanup(page.close)
+        self.errors = []
+        page.on("pageerror", lambda e: self.errors.append(str(e)))
+        page.goto(self.w.base)
+        page.locator('#nav [data-s="calendar"]').click()
+        page.locator("#opensToggle").wait_for()
+        self.assertIn("Estimated from last year", page.locator("#calPanel").inner_text())
+        page.locator('[data-cal="1"]').click()
+        page.locator("#calTitle", has_text=self.title(nxt)).wait_for()
+        self.assertIn("Opens (stated by the firm): Example Capital Insight Day", page.locator(".cal-list").inner_text())
+        page.locator("#opensToggle").uncheck()
+        page.locator("#calTitle", has_text=self.title(nxt)).wait_for()
+        self.assertEqual(page.locator(".cal-grid .cal-opens").count(), 0)
+        self.assertEqual(page.evaluate("localStorage.getItem('aa_opens')"), "0")
+        page.locator("#opensToggle").check()
+        self.assertEqual(page.locator(".cal-grid .cal-opens").count(), 1)
+        # with the toggle on and no tracker match for another person's firm, nothing else appears
+        self.assertEqual(prefs.load(self.b.person)["opens_all"], False)
+        self.assertEqual(self.errors, [])
+
     def test_export_link_downloads_ics_dark(self):
         page, _ = self.open(dark=True)
         with page.expect_download() as dl:

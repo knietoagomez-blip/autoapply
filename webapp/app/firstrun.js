@@ -1,6 +1,6 @@
 /* R5: a short, per-profile checklist for getting started. */
 (()=>{
-let doctorApify=false,doctorFor=null,profileSig="";
+let doctorApify=false,doctorFor=null,profileSig="",termsAck=null,prefsFor=null,openFor=null;  // termsAck: null = not loaded, "" = not accepted (M6); openFor: whose list is expanded, so a redraw keeps it open
 const hidden=()=>!!S.person&&localGet(`firstrun_hidden_${S.person}`)==="1";
 const steps=()=>{
   const p=S.profile||{},b=p.basics||{},f=p.files||{};
@@ -17,8 +17,9 @@ function card(){
   const list=steps(),done=list.filter(s=>s.done).length;
   if(!S.person||done===4||hidden())return "";
   return `<section class="firstrun-card" aria-labelledby="firstrun-title">
-    <div class="firstrun-head"><button type="button" class="firstrun-toggle" data-fr-toggle aria-expanded="false" aria-controls="firstrun-body"><span><h3 id="firstrun-title">Get started</h3><p>${done} of 4 steps done</p></span><span class="firstrun-chevron" aria-hidden="true">⌄</span></button><button type="button" class="firstrun-dismiss" data-fr-dismiss aria-label="Dismiss getting started checklist" title="Dismiss">×</button></div>
-    <div id="firstrun-body" class="firstrun-body" hidden><ol>${list.map(s=>`<li class="${s.done?"is-done":""}"><span class="firstrun-mark" aria-hidden="true">${s.done?"✓":""}</span><span>${esc(s.label)}</span></li>`).join("")}</ol>
+    <div class="firstrun-head"><button type="button" class="firstrun-toggle" data-fr-toggle aria-expanded="${openFor===S.person}" aria-controls="firstrun-body"><span><h3 id="firstrun-title">Get started</h3><p>${done} of 4 steps done</p></span><span class="firstrun-chevron" aria-hidden="true">⌄</span></button><button type="button" class="firstrun-dismiss" data-fr-dismiss aria-label="Dismiss getting started checklist" title="Dismiss">×</button></div>
+    <div id="firstrun-body" class="firstrun-body" ${openFor===S.person?"":"hidden"}><ol>${list.map(s=>`<li class="${s.done?"is-done":""}"><span class="firstrun-mark" aria-hidden="true">${s.done?"✓":""}</span><span>${esc(s.label)}</span></li>`).join("")}</ol>
+    ${termsAck===""?`<button class="firstrun-guide" type="button" data-fr-guide>Start guided setup</button>`:""}
     <button class="firstrun-next" type="button" data-fr-next="${next().screen}">${esc(next().action)} ${ic("arrow","width:14px;height:14px")}</button></div>
   </section>`;
 }
@@ -53,18 +54,26 @@ function loadDoctor(force=false){
     renderSide();
   }).catch(()=>{if(S.person===who){doctorApify=false;renderSide()}});
 }
+function loadPrefs(){
+  if(!S.person)return;
+  const who=S.person;prefsFor=who;termsAck=null;
+  api("/api/prefs").then(j=>{if(S.person===who){termsAck=j.terms_ack||"";renderSide()}}).catch(()=>{if(S.person===who)termsAck=null});
+}
+HO.termsAcked=v=>{termsAck=v||"";renderSide()};
 function mount(){
   document.querySelectorAll("aside > .firstrun-card").forEach(card=>card.remove());
   const card=document.querySelector("#sideCard .firstrun-card"),cheer=document.getElementById("cheer");
   if(card&&cheer)cheer.after(card);
 }
-HO.on("person",()=>loadDoctor(true));
+HO.on("person",()=>{loadDoctor(true);loadPrefs()});
+HO.on("render",()=>{if(S.person&&prefsFor!==S.person)loadPrefs()});
 HO.on("render",()=>loadDoctor(false));
 HO.on("tracker",()=>renderSide());
 HO.on("side",mount);
 document.addEventListener("click",e=>{
   if(e.target.closest("[data-fr-dismiss]")){localSet(`firstrun_hidden_${S.person}`,"1");renderSide();return}
-  const toggle=e.target.closest("[data-fr-toggle]");if(toggle){const body=document.getElementById("firstrun-body"),open=body.hidden;body.hidden=!open;toggle.setAttribute("aria-expanded",String(open));return}
+  const toggle=e.target.closest("[data-fr-toggle]");if(toggle){const body=document.getElementById("firstrun-body"),open=body.hidden;body.hidden=!open;openFor=open?S.person:null;toggle.setAttribute("aria-expanded",String(open));return}
+  if(e.target.closest("[data-fr-guide]")){HO.setupGuide&&HO.setupGuide.open();return}
   const b=e.target.closest("[data-fr-next]");if(b){go(b.dataset.frNext);return}
   if(e.target.closest("[data-fr-find]"))document.querySelector("#find")?.click();
 });

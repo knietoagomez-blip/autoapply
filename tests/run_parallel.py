@@ -17,6 +17,8 @@ import argparse
 import json
 import os
 os.environ.setdefault("HANDSOFF_NO_WIKIPEDIA", "1")  # tests never look firms up on Wikipedia
+os.environ.setdefault("HANDSOFF_NO_NEWS", "1")  # ... nor fetch firm headlines
+os.environ.setdefault("HANDSOFF_NO_AI", "1")  # ... nor call the AI
 import subprocess
 import sys
 import time

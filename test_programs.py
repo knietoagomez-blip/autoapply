@@ -283,7 +283,7 @@ class SafetyTests(unittest.TestCase):
 
     def test_no_code_path_from_programs_to_auto_apply(self):
         # verify_programs.py only reads and writes CSVs; test_verify_programs.py checks nothing imports it
-        allowed = {"programs.py", "import_programs.py", "webext.py", "verify_programs.py"}
+        allowed = {"programs.py", "import_programs.py", "webext.py", "verify_programs.py", "early_programs.py"}  # early_programs: M3 "Add to Programs", by hand
         self.assertNotIn("programs", self.imports(REPO / "program_guard.py"))  # apply.py's read-only check
         for f in sorted(REPO.glob("*.py")):
             if f.name in allowed or f.name.startswith("test_"):

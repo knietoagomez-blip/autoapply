@@ -1,0 +1,23 @@
+dialog.guide{width:min(640px,calc(100vw - 32px));max-height:calc(100vh - 48px);overflow:auto}
+.guide h2{margin:0 0 2px}
+.guide-bar{height:6px;border:1px solid var(--ink);border-radius:4px;background:var(--panel);margin:8px 0 14px;overflow:hidden}
+.guide-bar span{display:block;height:100%;background:var(--accent)}
+.guide-body{display:grid;gap:10px;min-height:150px}
+.guide-body p{margin:0}
+.guide-check,.guide-roles label,.guide-radio label{display:flex;align-items:center;gap:8px}
+.guide-roles{display:grid;grid-template-columns:repeat(auto-fill,minmax(110px,1fr));gap:6px}
+.guide-radio{border:0;padding:0;margin:0;display:flex;flex-wrap:wrap;gap:6px 16px}
+.guide-radio legend{padding:0;margin-bottom:4px;font-weight:600}
+.guide-field{display:grid;gap:4px;max-width:320px}
+.guide-pick{display:flex;gap:8px;flex-wrap:wrap}
+.guide-list{list-style:none;margin:0;padding:0;display:grid;gap:4px}
+.guide-list li{display:flex;justify-content:space-between;gap:12px}
+.guide-list li.is-missing b{color:var(--muted);font-weight:400}
+.guide-table{width:100%;border-collapse:collapse;font-size:12.5px}
+.guide-table th,.guide-table td{padding:4px 6px;text-align:left;border-bottom:1px solid var(--line);vertical-align:middle}
+.guide-table .field{width:100%;min-width:120px}
+.guide-msg{min-height:18px;margin:8px 0 0}
+.guide-nav{display:flex;gap:8px;align-items:center;margin-top:8px}
+.guide-nav .grow{flex:1}
+.firstrun-guide{display:block;width:100%;margin:2px 0 6px;padding:6px 8px;border:1px solid var(--side-ink);border-radius:8px;background:none;color:var(--side-ink);font:600 11px var(--f-body);cursor:pointer}
+.firstrun-guide:hover,.firstrun-guide:focus-visible{background:var(--side-accent);color:#fff}

@@ -6,8 +6,9 @@ const SECTIONS=[
   ["App",[["Appearance",["Appearance","Application list","Firm logos","Celebrations"]],
           ["Notifications",["Desktop alerts","Follow-up nudges"]],
           ["Goals & runs",["Weekly goal","Live picture"]]]],
-  ["Profile",[["Email",["Email connections"]],["Passwords",["Passwords"]],["Keys",["Keys"]],["Recruiting season",["Recruiting season"]]]],
-  ["This Mac",[["Move to a new Mac",["Move to a new Mac"]],["Report a problem",["Report a problem"]]]]];
+  ["Profile",[["Email",["Email connections","Inbox reader"]],["Passwords",["Passwords"]],["Keys",["Keys","AI drafts"]],
+          ["Job filters",["Job filters"]],["Recruiting season",["Recruiting season"]]]],
+  ["This Mac",[["Move to a new Mac",["Move to a new Mac"]],["Privacy",["Share fill counts"]],["Report a problem",["Report a problem"]]]]];
 const sectionOf=legend=>{for(const[,items]of SECTIONS)for(const[name,legends]of items)if(legends.includes(legend))return name;return"More"};
 let current="Appearance",query="";
 const body=()=>document.getElementById("settingsBody");

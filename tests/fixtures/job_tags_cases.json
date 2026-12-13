@@ -1,0 +1,617 @@
+[
+ {
+  "title": "Summer 2027 Investment Banking Analyst",
+  "desc": "Join our team in New York for ten weeks.",
+  "expect": {
+   "class_years": [],
+   "grad_years": [],
+   "sponsorship": "",
+   "us_auth_required": false
+  }
+ },
+ {
+  "title": "Freshman Discovery Program 2027",
+  "desc": "Open to freshmen who want to learn about banking.",
+  "expect": {
+   "class_years": [
+    "freshman"
+   ],
+   "grad_years": [],
+   "sponsorship": "",
+   "us_auth_required": false
+  }
+ },
+ {
+  "title": "Early Insight Program",
+  "desc": "Designed for first-year students at partner schools.",
+  "expect": {
+   "class_years": [
+    "freshman"
+   ],
+   "grad_years": [],
+   "sponsorship": "",
+   "us_auth_required": false
+  }
+ },
+ {
+  "title": "Sophomore Leadership Program",
+  "desc": "Sophomores with a strong academic record are encouraged to apply.",
+  "expect": {
+   "class_years": [
+    "sophomore"
+   ],
+   "grad_years": [],
+   "sponsorship": "",
+   "us_auth_required": false
+  }
+ },
+ {
+  "title": "Spring Insight Week",
+  "desc": "This program is for second-year undergraduates.",
+  "expect": {
+   "class_years": [
+    "sophomore"
+   ],
+   "grad_years": [],
+   "sponsorship": "",
+   "us_auth_required": false
+  }
+ },
+ {
+  "title": "Summer 2027 Analyst Intern",
+  "desc": "We are hiring rising juniors for our summer internship.",
+  "expect": {
+   "class_years": [
+    "sophomore"
+   ],
+   "grad_years": [],
+   "sponsorship": "",
+   "us_auth_required": false
+  }
+ },
+ {
+  "title": "Summer 2027 Analyst Intern",
+  "desc": "Open to Rising Juniors and Rising Seniors.",
+  "expect": {
+   "class_years": [
+    "sophomore",
+    "junior"
+   ],
+   "grad_years": [],
+   "sponsorship": "",
+   "us_auth_required": false
+  }
+ },
+ {
+  "title": "Junior Summer Analyst",
+  "desc": "Available to juniors graduating in May 2028.",
+  "expect": {
+   "class_years": [
+    "junior"
+   ],
+   "grad_years": [
+    2028
+   ],
+   "sponsorship": "",
+   "us_auth_required": false
+  }
+ },
+ {
+  "title": "Summer 2027 Analyst Intern",
+  "desc": "A penultimate year student at an accredited university.",
+  "expect": {
+   "class_years": [
+    "junior"
+   ],
+   "grad_years": [],
+   "sponsorship": "",
+   "us_auth_required": false
+  }
+ },
+ {
+  "title": "Summer 2027 Analyst Intern",
+  "desc": "Third-year students majoring in finance are welcome.",
+  "expect": {
+   "class_years": [
+    "junior"
+   ],
+   "grad_years": [],
+   "sponsorship": "",
+   "us_auth_required": false
+  }
+ },
+ {
+  "title": "Senior Summer Associate",
+  "desc": "Seniors who expect to graduate in 2027.",
+  "expect": {
+   "class_years": [
+    "senior"
+   ],
+   "grad_years": [
+    2027
+   ],
+   "sponsorship": "",
+   "us_auth_required": false
+  }
+ },
+ {
+  "title": "Summer 2027 Analyst Intern",
+  "desc": "Open to final-year undergraduates.",
+  "expect": {
+   "class_years": [
+    "senior"
+   ],
+   "grad_years": [],
+   "sponsorship": "",
+   "us_auth_required": false
+  }
+ },
+ {
+  "title": "Summer 2027 Analyst Intern",
+  "desc": "Fourth year students only.",
+  "expect": {
+   "class_years": [
+    "senior"
+   ],
+   "grad_years": [],
+   "sponsorship": "",
+   "us_auth_required": false
+  }
+ },
+ {
+  "title": "Senior Analyst, Leveraged Finance",
+  "desc": "You will work with senior bankers and a senior associate.",
+  "expect": {
+   "class_years": [],
+   "grad_years": [],
+   "sponsorship": "",
+   "us_auth_required": false
+  }
+ },
+ {
+  "title": "Summer 2027 Analyst Intern",
+  "desc": "Interact with senior leadership and senior management daily.",
+  "expect": {
+   "class_years": [],
+   "grad_years": [],
+   "sponsorship": "",
+   "us_auth_required": false
+  }
+ },
+ {
+  "title": "Summer 2027 Analyst Intern",
+  "desc": "Reward for seniority is based on performance.",
+  "expect": {
+   "class_years": [],
+   "grad_years": [],
+   "sponsorship": "",
+   "us_auth_required": false
+  }
+ },
+ {
+  "title": "Summer Analyst, Markets",
+  "desc": "Open to sophomores, juniors and seniors.",
+  "expect": {
+   "class_years": [
+    "sophomore",
+    "junior",
+    "senior"
+   ],
+   "grad_years": [],
+   "sponsorship": "",
+   "us_auth_required": false
+  }
+ },
+ {
+  "title": "MBA Summer Associate",
+  "desc": "We recruit MBA students from top programs.",
+  "expect": {
+   "class_years": [
+    "graduate"
+   ],
+   "grad_years": [],
+   "sponsorship": "",
+   "us_auth_required": false
+  }
+ },
+ {
+  "title": "Research Intern",
+  "desc": "Master's students and PhD students in quantitative fields.",
+  "expect": {
+   "class_years": [
+    "graduate"
+   ],
+   "grad_years": [],
+   "sponsorship": "",
+   "us_auth_required": false
+  }
+ },
+ {
+  "title": "Research Intern",
+  "desc": "Open to Ph.D. students only.",
+  "expect": {
+   "class_years": [
+    "graduate"
+   ],
+   "grad_years": [],
+   "sponsorship": "",
+   "us_auth_required": false
+  }
+ },
+ {
+  "title": "First-Year Analyst Program",
+  "desc": "Full time role for first-year analysts after graduation.",
+  "expect": {
+   "class_years": [],
+   "grad_years": [],
+   "sponsorship": "",
+   "us_auth_required": false
+  }
+ },
+ {
+  "title": "Summer 2027 Analyst Intern",
+  "desc": "Second-year MBA candidates apply through a separate form.",
+  "expect": {
+   "class_years": [],
+   "grad_years": [],
+   "sponsorship": "",
+   "us_auth_required": false
+  }
+ },
+ {
+  "title": "Summer 2027 Analyst Intern",
+  "desc": "Students must be graduating in May 2027 or December 2027.",
+  "expect": {
+   "class_years": [],
+   "grad_years": [
+    2027
+   ],
+   "sponsorship": "",
+   "us_auth_required": false
+  }
+ },
+ {
+  "title": "Summer 2027 Analyst Intern",
+  "desc": "Expected graduation date: June 2028.",
+  "expect": {
+   "class_years": [],
+   "grad_years": [
+    2028
+   ],
+   "sponsorship": "",
+   "us_auth_required": false
+  }
+ },
+ {
+  "title": "Summer 2027 Analyst Intern",
+  "desc": "Class of 2026 and Class of 2027 may apply.",
+  "expect": {
+   "class_years": [],
+   "grad_years": [
+    2026,
+    2027
+   ],
+   "sponsorship": "",
+   "us_auth_required": false
+  }
+ },
+ {
+  "title": "Summer 2027 Analyst Intern",
+  "desc": "We started in 2019 and opened our NYC office in 2021, with 2030 goals.",
+  "expect": {
+   "class_years": [],
+   "grad_years": [],
+   "sponsorship": "",
+   "us_auth_required": false
+  }
+ },
+ {
+  "title": "Summer 2027 Analyst Intern",
+  "desc": "Our fund launched in 2024 and has grown steadily every single year since then. Students graduating later are welcome.",
+  "expect": {
+   "class_years": [],
+   "grad_years": [],
+   "sponsorship": "",
+   "us_auth_required": false
+  }
+ },
+ {
+  "title": "Summer 2027 Analyst Intern",
+  "desc": "Please note: sponsorship is not available for this role.",
+  "expect": {
+   "class_years": [],
+   "grad_years": [],
+   "sponsorship": "no",
+   "us_auth_required": false
+  }
+ },
+ {
+  "title": "Summer 2027 Analyst Intern",
+  "desc": "We are unable to provide visa sponsorship for this position.",
+  "expect": {
+   "class_years": [],
+   "grad_years": [],
+   "sponsorship": "no",
+   "us_auth_required": false
+  }
+ },
+ {
+  "title": "Summer 2027 Analyst Intern",
+  "desc": "The firm will not sponsor work visas for interns.",
+  "expect": {
+   "class_years": [],
+   "grad_years": [],
+   "sponsorship": "no",
+   "us_auth_required": false
+  }
+ },
+ {
+  "title": "Summer 2027 Analyst Intern",
+  "desc": "We do not offer sponsorship now or in the future.",
+  "expect": {
+   "class_years": [],
+   "grad_years": [],
+   "sponsorship": "no",
+   "us_auth_required": false
+  }
+ },
+ {
+  "title": "Summer 2027 Analyst Intern",
+  "desc": "Candidates must be eligible to work without the need for current or future sponsorship.",
+  "expect": {
+   "class_years": [],
+   "grad_years": [],
+   "sponsorship": "no",
+   "us_auth_required": false
+  }
+ },
+ {
+  "title": "Summer 2027 Analyst Intern",
+  "desc": "Applicants not eligible for visa sponsorship will not be considered.",
+  "expect": {
+   "class_years": [],
+   "grad_years": [],
+   "sponsorship": "no",
+   "us_auth_required": false
+  }
+ },
+ {
+  "title": "Summer 2027 Analyst Intern",
+  "desc": "No visa sponsorship is available.",
+  "expect": {
+   "class_years": [],
+   "grad_years": [],
+   "sponsorship": "no",
+   "us_auth_required": false
+  }
+ },
+ {
+  "title": "Summer 2027 Analyst Intern",
+  "desc": "Applicants who do not require sponsorship are preferred.",
+  "expect": {
+   "class_years": [],
+   "grad_years": [],
+   "sponsorship": "no",
+   "us_auth_required": false
+  }
+ },
+ {
+  "title": "Summer 2027 Analyst Intern",
+  "desc": "Sorry, we can't provide immigration sponsorship.",
+  "expect": {
+   "class_years": [],
+   "grad_years": [],
+   "sponsorship": "no",
+   "us_auth_required": false
+  }
+ },
+ {
+  "title": "Summer 2027 Analyst Intern",
+  "desc": "The company doesn’t sponsor H-1B visas.",
+  "expect": {
+   "class_years": [],
+   "grad_years": [],
+   "sponsorship": "no",
+   "us_auth_required": false
+  }
+ },
+ {
+  "title": "Summer 2027 Analyst Intern",
+  "desc": "We will provide visa sponsorship for qualified candidates.",
+  "expect": {
+   "class_years": [],
+   "grad_years": [],
+   "sponsorship": "yes",
+   "us_auth_required": false
+  }
+ },
+ {
+  "title": "Summer 2027 Analyst Intern",
+  "desc": "Sponsorship is available for international students.",
+  "expect": {
+   "class_years": [],
+   "grad_years": [],
+   "sponsorship": "yes",
+   "us_auth_required": false
+  }
+ },
+ {
+  "title": "Summer 2027 Analyst Intern",
+  "desc": "We can offer sponsorship for the right person.",
+  "expect": {
+   "class_years": [],
+   "grad_years": [],
+   "sponsorship": "yes",
+   "us_auth_required": false
+  }
+ },
+ {
+  "title": "Summer 2027 Analyst Intern",
+  "desc": "Employment visa sponsorship available for eligible candidates.",
+  "expect": {
+   "class_years": [],
+   "grad_years": [],
+   "sponsorship": "yes",
+   "us_auth_required": false
+  }
+ },
+ {
+  "title": "Summer 2027 Analyst Intern",
+  "desc": "We can offer visa sponsorship, but we cannot provide relocation.",
+  "expect": {
+   "class_years": [],
+   "grad_years": [],
+   "sponsorship": "yes",
+   "us_auth_required": false
+  }
+ },
+ {
+  "title": "Summer 2027 Analyst Intern",
+  "desc": "We are unable to provide sponsorship, although sponsorship is available in other regions.",
+  "expect": {
+   "class_years": [],
+   "grad_years": [],
+   "sponsorship": "no",
+   "us_auth_required": false
+  }
+ },
+ {
+  "title": "Summer 2027 Analyst Intern",
+  "desc": "Sponsorship of the program by our partners helps pay for events.",
+  "expect": {
+   "class_years": [],
+   "grad_years": [],
+   "sponsorship": "",
+   "us_auth_required": false
+  }
+ },
+ {
+  "title": "Summer 2027 Analyst Intern",
+  "desc": "You must be legally authorized to work in the United States.",
+  "expect": {
+   "class_years": [],
+   "grad_years": [],
+   "sponsorship": "",
+   "us_auth_required": true
+  }
+ },
+ {
+  "title": "Summer 2027 Analyst Intern",
+  "desc": "Required to be authorized to work in the U.S. for any employer.",
+  "expect": {
+   "class_years": [],
+   "grad_years": [],
+   "sponsorship": "",
+   "us_auth_required": true
+  }
+ },
+ {
+  "title": "Summer 2027 Analyst Intern",
+  "desc": "U.S. citizenship is required for this role.",
+  "expect": {
+   "class_years": [],
+   "grad_years": [],
+   "sponsorship": "",
+   "us_auth_required": true
+  }
+ },
+ {
+  "title": "Summer 2027 Analyst Intern",
+  "desc": "This role needs an active security clearance.",
+  "expect": {
+   "class_years": [],
+   "grad_years": [],
+   "sponsorship": "",
+   "us_auth_required": true
+  }
+ },
+ {
+  "title": "Summer 2027 Analyst Intern",
+  "desc": "No security clearance is required.",
+  "expect": {
+   "class_years": [],
+   "grad_years": [],
+   "sponsorship": "",
+   "us_auth_required": false
+  }
+ },
+ {
+  "title": "Summer 2027 Analyst Intern",
+  "desc": "Open to U.S. citizens only.",
+  "expect": {
+   "class_years": [],
+   "grad_years": [],
+   "sponsorship": "",
+   "us_auth_required": true
+  }
+ },
+ {
+  "title": "Summer 2027 Analyst Intern",
+  "desc": "You will work with our teams across the U.S. and Europe.",
+  "expect": {
+   "class_years": [],
+   "grad_years": [],
+   "sponsorship": "",
+   "us_auth_required": false
+  }
+ },
+ {
+  "title": "Sophomore Insight Program",
+  "desc": "Students must be authorized to work in the United States. We cannot sponsor visas.",
+  "expect": {
+   "class_years": [
+    "sophomore"
+   ],
+   "grad_years": [],
+   "sponsorship": "no",
+   "us_auth_required": true
+  }
+ },
+ {
+  "title": "Summer 2027 Analyst",
+  "desc": "<p>Open to <b>juniors</b> graduating in&nbsp;2028.</p><p>No sponsorship available.</p>",
+  "expect": {
+   "class_years": [
+    "junior"
+   ],
+   "grad_years": [
+    2028
+   ],
+   "sponsorship": "no",
+   "us_auth_required": false
+  }
+ },
+ {
+  "title": "SENIORS AND JUNIORS: SUMMER 2027",
+  "desc": "WE WILL PROVIDE SPONSORSHIP.",
+  "expect": {
+   "class_years": [
+    "junior",
+    "senior"
+   ],
+   "grad_years": [],
+   "sponsorship": "yes",
+   "us_auth_required": false
+  }
+ },
+ {
+  "title": "Summer Analyst",
+  "desc": "",
+  "expect": {
+   "class_years": [],
+   "grad_years": [],
+   "sponsorship": "",
+   "us_auth_required": false
+  }
+ },
+ {
+  "title": "Summer Analyst",
+  "desc": "Our seniority structure is flat and sophomoric humor is discouraged.",
+  "expect": {
+   "class_years": [],
+   "grad_years": [],
+   "sponsorship": "",
+   "us_auth_required": false
+  }
+ }
+]

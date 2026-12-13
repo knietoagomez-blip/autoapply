@@ -99,5 +99,56 @@ class RewriteTests(unittest.TestCase):
         self.assertIn("Edit file", str(e.exception))
 
 
+MAP_RAW = """# my profile
+first_name: Test
+resumes_by_desk:   # one resume per desk
+  # banking first
+  "IB|investment banking": resume-ib.pdf
+  "S&T|trading": resume-st.pdf   # trailing
+gpa: 3.80
+"""
+
+
+class RewriteMappingTests(unittest.TestCase):
+    def test_unchanged_is_byte_for_byte(self):
+        m = {"IB|investment banking": "resume-ib.pdf", "S&T|trading": "resume-st.pdf"}
+        self.assertEqual(pe.rewrite_mapping(MAP_RAW, "resumes_by_desk", m), MAP_RAW)
+
+    def test_edit_one_keeps_comments_and_the_rest(self):
+        m = {"IB|investment banking": "resume-ib2.pdf", "S&T|trading": "resume-st.pdf"}
+        new = pe.rewrite_mapping(MAP_RAW, "resumes_by_desk", m)
+        self.assertIn("  # banking first\n", new)
+        self.assertIn("# one resume per desk", new)
+        self.assertIn('  "S&T|trading": resume-st.pdf   # trailing\n', new)
+        self.assertIn("gpa: 3.80\n", new)
+        self.assertEqual(yaml.safe_load(new)["resumes_by_desk"], m)
+
+    def test_reorder_add_and_remove(self):
+        m = {"S&T|trading": "resume-st.pdf", "PE": "resume-pe.pdf"}
+        new = pe.rewrite_mapping(MAP_RAW, "resumes_by_desk", m)
+        self.assertEqual(list(yaml.safe_load(new)["resumes_by_desk"].items()), list(m.items()))
+        self.assertNotIn("banking first", new)
+        self.assertTrue(new.startswith("# my profile\nfirst_name: Test\n"))
+        self.assertTrue(new.endswith("gpa: 3.80\n"))
+
+    def test_remove_all_and_start_from_nothing(self):
+        gone = pe.rewrite_mapping(MAP_RAW, "resumes_by_desk", {})
+        self.assertEqual(yaml.safe_load(gone)["resumes_by_desk"] or {}, {})
+        self.assertEqual(yaml.safe_load(gone)["gpa"], 3.8)
+        plain = "first_name: Test\n"
+        self.assertEqual(pe.rewrite_mapping(plain, "resumes_by_desk", {}), plain)
+        new = pe.rewrite_mapping(plain, "resumes_by_desk", {"IB": "a.pdf"})
+        self.assertEqual(yaml.safe_load(new), {"first_name": "Test", "resumes_by_desk": {"IB": "a.pdf"}})
+
+    def test_bad_input_is_refused(self):
+        for bad in ({"(IB": "a.pdf"}, {"IB": ""}, {"": "a.pdf"}, {"IB": 3}, ["IB"]):
+            with self.assertRaises(ValueError):
+                pe.rewrite_mapping(MAP_RAW, "resumes_by_desk", bad)
+
+    def test_hand_written_one_line_form_is_not_touched(self):
+        with self.assertRaises(ValueError):
+            pe.rewrite_mapping("resumes_by_desk: {IB: a.pdf}\n", "resumes_by_desk", {"IB": "b.pdf"})
+
+
 if __name__ == "__main__":
     unittest.main()

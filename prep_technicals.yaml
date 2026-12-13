@@ -1,0 +1,150 @@
+# M4: technical topics for interview prep, by role (same labels as job_labels.ROLES).
+# Plain topic names with a reason, in HandsOff's own words. No question banks, no copied guide text.
+# NEEDS KEN'S REVIEW before release: edit freely, keep the keys and the topic/why shape.
+reviewed_by: ""
+roles:
+  "IB":
+    - {topic: "Three financial statements linkage", why: "Almost every first-round question builds on how they connect."}
+    - {topic: "Enterprise value vs equity value", why: "Bridge between the two and what goes in each."}
+    - {topic: "Walk through a DCF", why: "The standard test of valuation logic."}
+    - {topic: "WACC and cost of equity", why: "Inputs and how each moves the discount rate."}
+    - {topic: "Comparable companies and precedent transactions", why: "When to use each and why multiples differ."}
+    - {topic: "Accretion and dilution in M&A", why: "Basic merger math and what drives it."}
+    - {topic: "Basic LBO mechanics", why: "Sources, uses and where returns come from."}
+    - {topic: "Working capital and cash flow", why: "How changes hit cash and the statements."}
+    - {topic: "Current deals and market conditions", why: "Be ready to discuss one recent deal you followed."}
+    - {topic: "Why banking and why this group", why: "Interviewers probe motivation and fit."}
+  "S&T":
+    - {topic: "Market overview and a trade idea", why: "Have a view on rates, equities or credit and a reason."}
+    - {topic: "Bond pricing and yield", why: "Price and yield move in opposite directions, and why."}
+    - {topic: "Duration and convexity basics", why: "How rate changes affect bond prices."}
+    - {topic: "Options basics and the Greeks", why: "Delta, gamma, vega, theta in plain terms."}
+    - {topic: "Yield curve shapes", why: "What steepening and flattening signal."}
+    - {topic: "Central bank policy and markets", why: "How rate decisions flow into asset prices."}
+    - {topic: "Mental math and probability", why: "Speed and accuracy under pressure."}
+    - {topic: "Market making and bid-ask spread", why: "How a desk earns and carries risk."}
+    - {topic: "Pitch a stock or asset", why: "Thesis, catalyst and risks in two minutes."}
+    - {topic: "Why sales vs trading", why: "Know the difference in the daily work."}
+  "PE":
+    - {topic: "LBO model walk through", why: "Entry, leverage, operations, exit and returns."}
+    - {topic: "IRR and money multiple", why: "What each measures and how they can disagree."}
+    - {topic: "What makes a good LBO candidate", why: "Cash flow, stability, assets and upside."}
+    - {topic: "Value creation levers", why: "Growth, margin, multiple and paying down debt."}
+    - {topic: "Debt structure and covenants", why: "Layers of debt and why terms matter."}
+    - {topic: "Pitch an investment", why: "Thesis, risks and what you would diligence."}
+    - {topic: "Quick paper LBO", why: "Mental math for returns under time pressure."}
+    - {topic: "Industry views", why: "A sector you know well and how it makes money."}
+    - {topic: "Valuation methods", why: "Which method fits a given company."}
+    - {topic: "Why PE and why not banking", why: "Expect pushback on your path."}
+  "AM":
+    - {topic: "Pitch a stock", why: "Thesis, valuation, catalysts and risks."}
+    - {topic: "Portfolio construction basics", why: "Position sizing and diversification."}
+    - {topic: "Risk and return measures", why: "Sharpe ratio, volatility, drawdown."}
+    - {topic: "Valuation multiples", why: "P/E, EV/EBITDA and when each misleads."}
+    - {topic: "Macro views", why: "Rates, inflation and growth and what they mean for assets."}
+    - {topic: "Active vs passive", why: "The case for and against each."}
+    - {topic: "Reading an annual report", why: "Where to look for quality and red flags."}
+    - {topic: "A company you follow", why: "Business model and what the market may be missing."}
+    - {topic: "Behavioral biases in investing", why: "Common errors and how process limits them."}
+    - {topic: "Why this firm's style", why: "Know its philosophy and funds."}
+  "Research":
+    - {topic: "Build a simple earnings model", why: "Revenue drivers to EPS."}
+    - {topic: "Valuation approaches", why: "DCF, multiples and sum of the parts."}
+    - {topic: "Pitch a stock with a rating", why: "Thesis, target price and risks."}
+    - {topic: "Reading filings", why: "10-K and 10-Q sections that matter."}
+    - {topic: "Industry structure", why: "Competition, margins and moats."}
+    - {topic: "Quality of earnings", why: "Signs numbers may be flattered."}
+    - {topic: "Writing a short note", why: "Clear, specific and defensible."}
+    - {topic: "Recent earnings reports", why: "A quarter you followed and the surprise."}
+    - {topic: "Estimate revisions", why: "Why they move prices."}
+    - {topic: "Why research", why: "Daily work and the skills it needs."}
+  "Credit":
+    - {topic: "Credit metrics", why: "Leverage, coverage and free cash flow."}
+    - {topic: "Capital structure and seniority", why: "Who gets paid first and why it matters."}
+    - {topic: "Bond vs loan basics", why: "Terms, pricing and protections."}
+    - {topic: "Credit spreads", why: "What drives them wider or tighter."}
+    - {topic: "Ratings and what they mean", why: "Investment grade vs high yield."}
+    - {topic: "Covenants", why: "Maintenance vs incurrence and their purpose."}
+    - {topic: "Default and recovery", why: "Drivers and how recovery is estimated."}
+    - {topic: "Analyze a company's credit", why: "Business risk, financial risk and outlook."}
+    - {topic: "Distressed basics", why: "Restructuring paths at a high level."}
+    - {topic: "Why credit", why: "What you like about downside focus."}
+  "Risk":
+    - {topic: "Value at risk", why: "What it estimates and its limits."}
+    - {topic: "Market, credit and liquidity risk", why: "Definitions and examples of each."}
+    - {topic: "Stress testing and scenarios", why: "Why firms run them."}
+    - {topic: "Volatility and correlation", why: "Role in portfolio risk."}
+    - {topic: "Hedging basics", why: "Using derivatives to reduce exposure."}
+    - {topic: "Risk limits and controls", why: "How a desk is kept in bounds."}
+    - {topic: "Probability and statistics", why: "Distributions, expected value, variance."}
+    - {topic: "Recent market events", why: "What risk lessons they offered."}
+    - {topic: "Regulation overview", why: "Why banks hold capital."}
+    - {topic: "Why risk", why: "Independence and judgment in the role."}
+  "Quant":
+    - {topic: "Probability puzzles", why: "Expected value and conditional probability."}
+    - {topic: "Statistics and regression", why: "Assumptions and common failure modes."}
+    - {topic: "Linear algebra basics", why: "Matrices, eigenvalues and uses."}
+    - {topic: "Coding exercise", why: "Clean code in your strongest language."}
+    - {topic: "Time series basics", why: "Stationarity and autocorrelation."}
+    - {topic: "Options pricing intuition", why: "Binomial and Black-Scholes ideas."}
+    - {topic: "Markov chains and random walks", why: "Simple models and results."}
+    - {topic: "Mental math", why: "Speed with arithmetic and estimation."}
+    - {topic: "A project you built", why: "Explain methods and mistakes."}
+    - {topic: "Overfitting and validation", why: "How to avoid fooling yourself."}
+  "Corp Dev":
+    - {topic: "Valuation methods", why: "How a company values a target."}
+    - {topic: "Accretion and dilution", why: "Effect of a deal on earnings per share."}
+    - {topic: "Strategic fit and synergies", why: "Revenue vs cost synergies."}
+    - {topic: "Deal process", why: "From sourcing to integration."}
+    - {topic: "Financial statements", why: "Reading a target's numbers."}
+    - {topic: "Build vs buy vs partner", why: "How to frame the choice."}
+    - {topic: "Industry knowledge", why: "The firm's markets and competitors."}
+    - {topic: "Recent company deals", why: "What the firm bought or sold lately."}
+    - {topic: "Excel and modeling basics", why: "Simple merger model structure."}
+    - {topic: "Why corporate development", why: "Why inside a company, not at a bank."}
+  "Consulting":
+    - {topic: "Case structure", why: "Frameworks used flexibly, not recited."}
+    - {topic: "Market sizing", why: "Top-down and bottom-up estimates."}
+    - {topic: "Profitability cases", why: "Revenue and cost trees."}
+    - {topic: "Mental math", why: "Percentages and growth rates quickly."}
+    - {topic: "Chart and data reading", why: "Find the insight and say it first."}
+    - {topic: "Market entry and growth", why: "Questions to ask and risks."}
+    - {topic: "Brief and synthesis", why: "Summarize with a recommendation."}
+    - {topic: "Fit and leadership stories", why: "Teamwork and impact with specifics."}
+    - {topic: "Industry curiosity", why: "Opinions on a business you know."}
+    - {topic: "Why consulting and this firm", why: "Be specific about the work."}
+  "SWE":
+    - {topic: "Arrays, strings and hash maps", why: "Core patterns in coding rounds."}
+    - {topic: "Trees and graphs", why: "Traversals and common problems."}
+    - {topic: "Complexity analysis", why: "State time and space cost."}
+    - {topic: "Sorting and searching", why: "Know the standard approaches."}
+    - {topic: "Recursion and dynamic programming", why: "Break problems into subproblems."}
+    - {topic: "Concurrency basics", why: "Threads, locks and race conditions."}
+    - {topic: "System design basics", why: "Components, tradeoffs and scale."}
+    - {topic: "Databases", why: "Indexes, transactions and SQL."}
+    - {topic: "A project you built", why: "Decisions, bugs and what you'd change."}
+    - {topic: "Testing and debugging", why: "How you find and prevent errors."}
+  "Other":
+    - {topic: "Financial statements overview", why: "Income statement, balance sheet and cash flow."}
+    - {topic: "Time value of money", why: "Present value and discounting."}
+    - {topic: "Basic valuation", why: "Multiples and cash flow methods."}
+    - {topic: "Market awareness", why: "Rates, equities and a recent headline."}
+    - {topic: "Accounting basics", why: "Accruals, depreciation and revenue recognition."}
+    - {topic: "Excel fundamentals", why: "Formulas, references and sanity checks."}
+    - {topic: "Probability and statistics", why: "Averages, variance and basic reasoning."}
+    - {topic: "Your resume line by line", why: "Be ready to explain every item."}
+    - {topic: "The firm and the team", why: "Products, clients and recent news."}
+    - {topic: "Why finance and why now", why: "A clear, honest story."}
+behavioral:
+  - "Tell me about yourself in under two minutes"
+  - "Why this firm and this desk"
+  - "Why finance"
+  - "A time you worked in a team and what you did"
+  - "A time you disagreed with someone"
+  - "A time you failed or made a mistake"
+  - "A time you led without a title"
+  - "Your greatest strength and a real weakness"
+  - "How you handle a tight deadline or heavy workload"
+  - "What you do when you don't know the answer"
+  - "A deal, market or company you followed recently"
+  - "Questions you will ask them"

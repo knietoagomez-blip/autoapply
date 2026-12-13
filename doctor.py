@@ -226,6 +226,9 @@ def _keys(web, name, online):
         else:
             out.append(_c("keys.firecrawl", "Keys", "warn", "Firecrawl key", "Your firms list has careers pages, which need it.",
                           "Add FIRECRAWL_API_KEY in Settings.", "settings"))
+    out.append(_c("keys.anthropic", "Keys", "ok" if have.get("ANTHROPIC_API_KEY") else "unknown",  # M0: optional, never fail
+                  "Anthropic key (optional, for AI drafts)",
+                  "Set." if have.get("ANTHROPIC_API_KEY") else "Not set. Only AI drafts need it."))
     return out
 
 

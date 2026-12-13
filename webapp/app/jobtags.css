@@ -1,0 +1,8 @@
+/* class year / sponsorship tags: badges and the filter bar */
+.jt-year{background:var(--card,#fff);color:var(--ink,#111)}
+.jt-no{background:#fde8e6;color:#8a1c12}
+.jt-auth{background:#fff3d6;color:#7a4b00}
+.jt-bar{gap:12px}
+.jt-check{display:inline-flex;align-items:center;gap:6px;margin-left:6px}
+.jt-set .sel{margin:4px 0 10px}
+@media (max-width:640px){.jt-bar{display:flex}}

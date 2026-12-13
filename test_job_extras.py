@@ -130,12 +130,13 @@ class Prefs(Base):
     def test_roles_round_trip(self):
         b = self.box([row("A", "new")], setting="")
         w = self.web(b)
-        self.assertEqual(w.call("/api/prefs")[1], {"roles": [], "asked": False})
+        pick = lambda j: {k: j[k] for k in ("roles", "asked")}  # M0 added more keys; the old two behave as before
+        self.assertEqual(pick(w.call("/api/prefs")[1]), {"roles": [], "asked": False})
         code, j = w.call("/api/prefs", {"roles": ["PE", "IB"]})
-        self.assertEqual((code, j), (200, {"roles": ["IB", "PE"], "asked": True}))
+        self.assertEqual((code, pick(j)), (200, {"roles": ["IB", "PE"], "asked": True}))
         self.assertEqual(w.call("/api/prefs")[1], j)
         self.assertEqual(w.call("/api/prefs", {"roles": ["Banker"]})[0], 400)
-        self.assertEqual(w.call("/api/prefs", {"roles": []})[1], {"roles": [], "asked": True})
+        self.assertEqual(pick(w.call("/api/prefs", {"roles": []})[1]), {"roles": [], "asked": True})
         self.assertEqual((b.person / "prefs.json").stat().st_mode & 0o777, 0o600)
 
 

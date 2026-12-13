@@ -20,7 +20,9 @@
   const onRow=fn=>()=>{const tr=focused();if(tr)fn(tr)};
   const click=sel=>tr=>{const b=tr.querySelector(sel);if(b&&!b.disabled)b.click()};
   const goTo=s=>()=>go(s);
-  const tab=n=>()=>{const t=document.querySelectorAll("#view .tabsbar .tab")[n-1];if(t)t.click()};
+  /* number keys pick a tab by its key, so approval mode and extra tabs don't shift them */
+  const TAB_KEYS=["active","all","new","reviewed","submitted","interviewing","attn","skipped"];
+  const tab=n=>()=>{const k=TAB_KEYS[n-1],t=k&&document.querySelector(`#view .tabsbar .tab[data-f="${k}"]`);if(t)t.click()};
   const openPosting=tr=>{const a=tr.querySelector('a[target="_blank"]');if(a)window.open(a.href,"_blank","noopener")};
 
   /* built-in keys; fn null = listed in the sheet only (handled elsewhere) */
@@ -43,10 +45,10 @@
     ["m","Open the job's menu","Jobs",onRow(tr=>{const d=tr.querySelector("details.more");if(d)d.open=!d.open})],
     ["n","Add or edit the note","Jobs",onRow(click("button[data-note]"))],
     ["i","Mark or unmark interviewing","Jobs",onRow(click("button[data-int]"))],
-    ["1-7","Switch tab (All, To apply, ...)","Jobs",null],
+    ["1-8","Switch tab (Active, All, To apply, ...)","Jobs",null],
     ["c","Continue a paused run","Run",()=>{const b=document.getElementById("cont");if(b&&!b.disabled)b.click()}],
   ];
-  for(let n=1;n<=7;n++)BUILT.push([String(n),"","Jobs",tab(n),true]);  // hidden from the sheet, covered by "1-7"
+  for(let n=1;n<=TAB_KEYS.length;n++)BUILT.push([String(n),"","Jobs",tab(n),true]);  // hidden from the sheet, covered by "1-8"
   const entries=()=>BUILT.filter(b=>b[3]).map(b=>({combo:b[0],fn:b[3]}))
     .concat((HO.keys||[]).map(k=>({combo:k.combo,fn:k.fn})));
 

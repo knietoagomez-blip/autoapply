@@ -59,6 +59,15 @@ def load(folder):
         return _empty()
 
 
+def sent_urls(folder):
+    """Set of URLs the history says were sent. Read only (never sets a bad file aside); any error = empty."""
+    try:
+        data = json.loads((Path(folder) / FILE).read_text(encoding="utf-8"))
+        return frozenset(u for u, j in data["jobs"].items() if isinstance(j, dict) and j.get("sent"))
+    except Exception:
+        return frozenset()
+
+
 def _save(folder, data):
     f = Path(folder) / FILE
     fd, tmp = tempfile.mkstemp(dir=f.parent, prefix=FILE + ".", suffix=".tmp")

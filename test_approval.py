@@ -385,11 +385,12 @@ class WebApproveTests(Base):
         b = self.box(self.start_rows())
         _, t = self.web(b).call("/api/approve", {"urls": [r["url"] for r in b.rows()]})
         got = {r["firm"]: (r["status"], bool(r["approved_at"])) for r in b.rows()}
-        for s in ("review", "new", "skipped", "stuck"):
+        for s in ("review", "new", "stuck"):
             self.assertEqual(got[s], ("new", True), s)
-        for s in ("ineligible", "submitted", "submitted?", "check"):
+        for s in ("skipped", "ineligible", "submitted", "submitted?", "check"):  # skipped needs an override (Fix A)
             self.assertEqual(got[s], (s, False), s)
-        self.assertEqual((t["done"], len(t["refused"])), (4, 4))
+        self.assertEqual((t["done"], len(t["refused"])), (3, 5))
+        self.assertTrue(any(x["why"].startswith("needs override: ") for x in t["refused"]))
 
     def test_bulk_mark_removes_approval_and_protects_sent_rows(self):
         for status in ("skipped", "ineligible", "review"):
@@ -599,10 +600,11 @@ class UnchangedWhenOffTests(Base):
         return out[1]
 
     def test_queue_statuses_output_and_tracker_bytes_match(self):
-        urls = [r["url"] for r in self.rows()] + [url("not-in-tracker")]
+        # sent rows are left out: since Fix A a sent job is never applied to again, off or on
+        urls = [r["url"] for r in self.rows() if r["status"] not in ("submitted", "submitted?", "check")] + [url("not-in-tracker")]
         cases = [(["--yes"], ""), (["--yes", "--limit", "2"], ""), (["--yes", "--retry"], ""),
                  (["--yes", *urls], ""), (["--yes", "--auto-submit"], ""),
-                 (["--auto-submit", url("submitted-3")], "y\n"), ([], "y\ns\nq\n")]
+                 (["--auto-submit", url("manual-6")], "y\n"), ([], "y\ns\nq\n")]
         for setting in ("", "require_approval: false\n"):
             for args, stdin in cases:
                 with self.subTest(setting=setting, args=args[:3]):
@@ -619,7 +621,7 @@ class UnchangedWhenOffTests(Base):
                 self.compare_web(setting)
 
     def compare_web(self, setting):
-        bodies = [{"limit": 5}, {"retry": True, "limit": 25}, {"urls": [url("submitted-3"), url("unknown")]}, {}]
+        bodies = [{"limit": 5}, {"retry": True, "limit": 25}, {"urls": [url("manual-6"), url("unknown")]}, {}]
         out = []
         for ref in (BASE, None):
             b = self.box(self.rows(), setting=setting, ref=ref)

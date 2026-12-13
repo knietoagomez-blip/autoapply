@@ -91,7 +91,7 @@ class PlanTests(unittest.TestCase):
         res = {(i["firm"], i["title"]): (i["result"], i["why"]) for i in p["items"]}
         self.assertEqual(res[("GAMMA", "Trading Intern")], ("duplicate", "same job as line 6"))
         self.assertEqual(res[("Epsilon", "")], ("ignored", "no company or role"))
-        self.assertEqual(p["counts"], {"add": 5, "update": 0, "unchanged": 0, "skip": 3, "duplicate": 1, "ignored": 1})
+        self.assertEqual(p["counts"], {"add": 5, "update": 0, "unchanged": 0, "skip": 3, "duplicate": 1, "ignored": 1, "ambiguous": 0})
         self.assertEqual(p["interviewing"], 1)
 
     def test_rows_added(self):

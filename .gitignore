@@ -84,3 +84,6 @@ outreach.json
 *.handsoff
 install_id
 fill_stats_outbox.json
+
+# saved posting texts (find_jobs.save_description)
+descriptions/

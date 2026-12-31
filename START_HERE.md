@@ -223,7 +223,7 @@ That moves the root profile files, tracker, account/browser files, documents, an
 - If a run fails, inspect the notes column and, when needed, `profiles/NAME/run.log` and `profiles/NAME/debug_fields.json`. These can contain personal answers; review them before sharing.
 - If the browser is already open for a profile, wait for that person's run to finish before starting another. Different profiles can run separately.
 
-For project context and implementation details, see [CLAUDE.md](CLAUDE.md). For Mac release details, see [docs/mac-beta-distribution.md](docs/mac-beta-distribution.md).
+For project context and implementation details, see [docs/app-reference.md](docs/app-reference.md). For Mac release details, see [docs/mac-beta-distribution.md](docs/mac-beta-distribution.md).
 
 
 ## New in December 2026
